@@ -1,0 +1,234 @@
+# Flywheel
+
+Flywheel is a runner that turns a GitHub issue into a pull request.
+It is built for our software house.
+It runs for a single dev on their own subscription.
+Supported harnesses: Claude Code and Pi.
+
+## Problem
+
+- Nobody mines data or past sessions.
+- There is no way to learn from mistakes or propose improvements.
+- People use a few skills, but there are no guardrails and no shared knowledge.
+- Nothing learns by itself.
+- Little parallel work.
+- Lots of manual work: typing obvious prompts just to steer the agent.
+- Devs can't hand work to a worktree and do something else meanwhile.
+- Delivery is not based on evidence.
+- No project-level loops (periodic review, simplification, release).
+- No standard across teams.
+- Results depend on each person's initiative, observation and AI skills.
+- Newcomers need friction and babysitting to join the process.
+
+## Principles
+
+- **Code decides, the agent acts.** Code chooses the next step. The agent works through its own commands.
+- **No graphs, no workflow definitions.** We tried them, and they do not work.
+- **Evidence before PR.** No proof, no PR.
+- **Humans own the rules.** The system proposes changes. A human merges them.
+
+## Scope
+
+Two separate parts:
+1. **Spec creation:** the user writes the spec. Out of scope for now.
+2. **Autonomous implementation:** spec to PR. This is the focus.
+
+## Sources
+
+- Tracker: GitHub Issues, in the same repo as the code.
+- Forge: GitHub PRs.
+- Tracker and forge are separate concepts in the design, even though both are GitHub today.
+
+## Trigger
+
+- One **global watch** per machine. It serves all of the dev's projects.
+- A run starts in one of two ways:
+  - The dev runs a command for one issue.
+  - The dev adds a label to the issue.
+
+## Spec
+
+- Path: `.agents/specs/<issue-id>-<slug>/spec.md`.
+- Format: Matt Pocock (Problem Statement, Solution, User Stories, Implementation Decisions, Testing Decisions, Out of Scope, Further Notes).
+- Added section: **Open unknowns**. It must be empty, or the run does not start.
+- Code checks the spec before any work starts (agreed by no objection):
+  - all sections are present;
+  - user stories are numbered;
+  - Testing Decisions name the seams.
+- If the check fails, code comments on the issue and does not start the run.
+
+## Slices
+
+- Optional.
+- Local markdown files with frontmatter, kept in the spec folder. Slices have no GitHub issues.
+- No slices means one piece of work: one branch, one PR.
+- If the work is too big for one run, the agent ends with `too-big`, and the author slices the spec.
+
+## Branches and worktrees
+
+- The story gets a worktree and a branch cut from main.
+- Each slice gets a worktree and a branch cut from the story branch.
+- A finished slice is merged into the story branch by code.
+- The story branch becomes **one PR** to main.
+- Slices that touch the same code run one after another.
+- Worktrees are reusable slots (`slot-1`…`slot-N`) with stable paths, for prompt caching. Each slot holds one story while that story runs.
+
+## Human checkpoints
+
+- The agent asks when it is stuck.
+- A human always reviews and merges the PR.
+- There is no plan approval. The spec stands in for it.
+
+## Agent commands
+
+- `finish(outcome, summary)`: the only way to end a run. Outcomes: `ready`, `blocked`, `too-big`. Code refuses it while the git tree is dirty, checks fail or evidence is missing.
+- `evidence(story, verdict, proof)`: records a verdict for one user story.
+- `ask(question)`: posts the question on the issue and pauses the run. The dev's reply resumes it.
+- `friction(note)`: records friction for the learning loop.
+- `slice_done(slice)`: marks a slice as finished.
+
+Only code pushes, comments, opens PRs and merges slices.
+
+## Evidence
+
+Taken from norn and limen:
+- Each user story gets one verdict: pass, fail, person or unverified.
+- QA runs the real interface. Screenshots are required for web. Every fail has a repro.
+- Fast local checks pass and the git status is clean before `finish`.
+- An independent reviewer checks the exact head commit. Its approval does not carry over to a new commit.
+- CI is green on the head commit. Skipped or neutral checks do not count.
+- The PR body says what was proven and what was not tested.
+
+## Handoffs
+
+- File: `handoffs.md`, a single file next to `spec.md`.
+- Code writes it from `finish`. The agent never writes it directly.
+- The whole document is rewritten on every `finish`.
+- Each version is also posted as a comment on the issue, as a backup and history.
+- It holds: goal, progress, next action, traceability (story → check → proof).
+- The next run reads it first.
+- Committed to the story branch. It stays on main after merge.
+- **TBD:** handoffs for slices.
+
+## Review
+
+- File: `review.md`, next to `spec.md`. **Append-only.**
+- Each round adds one section, which:
+  - first gives a status for every open finding from earlier rounds: fixed, still open or withdrawn (with a reason);
+  - then lists new findings.
+- Findings keep stable IDs across rounds (R1, R2…).
+- Review passes when a round ends with no open blocking findings. Minor findings are listed in the PR.
+- Code stops and asks the dev when:
+  - the same finding is still open after 3 rounds; or
+  - 5 rounds have run in total (configurable).
+- Each round is also posted as a PR comment.
+- Committed to the story branch. It stays on main after merge.
+
+## Guardrails
+
+- Hooks first. The isolation layer is designed so an OS sandbox can replace it later.
+- The agent has no GitHub credentials. With hooks only, this is a rule, not something enforced.
+- Hooks block writes to protected files: Flywheel config, `AGENTS.md`, skills, `spec.md`.
+- Limits per run: time and retries. No cost limit.
+- One run per issue, enforced by a lock (agreed by no objection).
+- Each worktree gets its own ports or env offset (agreed by no objection).
+
+## Parallelism
+
+- Up to 6 runs at once per machine by default. Configurable.
+- The cap is global across all projects.
+- Slices count toward the cap.
+- Extra work waits in a queue.
+
+## Executors and runners
+
+- An **executor** is a named profile of harness (Claude Code or Pi), model and thinking level.
+- **Machine config defines the executors.** Only the dev knows what their machine and subscription can run.
+- **Repo config binds roles to executor names.** It is committed. A list is a fallback chain, for example `builder: [strong, fast]`.
+- If none of the named executors exists on a machine, `doctor` reports it and the run does not start.
+- The reviewer runs on a different executor than the builder, when one exists.
+- The **runner** is `headless` or `herdr`. It is a machine setting and can be overridden per run (`--runner herdr`). The default is `headless`.
+
+## Briefing
+
+Code builds every agent briefing. Layers are ordered from stable to volatile, for prompt caching:
+
+1. Tools: one fixed set for every role. Roles are limited by hooks, not by removing tools.
+2. System prompt: the runner contract plus all role texts.
+3. Skills: loaded by the harness.
+4. Project rules (`AGENTS.md` and others), with no SHA or paths inside.
+5. Stable worktree paths, so the harness's environment block repeats.
+6. Message A, per story: spec and user stories.
+7. Message B, per attempt: role, `handoffs.md`, open review findings, answers, why this attempt.
+8. Message C, per run, always last: run id, attempt, time, limits, SHA.
+9. During a run, only append. Never rewrite earlier text.
+
+Rules:
+- Point to large files by path. Do not paste them in.
+- Code enforces a hard size cap. Too big means the run stops.
+- Each attempt gets a fresh session. A session is resumed only after an answer.
+- **TBD:** turn off the dev's personal skills during runs.
+- **To verify:** where Claude Code places its environment block; how `--append-system-prompt` behaves in `-p` mode.
+
+## Learning loop
+
+1. **Collect** during every run: friction notes, rejections, review findings, retries, time per stage.
+2. **Mine** on a schedule, for patterns that repeat across runs.
+3. **Propose** changes as a PR to skills, rules, `AGENTS.md` or the spec template.
+4. A **human merges** them. Nothing is applied silently.
+
+## Data
+
+- Reviews and handoffs live in markdown files in the repo.
+- All other run data stays local on the dev's machine.
+- Local raw data is deleted after 30 days. Configurable.
+
+## Project loops
+
+- A loop is a schedule plus a skill.
+- Every loop ends in an issue or a PR. Nothing goes straight to main.
+- Candidates: learning, review sweep, simplification, release.
+
+## Setup and standards
+
+Follows limen's approach:
+- Global machine config lists the repos the dev serves.
+- `repo add` opens a setup PR with the committed project config.
+- `doctor` checks the machine and each repo.
+- Shared standards (skills, rules, spec template, loop skills) ship inside the Flywheel package. Updating Flywheel updates them.
+
+## Interface
+
+- **GitHub is the main surface.** Questions, handoffs, reviews and PRs land there. The dev answers there.
+- Local CLI: `flywheel status`, `flywheel logs <issue>`.
+- No dashboard for now.
+
+## Success measures
+
+Shown by `flywheel status --stats`, per project:
+1. **Hands-off rate:** the share of issues that reach a PR with no `ask` and no human restart.
+2. **Merge rate:** the share of PRs merged without a human rewriting the code.
+3. **Review rounds** to converge, on average.
+4. **Time** from label to PR.
+5. **Repeat friction:** whether a friction note comes back after a learning PR fixed it.
+
+## MVP
+
+- Global watch, label trigger and a manual command.
+- Spec check. One story worktree, no slices.
+- Claude Code only.
+- Agent commands `finish`, `evidence`, `ask`, `friction`.
+- Code-written `handoffs.md` and `review.md`, with GitHub comments.
+- Independent review with convergence. PR with an evidence checklist.
+- Hooks guardrails. Time and retry limits.
+
+**Later:** slices and parallel slices, Pi, project loops, the learning loop, a sandbox.
+
+## Open questions
+
+- How handoffs work for slices.
+- Whether to turn off the dev's personal skills during runs.
+- Whether cross-project mining is allowed.
+- Exact time and retry limit values.
+- Which project loops ship by default.
+- Where Claude Code places its environment block, and how `--append-system-prompt` behaves in `-p` mode.
