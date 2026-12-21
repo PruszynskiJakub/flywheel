@@ -50,6 +50,9 @@ Two separate parts:
 ## Spec
 
 - Path: `.agents/specs/<issue-id>-<slug>/spec.md`.
+- The spec author pushes it on a branch `spec/<issue-id>-<slug>`. Not on `main`.
+- Code reads and checks the spec from that branch. The story branch is cut from `main` and the spec is carried onto it as its first commit.
+- The spec reaches `main` in the same PR as the code.
 - Format: Matt Pocock (Problem Statement, Solution, User Stories, Implementation Decisions, Testing Decisions, Out of Scope, Further Notes).
 - Added section: **Open unknowns**. It must be empty, or the run does not start.
 - Code checks the spec before any work starts (agreed by no objection):
@@ -244,7 +247,6 @@ Shown by `flywheel status --stats`, per project:
 
 ## Open questions
 
-- Where the spec lives before a run: on `main` (now), or on a spec branch that reaches `main` in the same PR as the code.
 
 - How handoffs work for slices.
 - Whether to turn off the dev's personal skills during runs.
