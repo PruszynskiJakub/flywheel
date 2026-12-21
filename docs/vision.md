@@ -26,6 +26,7 @@ Supported harnesses: Claude Code and Pi.
 - **No graphs, no workflow definitions.** We tried them, and they do not work.
 - **Evidence before PR.** No proof, no PR.
 - **Humans own the rules.** The system proposes changes. A human merges them.
+- **No new steps for new needs.** A new need is met by a stated outcome, a skill and a check in code. Never by a new stage or role.
 
 ## Scope
 
@@ -88,6 +89,23 @@ Two separate parts:
 - `slice_done(slice)`: marks a slice as finished.
 
 Only code pushes, comments, opens PRs and merges slices.
+
+## Knowledge
+
+- **The prompt states outcomes, not tools.** Example: "before `finish`, write `pr.md` with Summary, Evidence, Merge Danger." It never names a skill.
+- **Know-how lives in skills** shipped in the Flywheel package. The agent finds them by their description.
+- **Code checks the outcome.** For example, `finish` refuses while `pr.md` is missing.
+- **Code names the situation** in the briefing (why this attempt). No graph picks instructions.
+
+## PR
+
+- The builder writes `pr.md` next to `spec.md` before `finish`, in the Matt Pocock / norn format: Summary, Evidence, Merge Danger.
+- `finish` refuses while `pr.md` is missing or lacks those sections.
+- The reviewer treats a mismatch between `pr.md` and the code as a normal finding.
+- After review passes, code pushes and opens a **draft PR** with `Closes #n`. CI runs on the PR.
+- CI green: code fills in the final evidence and marks the PR ready. CI red: the PR stays a draft and the builder retries.
+- PR body: `Closes #n`, then `pr.md` as written, then the evidence checklist collapsed (one short line per story).
+- Screenshots are committed under the spec folder (`evidence/`), so the links work on GitHub.
 
 ## Evidence
 
@@ -225,6 +243,8 @@ Shown by `flywheel status --stats`, per project:
 **Later:** slices and parallel slices, Pi, project loops, the learning loop, a sandbox.
 
 ## Open questions
+
+- Where the spec lives before a run: on `main` (now), or on a spec branch that reaches `main` in the same PR as the code.
 
 - How handoffs work for slices.
 - Whether to turn off the dev's personal skills during runs.
