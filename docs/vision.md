@@ -75,7 +75,7 @@ Two separate parts:
 - A finished slice is merged into the story branch by code.
 - The story branch becomes **one PR** to main.
 - Slices that touch the same code run one after another.
-- Worktrees are reusable slots (`slot-1`…`slot-N`) with stable paths, for prompt caching. Each slot holds one story while that story runs.
+- Each story gets its own worktree, named after its branch. It stays for every run of that story and is removed once the PR is open.
 
 ## Human checkpoints
 
@@ -185,7 +185,7 @@ Code builds every agent briefing. Layers are ordered from stable to volatile, fo
 2. System prompt: the runner contract plus all role texts.
 3. Skills: loaded by the harness.
 4. Project rules (`AGENTS.md` and others), with no SHA or paths inside.
-5. Stable worktree paths, so the harness's environment block repeats.
+5. The story's worktree path, stable across its runs, so the harness's environment block repeats.
 6. Message A, per story: spec and user stories.
 7. Message B, per attempt: role, `handoffs.md`, open review findings, answers, why this attempt.
 8. Message C, per run, always last: run id, attempt, time, limits, SHA.
