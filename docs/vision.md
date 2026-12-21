@@ -109,6 +109,9 @@ Only code pushes, comments, opens PRs and merges slices.
 - CI green: code fills in the final evidence and marks the PR ready. CI red: the PR stays a draft and the builder retries.
 - PR body: `Closes #n`, then `pr.md` as written, then the evidence checklist collapsed (one short line per story).
 - Screenshots are committed under the spec folder (`evidence/`), once per image, so the links work on GitHub.
+- A ready PR is watched until it is merged or closed (as in limen). GitHub's merge state decides.
+- Conflict, behind its base, or red CI: code merges the base into the branch, then a fresh builder resolves what is left. Review, push and CI run again on the same PR. Each repair uses one retry.
+- Merged: the issue is done and its spec branch is deleted. Closed: the issue is done.
 
 ## Evidence
 
