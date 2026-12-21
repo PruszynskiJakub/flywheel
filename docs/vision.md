@@ -102,13 +102,13 @@ Only code pushes, comments, opens PRs and merges slices.
 
 ## PR
 
-- The builder writes `pr.md` next to `spec.md` before `finish`, in the Matt Pocock / norn format: Summary, Evidence, Merge Danger.
+- The builder writes `pr.md` next to `spec.md` before `finish`, in the Matt Pocock / norn format: Summary (with a diagram, diff sketch or tree), Evidence (before/after), Merge Danger (`**Door:**`, `**Blast Radius:**`).
 - `finish` refuses while `pr.md` is missing or lacks those sections.
 - The reviewer treats a mismatch between `pr.md` and the code as a normal finding.
 - After review passes, code pushes and opens a **draft PR** with `Closes #n`. CI runs on the PR.
 - CI green: code fills in the final evidence and marks the PR ready. CI red: the PR stays a draft and the builder retries.
 - PR body: `Closes #n`, then `pr.md` as written, then the evidence checklist collapsed (one short line per story).
-- Screenshots are committed under the spec folder (`evidence/`), so the links work on GitHub.
+- Screenshots are committed under the spec folder (`evidence/`), once per image, so the links work on GitHub.
 
 ## Evidence
 
@@ -144,6 +144,13 @@ Taken from norn and limen:
   - 5 rounds have run in total (configurable).
 - Each round is also posted as a PR comment.
 - Committed to the story branch. It stays on main after merge.
+- Each round, for humans only (no JSON; code keeps machine state locally):
+  - heading: round, commit, verdict (Approve / Request changes), then a short reason;
+  - **Earlier findings** with their status (from round 2 on);
+  - **Spec** and **Standards** as separate sections, never re-ranked against each other;
+  - each finding: ID, blocking or optional, file:line link, evidence, consequence, fix;
+  - **Unverified**: what was not checked.
+- Blocking: proven defects, broken project rules, missing required proof. Polish, speculation and code smells never block.
 
 ## Guardrails
 
