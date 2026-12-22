@@ -112,6 +112,7 @@ Only code pushes, comments, opens PRs and merges slices.
 - A ready PR is watched until it is merged or closed (as in limen). GitHub's merge state decides.
 - Conflict, behind its base, or red CI: code merges the base into the branch, then a fresh builder resolves what is left. Review, push and CI run again on the same PR. Each repair uses one retry.
 - Merged: the issue is done and its spec branch is deleted. Closed: the issue is done.
+- A draft PR that already conflicts gets no CI from GitHub. It gets the same repair at once, before it is marked ready.
 
 ## Evidence
 
