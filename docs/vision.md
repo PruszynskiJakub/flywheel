@@ -186,7 +186,7 @@ Taken from norn and limen:
 The prompt guides; code enforces. The agent gets a goal, what done means and how to judge the hard moments. Mechanics (flags, formats, refusal rules) are disclosed when they matter: by refusals, hook denials and `flywheel agent help <topic>`.
 
 1. **System prompt, one markdown file per role.** The builder's: the run's purpose, done, how to work, the standard of proof, what to do when the spec is unclear, a bug is not yours, a check fails, the work needs more than one run or time runs short. The reviewer's: verify, do not trust; two axes kept apart; the severity rule; later rounds and converging. One file per role.
-2. **First message, by reference.** It names the files and says what each holds; the agent reads them. In order, empty parts left out: the task (the issue file with the issue and its comments, the spec, the repo's rules); the situation (only what exists, as facts code computed and pointers: repair, handoff, open finding ids, answers, CI); the attempt history (one line per earlier run); the run's facts (base, deadline, ports, the checks finish runs); and last, **Now**: what this run must do and what to read first, picked by code from the situation.
+2. **First message, by reference.** It names the files and says what each holds; the agent reads them. In order, empty parts left out: the role in one paragraph (who this agent is; the system prompt holds the rest); the task (the issue's GitHub link and how to read it, the spec, the repo's rules); the situation (only what exists, as facts code computed and pointers: repair, handoff, open finding ids, answers, CI); the attempt history (one line per earlier run); the run's facts (base, deadline, ports, the checks finish runs); and last, **Now**: what this run must do and what to read first, picked by code from the situation.
 3. **On demand:** `flywheel agent help`, refusals, hooks, skills, and the files the prompt points to.
 4. During a run, only append. Never rewrite earlier text.
 
@@ -196,6 +196,7 @@ The prompt guides; code enforces. The agent gets a goal, what done means and how
 
 Rules:
 - The prompt states outcomes and never names skills.
+- The agent reads the issue itself, from GitHub, with the one GitHub command it may run (`gh issue view`). Everything else on GitHub stays code's.
 - Pass material by reference: name the file and what it holds. Do not paste it.
 - Code enforces a hard size cap. Too big means the run stops.
 - Each attempt gets a fresh session. A session is resumed only after an answer.
