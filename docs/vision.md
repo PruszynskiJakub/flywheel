@@ -1,7 +1,7 @@
 # Flywheel
 
-Flywheel is a runner that turns a GitHub issue into a pull request.
-It is built for our software house.
+Flywheel is a runner that turns a GitHub issue into a pull request: in one repo, or across the repos of a home (see Home and members).
+It is built for our software house. Its first real project is softnet.
 It runs for a single dev on their own subscription.
 Supported harnesses: Claude Code and Pi.
 
@@ -34,11 +34,28 @@ Two separate parts:
 1. **Spec creation:** the user writes the spec. Out of scope for now.
 2. **Autonomous implementation:** spec to PR. This is the focus.
 
+## Home and members
+
+- A **home** is the repo that holds the issues, the specs, Flywheel's own files (`handoffs.md`, `review.md`, `pr.md`, evidence), skills, standards and learnings.
+- A **member** is a code repo that a story may change. Each member has its own forge.
+- A **reference** is a member that is read only: runs may read it, and code never branches or changes it.
+- **One repo is a home whose only member is itself.** Every rule below holds for both patterns. Only the hub pattern has to keep the two apart.
+- Home is a role, not a separate repo: Flywheel does not need a hub to run.
+- The home's committed config lists its members: name, remote, forge, writable or reference, and the checks to run in each.
+
+**The client wall.** In the hub pattern nothing from home reaches a member:
+- Flywheel's files stay in home. Member commits, PR or MR bodies and comments never name the home, its issue or `.agents/` paths.
+- Code checks this before every push and every forge write, and refuses on a match. It is not left to the prompt.
+- Member repos keep their own `AGENTS.md`, `CLAUDE.md`, skills and checks. Home does not copy them.
+
+Found in softnet (home `softnet-home` on GitHub, members `cezar` and `eurobanknet-api` on SoftNet GitLab, references `drukbanknet` and `manager`). Limen has no answer here: it splits the outcome into one issue per repo and links them outside Limen.
+
 ## Sources
 
-- Tracker: GitHub Issues, in the same repo as the code.
-- Forge: GitHub PRs.
-- Tracker and forge are separate concepts in the design, even though both are GitHub today.
+- Tracker: GitHub Issues, in the home.
+- Forge: per member. GitHub PRs or GitLab MRs (through `glab`).
+- Tracker and forge are separate concepts in the design. In softnet they differ: the tracker is GitHub, the forge is GitLab.
+- A forge that cannot be reached (VPN off, expired token) pauses the runs that need it. It never counts as a failure or a retry. `doctor` names the cause.
 
 ## Trigger
 
@@ -49,16 +66,18 @@ Two separate parts:
 
 ## Spec
 
-- Path: `.agents/specs/<issue-id>-<slug>/spec.md`.
-- The spec author pushes it on a branch `spec/<issue-id>-<slug>`. Not on `main`.
-- Code reads and checks the spec from that branch. The story branch is cut from `main` and the spec is carried onto it as its first commit.
-- The spec reaches `main` in the same PR as the code.
+- Path: `.agents/specs/<issue-id>-<slug>/spec.md`, in the home.
+- The spec author pushes it on a branch `spec/<issue-id>-<slug>` of the home. Not on `main`.
+- Code reads and checks the spec from that branch. The home's story branch is cut from `main` and the spec is carried onto it as its first commit.
+- The spec reaches the home's `main` in the home PR. In one repo that is the same PR as the code.
 - Format: Matt Pocock (Problem Statement, Solution, User Stories, Implementation Decisions, Testing Decisions, Out of Scope, Further Notes).
 - Added section: **Open unknowns**. It must be empty, or the run does not start.
+- Added section in the hub pattern: **Repos**. The members the story changes, the references it reads, and the merge order when the order matters (for example `eurobanknet-api` before `cezar`).
 - Code checks the spec before any work starts (agreed by no objection):
   - all sections are present;
   - user stories are numbered;
-  - Testing Decisions name the seams.
+  - Testing Decisions name the seams;
+  - each repo under Repos is a configured member.
 - If the check fails, code comments on the issue and does not start the run.
 
 ## Slices
@@ -66,16 +85,19 @@ Two separate parts:
 - Optional.
 - Local markdown files with frontmatter, kept in the spec folder. Slices have no GitHub issues.
 - No slices means one piece of work: one branch, one PR.
-- If the work is too big for one run, the agent ends with `too-big`, and the author slices the spec.
+- If the work needs more than one run, the agent ends with `continue` and a fresh run carries on. If the spec is too big for one PR, the agent ends with `too-big`, and the author slices the spec.
 
 ## Branches and worktrees
 
-- The story gets a worktree and a branch cut from main.
-- Each slice gets a worktree and a branch cut from the story branch.
+- The story gets one branch, `<issue-id>-<slug>`, with the same name in the home and in every member it changes. Each is cut from that repo's main.
+- The story gets one folder, `.agents/worktrees/<issue-id>-<slug>/`, with one worktree per repo: `home/` and one per changed member. In one repo the folder holds a single worktree.
+- The agent works from the story folder. It reads the spec and Flywheel's files in `home/` by path, and references from their clones. Nothing is copied into a member.
+- Each slice gets a worktree and a branch cut from the story branch of its member.
 - A finished slice is merged into the story branch by code.
-- The story branch becomes **one PR** to main.
+- Each story branch becomes **one PR** (or MR) to main, per changed repo.
 - Slices that touch the same code run one after another.
-- Each story gets its own worktree, named after its branch. It stays for every run of that story and is removed once the PR is open.
+- The story folder stays for every run of that story and is removed once its PRs are ready. A later repair re-creates it from the branches.
+- A story starts from main only. A story that needs another story's unmerged work waits until that work merges. No stacked PRs (proposed).
 
 ## Human checkpoints
 
@@ -85,11 +107,13 @@ Two separate parts:
 
 ## Agent commands
 
-- `finish(outcome, summary)`: the only way to end a run. Outcomes: `ready`, `blocked`, `too-big`. Code refuses it while the git tree is dirty, checks fail or evidence is missing.
+- `finish(outcome, summary, next)`: the only way for a builder to end a run. Outcomes: `ready`, `ready-fast`, `continue`, `blocked`, `too-big`, `nothing-to-do`. Code refuses it while the git tree is dirty and, for `ready` and `ready-fast`, while checks fail or evidence is missing.
 - `evidence(story, verdict, proof)`: records a verdict for one user story.
 - `ask(question)`: posts the question on the issue and pauses the run. The dev's reply resumes it.
 - `friction(note)`: records friction for the learning loop.
-- `slice_done(slice)`: marks a slice as finished.
+- `review(statuses, findings, unverified)`: the reviewer's only way to end its run. Code decides the verdict from the findings.
+- `help(topic)`: prints the details the prompt leaves out (evidence, finish, pr, review, repair).
+- `slice_done(slice)`: marks a slice as finished (with slices, later).
 
 Only code pushes, comments, opens PRs and merges slices.
 
@@ -105,14 +129,25 @@ Only code pushes, comments, opens PRs and merges slices.
 - The builder writes `pr.md` next to `spec.md` before `finish`, in the Matt Pocock / norn format: Summary (with a diagram, diff sketch or tree), Evidence (before/after), Merge Danger (`**Door:**`, `**Blast Radius:**`).
 - `finish` refuses while `pr.md` is missing or lacks those sections.
 - The reviewer treats a mismatch between `pr.md` and the code as a normal finding.
-- After review passes, code pushes and opens a **draft PR** with `Closes #n`. CI runs on the PR.
+- After review passes (or after a first-pass `ready-fast`, which skips review), code pushes and opens a **draft PR** with `Closes #n`. CI runs on the PR.
 - CI green: code fills in the final evidence and marks the PR ready. CI red: the PR stays a draft and the builder retries.
 - PR body: `Closes #n`, then `pr.md` as written, then the evidence checklist collapsed (one short line per story).
 - Screenshots are committed under the spec folder (`evidence/`), once per image, so the links work on GitHub.
-- A ready PR is watched until it is merged or closed (as in limen). GitHub's merge state decides.
+- A ready PR is watched until it is merged or closed (as in limen). The forge's merge state decides.
 - Conflict, behind its base, or red CI: code merges the base into the branch, then a fresh builder resolves what is left. Review, push and CI run again on the same PR. Each repair uses one retry.
 - Merged: the issue is done and its spec branch is deleted. Closed: the issue is done.
 - A draft PR that already conflicts gets no CI from GitHub. It gets the same repair at once, before it is marked ready.
+- A red check the change did not cause (for example a security policy on a library the diff does not touch) is not retried. Code asks the dev.
+
+**In the hub pattern:**
+- `pr.md` stays in home and tells the whole story. For each changed member the builder also writes `pr-<member>.md`, in the client's terms. `finish` refuses while one is missing or names the home.
+- Each member PR body: that member's `pr-<member>.md`, the evidence checklist for its stories, and `Related:` with the sibling PRs and the merge order. No `Closes #n`: the issue lives in home.
+- Screenshots stay committed in home. Code uploads each member's own screenshots to its PR through the forge.
+- Review rounds are posted on the home issue. A member PR gets only the final review, checked by the client wall.
+- Who marks a member PR ready is set per home: Flywheel on green CI, or the team (softnet: the team).
+- Code opens the **home PR** with the spec and Flywheel's files, linking the member PRs. It is marked ready once every member PR has merged, and the dev merges it.
+- The issue is done when every member PR has merged. A closed member PR stops the story and asks the dev.
+- Each member PR is watched and repaired on its own. A merge in one member that breaks a sibling starts that sibling's repair.
 
 ## Evidence
 
@@ -120,7 +155,7 @@ Taken from norn and limen:
 - Each user story gets one verdict: pass, fail, person or unverified.
 - QA runs the real interface. Screenshots are required for web. Every fail has a repro.
 - Fast local checks pass and the git status is clean before `finish`.
-- An independent reviewer checks the exact head commit. Its approval does not carry over to a new commit.
+- An independent reviewer checks the exact head commit. Its approval does not carry over to a new commit. The one exception is a first-pass `ready-fast`; its PR says it was not reviewed.
 - CI is green on the head commit. Skipped or neutral checks do not count.
 - The PR body says what was proven and what was not tested.
 
@@ -142,28 +177,30 @@ Taken from norn and limen:
   - first gives a status for every open finding from earlier rounds: fixed, still open or withdrawn (with a reason);
   - then lists new findings.
 - Findings keep stable IDs across rounds (R1, R2…).
-- Review passes when a round ends with no open blocking findings. Minor findings are listed in the PR.
+- Review passes when a round ends with no open blocking findings. Non-blocking findings are listed in the PR.
 - Code stops and asks the dev when:
   - the same finding is still open after 3 rounds; or
   - 5 rounds have run in total (configurable).
 - Each round is also posted as a PR comment.
 - Committed to the story branch. It stays on main after merge.
 - Each round, for humans only (no JSON; code keeps machine state locally):
-  - heading: round, commit, verdict (Approve / Request changes), then a short reason;
+  - heading: round, commit, verdict (Approve / Request changes). The verdict is computed by code from the findings; there is no summary, the sections are enough;
   - **Earlier findings** with their status (from round 2 on);
   - **Spec** and **Standards** as separate sections, never re-ranked against each other;
-  - each finding: ID, blocking or optional, file:line link, evidence, consequence, fix;
+  - each finding: ID, blocking or non-blocking, file:line link, evidence, consequence, fix;
   - **Unverified**: what was not checked.
 - Blocking: proven defects, broken project rules, missing required proof. Polish, speculation and code smells never block.
 
 ## Guardrails
 
 - Hooks first. The isolation layer is designed so an OS sandbox can replace it later.
-- The agent has no GitHub credentials. With hooks only, this is a rule, not something enforced.
-- Hooks block writes to protected files: Flywheel config, `AGENTS.md`, skills, `spec.md`.
-- Limits per run: time and retries. No cost limit.
+- The agent gets no GitHub token in its environment, and the hook denies every `gh` command except reading an issue of its own repo (`gh issue view`). The machine's `gh` login still exists, so with hooks only this is a rule, not something enforced.
+- Hooks block writes to protected files: Flywheel config, `AGENTS.md`, `CLAUDE.md`, `.claude/`, skills, and the spec's `spec.md`, `handoffs.md` and `review.md`. They also block `git push` and `--no-verify`.
+- Limits: time per run, 20 minutes without a tool starting or finishing, retries, `continue`s, review rounds and the CI wait. No cost limit.
 - One run per issue, enforced by a lock (agreed by no objection).
 - Each worktree gets its own ports or env offset (agreed by no objection).
+- In the hub pattern the agent gets no forge token for any member (`glab` included). It may write only in the story folder. References are read only.
+- The client wall is checked in code before every push and forge write (see Home and members).
 
 ## Parallelism
 
@@ -171,6 +208,7 @@ Taken from norn and limen:
 - The cap is global across all projects.
 - Slices count toward the cap.
 - Extra work waits in a queue.
+- **Exclusive resources.** A machine config may name a resource only one run can hold at a time, such as a shared local stack on fixed ports (softnet's `just up`: Oracle, PostgreSQL, Cezar). A run that needs it takes it and gives it back. Others wait. Runs that do not need it are not held up.
 
 ## Executors and runners
 
@@ -229,14 +267,15 @@ Rules:
 ## Setup and standards
 
 Follows limen's approach:
-- Global machine config lists the repos the dev serves.
-- `repo add` opens a setup PR with the committed project config.
-- `doctor` checks the machine and each repo.
+- Global machine config lists the homes the dev serves. In one repo, the home is the repo.
+- `repo add` opens a setup PR in the home with the committed project config, members included. Members get nothing committed.
+- `doctor` checks the machine, the home, and each member: its clone, its forge login (`gh` or `glab`), and whether its forge can be reached (VPN).
 - Shared standards (skills, rules, spec template, loop skills) ship inside the Flywheel package. Updating Flywheel updates them.
 
 ## Interface
 
-- **GitHub is the main surface.** Questions, handoffs, reviews and PRs land there. The dev answers there.
+- **The home's tracker is the main surface.** Questions, handoffs, reviews and the home PR land there. The dev answers there.
+- Member forges get only their PRs, in the client's terms.
 - Local CLI: `flywheel status`, `flywheel logs <issue>`.
 - No dashboard for now.
 
@@ -254,19 +293,24 @@ Shown by `flywheel status --stats`, per project:
 - Global watch, label trigger and a manual command.
 - Spec check. One story worktree, no slices.
 - Claude Code only.
-- Agent commands `finish`, `evidence`, `ask`, `friction`.
+- Agent commands `finish`, `evidence`, `ask`, `friction`, `review`, `help`.
 - Code-written `handoffs.md` and `review.md`, with GitHub comments.
 - Independent review with convergence. PR with an evidence checklist.
-- Hooks guardrails. Time and retry limits.
+- Hooks guardrails. Limits on time, silence, retries, continues and review rounds.
+- Repair of a PR that conflicts or goes red, until it is merged or closed.
+
+**Next, for softnet:** the hub pattern (home, members, references, the client wall), a GitLab forge, exclusive resources, and a forge that pauses instead of failing.
 
 **Later:** slices and parallel slices, Pi, project loops, the learning loop, a sandbox.
 
 ## Open questions
 
-
 - How handoffs work for slices.
+- Whether stories may stack on another story's unmerged work, or always wait for it to merge (softnet chained 53 on 43 by hand, and it went wrong).
+- Whether home skills, member skills and Flywheel's own skills can conflict, and which one wins. Today softnet carries a hand-copied fork of `ai-repo-template`.
+- Whether the home PR should wait for every member PR, or merge when the spec is accepted (softnet's way today).
+- Whether a monorepo needs members as paths inside one repo.
 - Whether to turn off the dev's personal skills during runs.
 - Whether cross-project mining is allowed.
-- Exact time and retry limit values.
 - Which project loops ship by default.
-- Where Claude Code places its environment block, and how `--append-system-prompt` behaves in `-p` mode.
+- Whether the standing instructions should also be visible in the first message. Today they are the system prompt (`--append-system-prompt`, used in both headless and herdr runs), which the Claude Code window does not show.
