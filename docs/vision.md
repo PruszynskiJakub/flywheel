@@ -185,14 +185,18 @@ Taken from norn and limen:
 
 The prompt guides; code enforces. The agent gets a goal, what done means and how to judge the hard moments. Mechanics (flags, formats, refusal rules) are disclosed when they matter: by refusals, hook denials and `flywheel agent help <topic>`.
 
-1. **System prompt, one per role.** The builder's: the run's purpose, done, how to work, the standard of proof, what to do when the spec is unclear, a bug is not yours, a check fails, the work is too big or time runs short. The reviewer's: verify, do not trust; two axes kept apart; the severity rule; later rounds. A constant per role.
-2. **First message**, in this order, empty parts left out: the repo's rules; the task (the spec, once); the situation (only what exists: repair, handoff digest, open findings, answers, CI); the run's facts (base, deadline, ports, the checks finish runs); and last, **Now**: what this run must do, picked by code from the situation.
-3. **On demand:** `flywheel agent help`, refusals, hooks, skills, and files the prompt points to (`handoffs.md`, `review.md`, the reviewer's `evidence.json`).
+1. **System prompt, one markdown file per role.** The builder's: the run's purpose, done, how to work, the standard of proof, what to do when the spec is unclear, a bug is not yours, a check fails, the work needs more than one run or time runs short. The reviewer's: verify, do not trust; two axes kept apart; the severity rule; later rounds and converging. One file per role.
+2. **First message, by reference.** It names the files and says what each holds; the agent reads them. In order, empty parts left out: the task (the issue file with the issue and its comments, the spec, the repo's rules); the situation (only what exists, as facts code computed and pointers: repair, handoff, open finding ids, answers, CI); the attempt history (one line per earlier run); the run's facts (base, deadline, ports, the checks finish runs); and last, **Now**: what this run must do and what to read first, picked by code from the situation.
+3. **On demand:** `flywheel agent help`, refusals, hooks, skills, and the files the prompt points to.
 4. During a run, only append. Never rewrite earlier text.
+
+**Converging.** Builder and reviewer both see the attempt history. When review has sent the change back twice, each gets a note to reconsider instead of repeat: the builder asks whether the findings share a cause and whether a simpler fix within scope settles them; the reviewer asks whether each open blocking finding is still a proven defect and withdraws what is not.
+
+**Continue.** A builder on track but out of time finishes `continue`. Code starts a fresh builder from the branch and the handoff, without a review in between and without spending a retry, a few times per issue; past that the issue stops as too big for one PR.
 
 Rules:
 - The prompt states outcomes and never names skills.
-- Point to large files by path. Do not paste them twice.
+- Pass material by reference: name the file and what it holds. Do not paste it.
 - Code enforces a hard size cap. Too big means the run stops.
 - Each attempt gets a fresh session. A session is resumed only after an answer.
 - Caching is a minor concern: each run is a fresh session, and roles run on different models. Only the system prompt is kept constant.
