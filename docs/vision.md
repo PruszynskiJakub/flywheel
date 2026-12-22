@@ -183,24 +183,20 @@ Taken from norn and limen:
 
 ## Briefing
 
-Code builds every agent briefing. Layers are ordered from stable to volatile, for prompt caching:
+The prompt guides; code enforces. The agent gets a goal, what done means and how to judge the hard moments. Mechanics (flags, formats, refusal rules) are disclosed when they matter: by refusals, hook denials and `flywheel agent help <topic>`.
 
-1. Tools: one fixed set for every role. Roles are limited by hooks, not by removing tools.
-2. System prompt: the runner contract plus all role texts.
-3. Skills: loaded by the harness.
-4. Project rules (`AGENTS.md` and others), with no SHA or paths inside.
-5. The story's worktree path, stable across its runs, so the harness's environment block repeats.
-6. Message A, per story: spec and user stories.
-7. Message B, per attempt: role, `handoffs.md`, open review findings, answers, why this attempt.
-8. Message C, per run, always last: run id, attempt, time, limits, SHA.
-9. During a run, only append. Never rewrite earlier text.
+1. **System prompt, one per role.** The builder's: the run's purpose, done, how to work, the standard of proof, what to do when the spec is unclear, a bug is not yours, a check fails, the work is too big or time runs short. The reviewer's: verify, do not trust; two axes kept apart; the severity rule; later rounds. A constant per role.
+2. **First message**, in this order, empty parts left out: the repo's rules; the task (the spec, once); the situation (only what exists: repair, handoff digest, open findings, answers, CI); the run's facts (base, deadline, ports, the checks finish runs); and last, **Now**: what this run must do, picked by code from the situation.
+3. **On demand:** `flywheel agent help`, refusals, hooks, skills, and files the prompt points to (`handoffs.md`, `review.md`, the reviewer's `evidence.json`).
+4. During a run, only append. Never rewrite earlier text.
 
 Rules:
-- Point to large files by path. Do not paste them in.
+- The prompt states outcomes and never names skills.
+- Point to large files by path. Do not paste them twice.
 - Code enforces a hard size cap. Too big means the run stops.
 - Each attempt gets a fresh session. A session is resumed only after an answer.
+- Caching is a minor concern: each run is a fresh session, and roles run on different models. Only the system prompt is kept constant.
 - **TBD:** turn off the dev's personal skills during runs.
-- **To verify:** where Claude Code places its environment block; how `--append-system-prompt` behaves in `-p` mode.
 
 ## Learning loop
 
