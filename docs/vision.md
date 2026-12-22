@@ -192,6 +192,10 @@ The prompt guides; code enforces. The agent gets a goal, what done means and how
 
 **Converging.** Builder and reviewer both see the attempt history. When review has sent the change back twice, each gets a note to reconsider instead of repeat: the builder asks whether the findings share a cause and whether a simpler fix within scope settles them; the reviewer asks whether each open blocking finding is still a proven defect and withdraws what is not.
 
+**Budget in view.** Each builder sees what is left: retries, continues, and that another run is not guaranteed. A run that goes 20 minutes without starting or finishing a tool is ended, long before its deadline.
+
+**Ready-fast and nothing-to-do.** A change so small that the builder's tests and proof show all of it may skip review, on its first pass only; the PR says it was not reviewed, and the dev still merges. A builder that finds the spec already true finishes `nothing-to-do`, and the issue stops with its reason.
+
 **Continue.** A builder on track but out of time finishes `continue`. Code starts a fresh builder from the branch and the handoff, without a review in between and without spending a retry, a few times per issue; past that the issue stops as too big for one PR.
 
 Rules:
