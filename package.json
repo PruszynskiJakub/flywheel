@@ -6,7 +6,7 @@
 	"scripts": {
 		"test": "bun test",
 		"typecheck": "tsc --noEmit",
-		"check": "tsc --noEmit && bun test"
+		"check": "scripts/check.sh"
 	},
 	"devDependencies": {
 		"@types/bun": "latest",

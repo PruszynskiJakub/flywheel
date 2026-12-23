@@ -14,7 +14,7 @@ export const HUB: RepoPlan[] = [
 ];
 
 type RunEffect = Extract<Effect, { do: "run" }>;
-export type Agent = (run: RunEffect, sim: Sim) => RunEnd;
+export type Agent = (run: RunEffect, sim: Sim) => RunEnd | Promise<RunEnd>;
 type OpenPr = { -readonly [K in keyof Extract<RepoState, { is: "open" }>]: Extract<RepoState, { is: "open" }>[K] };
 
 export const finished = (sim: Sim, outcome: Extract<RunEnd, { how: "finished" }>["outcome"] = "ready"): RunEnd => ({
@@ -105,7 +105,7 @@ export class Sim implements World {
 		for (const run of story.runs) {
 			const real = this.launched.get(run.id);
 			// An agent ends once and for all: its result is a file, read again until it is recorded.
-			if (run.end === null && real && !this.busy) out.push({ type: "ended", run: run.id, end: (real.end ??= this.agent(real.effect, this)) });
+			if (run.end === null && real && !this.busy) out.push({ type: "ended", run: run.id, end: (real.end ??= await this.agent(real.effect, this)) });
 			if (run.end?.how === "asked" && this.reply !== null) out.push({ type: "answered", run: run.id, text: this.reply });
 		}
 		for (const [repo, pr] of this.prs) {
