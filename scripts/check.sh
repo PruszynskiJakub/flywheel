@@ -7,7 +7,7 @@ pids=""
 bunx tsc --noEmit >"$out/types" 2>&1 & pids="$pids $!:types"
 for file in $(find test -name '*.test.ts' | sort); do
 	name=$(echo "$file" | tr / _)
-	bun test "./$file" >"$out/$name" 2>&1 & pids="$pids $!:$name"
+	bun test --timeout 30000 "./$file" >"$out/$name" 2>&1 & pids="$pids $!:$name"
 done
 failed=0
 for entry in $pids; do

@@ -77,6 +77,12 @@ export function workspaces(git: Git) {
 		await git(site.clone, "worktree", "move", fresh, path);
 	}
 
+	/** An agent may have switched. What is committed elsewhere would never reach the PR. */
+	async function onStoryBranch(ws: Workspace, name: RepoName): Promise<void> {
+		const on = await git(pathOf(ws, name), "branch", "--show-current");
+		if (on !== ws.branch) throw new Error(`${name} is on ${on || "no branch"}, not on ${ws.branch}`);
+	}
+
 	const unmerged = async (path: string): Promise<string[]> => lines(await git(path, "diff", "--name-only", "--diff-filter=U"));
 
 	return {
@@ -118,15 +124,22 @@ export function workspaces(git: Git) {
 			return out;
 		},
 
+		/** The commit each writable repo is at. */
+		async heads(ws: Workspace): Promise<Record<RepoName, Sha>> {
+			const out: Record<RepoName, Sha> = {};
+			for (const { name } of ws.sites.filter((site) => site.writable)) out[name] = await git(pathOf(ws, name), "rev-parse", "HEAD");
+			return out;
+		},
+
 		/** The revision the writable repos are at. Refused while anything is not committed: proof would be about something else. */
 		async revision(ws: Workspace): Promise<Revision> {
 			const dirty = await this.unclean(ws);
 			if (dirty.length > 0) throw new Error(`not committed: ${dirty.join(", ")}`);
-			const heads: Record<RepoName, Sha> = {};
+			const heads = await this.heads(ws);
 			const content = createHash("sha256");
 			for (const site of ws.sites.filter((s) => s.writable).sort((a, b) => (a.name < b.name ? -1 : 1))) {
 				const path = pathOf(ws, site.name);
-				heads[site.name] = await git(path, "rev-parse", "HEAD");
+				await onStoryBranch(ws, site.name);
 				// Each entry is "<mode> <type> <object>\t<path>": what is in the tree, not how it got there.
 				const tree = (await git(path, "ls-tree", "-r", "-z", "--full-tree", "HEAD")).split("\0");
 				const work = tree.filter((entry) => entry !== "" && !site.own.includes(entry.slice(entry.indexOf("\t") + 1)));
@@ -137,6 +150,7 @@ export function workspaces(git: Git) {
 
 		/** Writes files whole and commits just those. When the branch already has them, nothing happens. */
 		async commit(ws: Workspace, name: RepoName, files: Readonly<Record<string, string>>, message: string): Promise<void> {
+			await onStoryBranch(ws, name);
 			const path = pathOf(ws, name);
 			const names = Object.keys(files);
 			for (const [file, text] of Object.entries(files)) {

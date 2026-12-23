@@ -39,9 +39,10 @@ the machine's cap: work under way goes first, then the oldest. Nothing is kept i
 | `src/store/` | The journal on disk | built |
 | `src/exec.ts` | Running a command to its end | built |
 | `src/git/` | Workspaces, revisions, base merges, pushes | built |
-| `src/forge/` | Tracker and forge over `gh`; later `glab`; the client wall | planned |
-| `src/run/` | Supervisor, harnesses, runners, briefing | next |
-| `src/agent/` | The agent's commands, the finish gate, the guard | planned |
+| `src/forge/` | Tracker and forge over `gh`; later `glab`; the client wall | next |
+| `src/run/` | Starting, watching and ending agents; the briefing; the Claude Code harness | built |
+| `src/agent/` | The agent's commands, the finish gate, the review ledger, the guard | built |
+| `prompts/`, `skills/` | What agents are told; the skills reach them as a Claude Code plugin | built |
 | `src/intake/` | Config, spec gate, issue lock, opening a story | planned |
 | `src/view/` | Status, dashboard, tracing: readers of the journal | planned |
 
@@ -53,14 +54,28 @@ Each step ends with something that can be shown to work.
    survives a crash at any write.
 2. **Git.** Done: the kernel takes a story through a conflict to `main` on real repositories in a temp
    folder, and ends the same when the watch dies after any git effect. Cloning members comes with intake.
-3. **Runs.** One real Claude Code builder and reviewer on a local repo, with the finish gate and the guard.
+3. **Runs.** Done: a real Claude Code builder and reviewer took a small story to `main` on a local repo. Scripted
+   agents cover refusals, findings, questions, lost runs and a hub. Resuming a real session after an answer has
+   not been tried live.
 4. **Forge.** Draft PR to merge on a GitHub test repo. From here Flywheel does what the MVP does for one repo.
 5. **Intake and CLI.** Label or command to story. `doctor`, `status`, `logs`.
 6. **Hub.** The client wall and member forges, live on the seedling repos. No kernel change expected; if one
    is needed, record 5 was wrong.
 7. **Readers.** Tracing, dashboard and the reviewer evals from their branches, over the journal.
 
+## A run's folder
+
+`<home>/runs/<story>/<run>/` holds everything about one run. `run.json` is what it was given, `end.json` how it
+ended. The agent's commands write the end, and the watch only reads it, so a watch that restarts misses nothing.
+The `started/` folder decides who runs: whoever makes it is the agent, and a second start leaves.
+
+An agent gets the environment without the watch's credentials, and only the MCP servers its repos set up. It
+does load the dev's own Claude Code plugins and settings. The guard is a rule, not a sandbox.
+
 ## Checks
 
 `bun run check` runs the type check and every test file at the same time. A test file must not depend on
 another one, and a test that needs repositories takes its own copy (`test/git/repos.ts`).
+
+`bun test/run/live.ts [model]` takes one small story through real agents. It costs about two agent runs, so it is
+started by hand.

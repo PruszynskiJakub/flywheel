@@ -1,0 +1,1 @@
+The review has sent this change back more than once. Before you fix anything, ask: do the open findings share one cause? Is there a simpler fix inside the spec that removes that cause? What would show your fix works, and what would show it does not? If you are sure a finding is wrong, say why in your summary instead of changing code around it.

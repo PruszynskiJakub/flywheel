@@ -1,0 +1,133 @@
+import type { Exec } from "../exec.ts";
+import type { workspaces } from "../git/workspace.ts";
+import type { Outcome } from "../kernel/fact.ts";
+import { type Evidence, evidenceBook, homeOf, type RunContext, specFile, workspaceOf } from "../run/context.ts";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const CHECK_TIMEOUT = 10 * 60_000;
+
+/** pr.md for the home repo's PR, pr-<name>.md for any other. */
+export const prFile = (ctx: RunContext, repo: string): string => specFile(ctx, repo === ctx.home ? "pr.md" : `pr-${repo}.md`);
+
+export const PR_SHAPE = [
+	"`## Summary` with at least one fenced code block (a diagram, diff sketch or tree) that shows the change",
+	"`## Evidence` with what proves it works (before and after: screenshots, logs, output, test runs)",
+	"`## Merge Danger` with a `**Door:** one-way|two-way` line and a `**Blast Radius:** <scope>` line",
+] as const;
+
+/** The lines under a `## ` heading, or null when it is not there. A `## ` inside a code fence is not a heading. */
+function section(text: string, title: string): string[] | null {
+	let fenced = false;
+	let found: string[] | null = null;
+	for (const line of text.split("\n")) {
+		if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
+		if (!fenced && line.startsWith("## ")) {
+			if (found) return found;
+			if (line.trimEnd() === `## ${title}`) found = [];
+		} else found?.push(line);
+	}
+	return found;
+}
+
+/** What pr.md's shape lacks. */
+export function prProblems(text: string): string[] {
+	const [summary, evidence, danger] = [section(text, "Summary"), section(text, "Evidence"), section(text, "Merge Danger")];
+	const has = (lines: string[] | null, start: string): boolean => lines?.some((line) => line.trimStart().startsWith(start)) ?? false;
+	return [
+		...(summary && summary.filter((line) => /^\s*(```|~~~)/.test(line)).length >= 2 ? [] : [PR_SHAPE[0]]),
+		...(evidence ? [] : [PR_SHAPE[1]]),
+		...(has(danger, "**Door:**") && has(danger, "**Blast Radius:**") ? [] : [PR_SHAPE[2]]),
+	];
+}
+
+const numbers = (stories: readonly number[]): string => stories.map((n) => `#${n}`).join(", ");
+const indent = (text: string): string => text.replace(/^/gm, "     ");
+
+function evidenceProblems(stories: readonly number[], book: ReadonlyMap<number, Evidence>): string[] {
+	const having = (test: (e: Evidence) => boolean): number[] => stories.filter((n) => book.has(n) && test(book.get(n) as Evidence));
+	const missing = stories.filter((n) => !book.has(n));
+	const noRepro = having((e) => e.verdict === "fail" && !e.repro);
+	const noFile = having((e) => (e.verdict === "pass" || e.verdict === "fail") && e.files.length === 0);
+	return [
+		...(missing.length > 0 ? [`These user stories have no evidence: ${numbers(missing)}. Verify each one and record it with \`$FLYWHEEL_BIN agent evidence\`.`] : []),
+		...(noRepro.length > 0 ? [`A fail needs --repro "<exact steps>". Record these again: ${numbers(noRepro)}.`] : []),
+		...(noFile.length > 0 ? [`A pass or fail needs a proof file. Record these again with --file <path>: ${numbers(noFile)}.`] : []),
+	];
+}
+
+/** Everything that keeps this run from ending with this outcome. Empty means it may. */
+export async function finishProblems(ctx: RunContext, outcome: Outcome, deps: { readonly exec: Exec; readonly w: ReturnType<typeof workspaces> }): Promise<string[]> {
+	const unclean = await deps.w.unclean(workspaceOf(ctx));
+	const problems = unclean.length > 0 ? [`Not everything is committed. Commit your work or remove these files (Flywheel commits handoffs.md itself):\n${unclean.slice(0, 40).map((f) => `     ${f}`).join("\n")}`] : [];
+	if (outcome !== "ready" && outcome !== "ready-fast") return problems;
+
+	const writable = ctx.repos.filter((repo) => repo.writable);
+	for (const repo of writable) {
+		for (const check of repo.checks) {
+			const result = await deps.exec({ argv: ["sh", "-c", check], cwd: repo.path, timeoutMs: CHECK_TIMEOUT });
+			if (result.code === 0) continue;
+			const tail = `${result.stdout}\n${result.stderr}`.trim().split("\n").slice(-40).join("\n");
+			problems.push(`A check fails in ${repo.name}/. Fix the code until it passes:\n     $ ${check}  (${result.timedOut ? "timed out" : `exit ${result.code}`})\n${indent(tail)}`);
+		}
+	}
+	problems.push(...evidenceProblems(ctx.stories.map((s) => s.number), evidenceBook(ctx)));
+
+	const home = homeOf(ctx);
+	for (const repo of writable) {
+		const file = prFile(ctx, repo.name);
+		const at = join(home.path, file);
+		const text = existsSync(at) ? readFileSync(at, "utf8").trim() : "";
+		if (text === "") {
+			problems.push(`${home.name}/${file} is missing. Write the description of the ${repo.name} PR there and commit it.${repo === home ? ` It must have:\n${PR_SHAPE.map((line) => `     - ${line}`).join("\n")}` : ""}`);
+			continue;
+		}
+		const lacks = repo === home ? prProblems(text) : [];
+		if (lacks.length > 0) problems.push(`${home.name}/${file} lacks:\n${lacks.map((line) => `     - ${line}`).join("\n")}`);
+	}
+	return problems;
+}
+
+const cell = (text: string, max: number): string => {
+	const flat = text.replace(/\s+/g, " ").replaceAll("|", "\\|").trim();
+	return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat || "-";
+};
+
+/** The whole of handoffs.md: the state the next run starts from. The same finish always gives the same text. */
+export function renderHandoff(ctx: RunContext, outcome: Outcome, summary: string, next: string): string {
+	const book = evidenceBook(ctx);
+	const rows = ctx.stories.map(({ number, text }) => {
+		const e = book.get(number);
+		return `| ${number}. ${cell(text, 80)} | ${e?.verdict ?? "none"} | ${cell(e?.proof ?? "", 200)} | ${e?.files.join(", ") || "-"} |`;
+	});
+	return [
+		"# Handoff",
+		"",
+		"## Goal",
+		"",
+		ctx.title,
+		"",
+		"## Outcome",
+		"",
+		`\`${outcome}\``,
+		"",
+		"## Progress",
+		"",
+		summary,
+		"",
+		"## Next action",
+		"",
+		next,
+		"",
+		"## Traceability",
+		"",
+		"| Story | Verdict | Proof | Files |",
+		"|---|---|---|---|",
+		...rows,
+		"",
+		"---",
+		"",
+		`Written by Flywheel from run \`${ctx.run}\`.`,
+		"",
+	].join("\n");
+}

@@ -1,0 +1,171 @@
+import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type { Workspace, workspaces } from "../git/workspace.ts";
+import type { Effect, Millis, Observation, RepoName, Role, RunEnd, RunId, StoryId } from "../kernel/fact.ts";
+import { isMerged, lastRun, type Story } from "../kernel/story.ts";
+import { answerMessage, firstMessage, PROOF_FILE, proofOf, systemPrompt } from "./briefing.ts";
+import { claude, type Executor, PACKAGE, shellJoin } from "./claude.ts";
+import { BUILTIN_PROTECTED, ENV_RUN_DIR, type IssueRef, ownFiles, readJson, RUN, type RunContext, type RunRepo, type UserStory, writeJson } from "./context.ts";
+import * as agent from "./process.ts";
+
+/** What a story's runs work with. It comes from the issue, the spec and the configs. */
+export interface Assignment {
+	readonly title: string;
+	readonly issue: IssueRef | null;
+	readonly dir: string;
+	readonly branch: string;
+	readonly home: RepoName;
+	readonly repos: readonly { readonly name: RepoName; readonly clone: string; readonly base: string; readonly checks: readonly string[] }[];
+	readonly specDir: string;
+	readonly stories: readonly UserStory[];
+	/** On top of the built-in ones. */
+	readonly protected: readonly string[];
+	/** Rule files to read, as `<repo>/<path>`. */
+	readonly rules: readonly string[];
+	readonly executors: Readonly<Record<Role, Executor>>;
+	readonly runMinutes: number;
+	readonly stallMinutes: number;
+	readonly ports: { readonly from: number; readonly to: number };
+}
+
+export interface RunsDeps {
+	/** Runs live in `<home>/runs/<story>/<run>`. */
+	readonly home: string;
+	readonly assignment: (story: StoryId) => Assignment;
+	readonly w: ReturnType<typeof workspaces>;
+	readonly now: () => Millis;
+	/** How to call Flywheel, for the agent's commands and hooks. */
+	readonly self?: readonly string[];
+}
+
+/** How long an agent may go on after its last command was accepted. */
+const LAST_WORDS = 60_000;
+
+type RunEffect = Extract<Effect, { do: "run" }>;
+
+/** Credentials that are the watch's, and the marks of a Claude session the watch may itself run in. */
+const NOT_FOR_AGENTS = /^(GH_TOKEN|GITHUB_TOKEN|GH_ENTERPRISE_TOKEN|GITHUB_ENTERPRISE_TOKEN|GITLAB_TOKEN|GLAB_TOKEN|LANGFUSE_.*|FLYWHEEL_.*|CLAUDECODE|CLAUDE_PID|CLAUDE_EFFORT|CLAUDE_CODE_(ENTRYPOINT|EXECPATH|SESSION_.*|CHILD_.*|MESSAGING_.*|STARTER_.*))$/;
+
+export function agentEnv(runDir: string, ports: Assignment["ports"], from: Readonly<Record<string, string | undefined>> = process.env): Record<string, string> {
+	const env: Record<string, string> = {};
+	for (const [name, value] of Object.entries(from)) if (value !== undefined && !NOT_FOR_AGENTS.test(name)) env[name] = value;
+	return { ...env, [ENV_RUN_DIR]: runDir, FLYWHEEL_BIN: join(runDir, RUN.bin), FLYWHEEL_PORT_BASE: String(ports.from) };
+}
+
+/** The last words of a process that ended without a result, such as a login that expired. */
+function lastWords(runDir: string): string {
+	const log = join(runDir, RUN.log);
+	if (!existsSync(log)) return "";
+	const last = readFileSync(log, "utf8").trimEnd().split("\n").at(-1) ?? "";
+	try {
+		const { result } = JSON.parse(last) as { result?: unknown };
+		return typeof result === "string" ? `: ${result.slice(0, 500)}` : "";
+	} catch {
+		return last ? `: ${last.slice(0, 500)}` : "";
+	}
+}
+
+export function runs({ home, assignment, w, now, self = [process.execPath, join(PACKAGE, "src/cli.ts")] }: RunsDeps) {
+	const dirOf = (story: StoryId, run: RunId): string => join(home, "runs", encodeURIComponent(story), run);
+
+	/** The story's repos as they stand: one whose PR has merged is only read from then on. */
+	function reposOf(story: Story): RunRepo[] {
+		const a = assignment(story.id);
+		return a.repos.map((repo) => ({
+			...repo,
+			path: join(a.dir, repo.name),
+			writable: story.repos.some((plan) => plan.name === repo.name && plan.access === "changes") && !isMerged(story, repo.name),
+			own: repo.name === a.home ? ownFiles(a.specDir) : [],
+		}));
+	}
+
+	return {
+		workspace(story: Story): Workspace {
+			const { dir, branch } = assignment(story.id);
+			return { dir, branch, sites: reposOf(story) };
+		},
+
+		/** Prepares the workspace, writes the run's folder and starts the agent. A run that was started is left alone. */
+		async start(story: Story, effect: RunEffect): Promise<void> {
+			const runDir = dirOf(story.id, effect.run);
+			if (agent.wasStarted(runDir)) return;
+			const a = assignment(story.id);
+			const ws = this.workspace(story);
+			await w.prepare(ws);
+			const merges: Record<RepoName, readonly string[]> = {};
+			if (effect.cause.why === "repair") for (const { repo } of effect.cause.repairs) merges[repo] = await w.mergeBase(ws, repo);
+
+			const asked = effect.resumes === null ? null : readJson<RunContext>(join(dirOf(story.id, effect.resumes), RUN.context));
+			const startedAt = now();
+			const ctx: RunContext = {
+				run: effect.run,
+				story: story.id,
+				role: effect.role,
+				title: a.title,
+				issue: a.issue,
+				runDir,
+				earlier: story.runs.filter((run) => run.id !== effect.run).map((run) => dirOf(story.id, run.id)),
+				dir: a.dir,
+				branch: a.branch,
+				home: a.home,
+				repos: reposOf(story),
+				specDir: a.specDir,
+				stories: a.stories,
+				protected: [...BUILTIN_PROTECTED, ...a.protected],
+				sessionId: asked?.sessionId ?? crypto.randomUUID(),
+				startedAt,
+				deadline: startedAt + a.runMinutes * 60_000,
+				stallMinutes: a.stallMinutes,
+			};
+			const question = story.runs.find((run) => run.id === effect.resumes);
+			const message =
+				asked && question?.end?.how === "asked"
+					? answerMessage(question.end.question, question.answer ?? "")
+					: firstMessage({ ctx, cause: effect.cause, retry: effect.retry, story, heads: await w.heads(ws), merges, rules: a.rules, ports: a.ports });
+			const system = systemPrompt(effect.role);
+			const { argv, files } = claude(ctx, a.executors[effect.role], system, asked !== null);
+
+			mkdirSync(runDir, { recursive: true });
+			const all: Record<string, string> = {
+				...files,
+				[RUN.prompt]: message,
+				[RUN.system]: system,
+				[RUN.launch]: agent.launchScript(argv, join(a.dir, a.home)),
+				[RUN.bin]: `#!/bin/sh\nexec ${shellJoin(self)} "$@"\n`,
+				...(effect.role === "reviewer" ? { [PROOF_FILE]: proofOf(ctx) } : {}),
+			};
+			for (const [name, text] of Object.entries(all)) writeFileSync(join(runDir, name), text);
+			chmodSync(join(runDir, RUN.bin), 0o755);
+			writeJson(join(runDir, RUN.context), ctx);
+			await agent.launch(runDir, agentEnv(runDir, a.ports));
+		},
+
+		/** How the current run ended, if it has. Ends a process that is done, late or silent. */
+		async observe(story: Story): Promise<Observation[]> {
+			const run = lastRun(story);
+			if (!run || run.end) return [];
+			const runDir = dirOf(story.id, run.id);
+			// Not started yet: its effect is still pending.
+			if (!agent.wasStarted(runDir)) return [];
+			const result = (): RunEnd | null => readJson<RunEnd>(join(runDir, RUN.end));
+			const ended = async (lost: string): Promise<Observation[]> => {
+				await agent.end(runDir);
+				// It may have finished while we were looking.
+				return [{ type: "ended", run: run.id, end: result() ?? { how: "lost", why: lost } }];
+			};
+			if (result()) {
+				// Let it say its last words: they hold what the run cost, and a session that asked is resumed later.
+				const since = now() - statSync(join(runDir, RUN.end)).mtimeMs;
+				return since < LAST_WORDS && (await agent.isAlive(runDir)) ? [] : ended("");
+			}
+			const ctx = readJson<RunContext>(join(runDir, RUN.context));
+			if (!ctx) return ended("its folder has no run.json");
+			if (!(await agent.isAlive(runDir))) return ended(`it stopped without finishing${lastWords(runDir)}`);
+			if (now() > ctx.deadline) return ended("it ran out of time");
+			const activity = join(runDir, RUN.activity);
+			const lastSign = Math.max(ctx.startedAt, existsSync(activity) ? statSync(activity).mtimeMs : 0);
+			if (now() - lastSign > ctx.stallMinutes * 60_000) return ended(`no tool started or finished for ${ctx.stallMinutes} minutes`);
+			return [];
+		},
+	};
+}

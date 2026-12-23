@@ -1,0 +1,216 @@
+/**
+ * The system prompt is one file per role. The first message passes material by reference: who the agent
+ * is, what to read, the situation as code knows it, the history, the run's facts, and last what to do now.
+ */
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { prFile } from "../agent/finish.ts";
+import { earlierRounds, type Finding, openAfter } from "../agent/review.ts";
+import type { Cause, Limits, RepoName, Role } from "../kernel/fact.ts";
+import type { Run, Story } from "../kernel/story.ts";
+import { evidenceBook, homeOf, RUN, type RunContext, short, showHeads, specFile } from "./context.ts";
+
+export interface BriefingInput {
+	readonly ctx: RunContext;
+	readonly cause: Cause;
+	readonly retry: boolean;
+	/** As it was when this run was decided. This run is its last. */
+	readonly story: Story;
+	readonly heads: Readonly<Record<RepoName, string>>;
+	/** Per repo whose base code merged for a repair: the files left in conflict. */
+	readonly merges: Readonly<Record<RepoName, readonly string[]>>;
+	/** Rule files of the repos, as `<repo>/<path>`. */
+	readonly rules: readonly string[];
+	readonly ports: { readonly from: number; readonly to: number };
+}
+
+const MAX_BYTES = 100_000;
+
+const prompt = (name: string): string => readFileSync(new URL(`../../prompts/${name}.md`, import.meta.url), "utf8").trim();
+export const systemPrompt = (role: Role): string => prompt(role);
+
+const code = (text: string): string => `\`${text}\``;
+const count = (n: number, one: string): string => `${n} ${one.replace(/\(s\)$/, n === 1 ? "" : "s").replace(/y$/, n === 1 ? "y" : "ies")}`;
+
+const ROLE: Readonly<Record<Role, string>> = {
+	builder:
+		"You are the builder. You make the spec's user stories true in the app, prove each one the way its user would see it, and hand over a branch that the reviewer and the dev can trust without redoing your work. Code runs everything around you: the review, the push, the PR and CI. Your system prompt says what done means and how to work; this message is this run's material.",
+	reviewer:
+		"You are the reviewer. You check the builder's change against the spec and against the repo's standards, verify its proof instead of trusting it, and report what you find; you change nothing. Code turns your findings into the verdict. Your system prompt says how to judge and how to submit; this message is this review's material.",
+};
+
+const inHome = (ctx: RunContext, file: string): string => `${ctx.home}/${specFile(ctx, file)}`;
+const exists = (ctx: RunContext, file: string): boolean => existsSync(join(homeOf(ctx).path, specFile(ctx, file)));
+const refs = (findings: readonly Finding[]): string => findings.map((f) => `${f.id} (${f.blocking ? "blocking" : "non-blocking"}, ${code(f.line === null ? f.file : `${f.file}:${f.line}`)})`).join(", ");
+
+function task({ ctx, rules }: BriefingInput): string[] {
+	const { issue } = ctx;
+	return [
+		"# Task",
+		"",
+		ctx.title,
+		"",
+		"Read these first (paths are from the story folder):",
+		"",
+		...(issue ? [`- The issue: ${issue.url}. Read it with ${code(`gh issue view ${issue.number} --repo ${issue.repo} --json title,body,comments`)}.`] : ["- There is no GitHub issue for this one: the spec is all there is."]),
+		`- The spec, the whole scope: ${code(inHome(ctx, "spec.md"))} (${count(ctx.stories.length, "user story")})`,
+		...(rules.length > 0 ? [`- The repo's rules: ${rules.map(code).join(", ")}. Where they disagree with your system prompt, the system prompt holds.`] : []),
+	];
+}
+
+function whyThisRun({ cause, retry, story }: BriefingInput): string {
+	const before = story.runs.at(-2)?.end;
+	const lost = retry && before?.how === "lost" ? ` The run before this one was lost (${before.why}), so this one takes its place; it may have left uncommitted work.` : "";
+	switch (cause.why) {
+		case "first":
+			return `First attempt.${lost}`;
+		case "continue":
+			return `The last builder handed over unfinished work.${lost}`;
+		case "review":
+			return `The builder says the work is ready.${lost}`;
+		case "findings":
+			return `The review left ${cause.ids.join(", ")} open and blocking.${lost}`;
+		case "repair":
+			return `The PR cannot merge as it is: ${cause.repairs.map((r) => `${r.repo}: ${r.blocker === "checks" ? "CI failed" : r.blocker}`).join("; ")}.${lost}`;
+		case "resumed":
+			return `The story was stopped, and the dev said to go on.${lost}`;
+	}
+}
+
+function situation(input: BriefingInput): string[] {
+	const { ctx, cause, merges, story } = input;
+	const open = openAfter(earlierRounds(ctx));
+	const book = [...evidenceBook(ctx).values()];
+	const out = [`# This ${ctx.role === "builder" ? "attempt" : "review"}`, "", `Why this run: ${whyThisRun(input)}`, ""];
+	if (cause.why === "repair") {
+		for (const { repo, failing } of cause.repairs) {
+			const base = ctx.repos.find((r) => r.name === repo)?.base;
+			const conflicts = merges[repo] ?? [];
+			out.push(`- ${code(`${repo}/`)}: code merged ${code(`origin/${base}`)} into the branch. ${conflicts.length === 0 ? "It merged cleanly and is committed." : `The merge is not committed; these files are in conflict: ${conflicts.map(code).join(", ")}.`}`);
+			if (failing.length > 0) out.push(`- Failing checks on the ${repo} PR: ${failing.join(", ")}.`);
+		}
+	}
+	if (exists(ctx, "handoffs.md")) out.push(`- The last builder's handoff: ${code(inHome(ctx, "handoffs.md"))}`);
+	if (open.length > 0) out.push(`- Open findings, in ${code(inHome(ctx, "review.md"))}: ${refs(open)}`);
+	if (ctx.role === "reviewer") {
+		out.push("- The builder's full proof per story: `$FLYWHEEL_RUN_DIR/proof.json`");
+		const last = earlierRounds(ctx).at(-1);
+		for (const [repo, sha] of Object.entries(last?.revision.heads ?? {})) {
+			if (input.heads[repo] !== undefined && input.heads[repo] !== sha) out.push(`- ${code(`${repo}/`)} changed since the last round: ${code(`git -C ${repo} diff ${short(sha)} HEAD`)}`);
+		}
+	} else if (book.length > 0) out.push(`- Verdicts recorded so far: ${book.map((e) => `story ${e.story} ${e.verdict}`).join(", ")}`);
+	const answered = story.runs.filter((run) => run.answer !== null);
+	for (const run of answered) if (run.end?.how === "asked") out.push(`- The dev answered an earlier question. Q: ${run.end.question} A: ${run.answer}`);
+	return out;
+}
+
+/** One line on how each earlier run ended. */
+function line(run: Run): string {
+	const end = run.end;
+	if (!end) return `- ${run.id}: still running`;
+	switch (end.how) {
+		case "finished":
+			return `- ${run.id}: finished ${code(end.outcome)}`;
+		case "asked":
+			return `- ${run.id}: asked the dev a question`;
+		case "lost":
+			return `- ${run.id}: lost (${end.why.split("\n")[0]})`;
+		case "reviewed": {
+			const blocking = end.open.filter((f) => f.blocking).map((f) => f.id);
+			return `- ${run.id}: ${blocking.length > 0 ? `asked for changes (blocking: ${blocking.join(", ")})` : "approved"}`;
+		}
+	}
+}
+
+function history({ ctx, story }: BriefingInput): string[] {
+	const earlier = story.runs.slice(0, -1);
+	if (earlier.length === 0) return [];
+	const sentBack = earlier.filter((run) => run.end?.how === "reviewed" && run.end.open.some((f) => f.blocking)).length;
+	return ["# History", "", ...earlier.slice(-10).map(line), ...(sentBack >= 2 ? ["", prompt(`reconsider-${ctx.role}`)] : [])];
+}
+
+function facts({ ctx, heads, ports, story }: BriefingInput): string[] {
+	const minutes = Math.round((ctx.deadline - ctx.startedAt) / 60_000);
+	const out = ["# Run", "", `- The story folder is ${code(ctx.dir)}. Each folder in it is a git repo of its own; you start in ${code(`${ctx.home}/`)}.`];
+	for (const repo of ctx.repos) {
+		const head = heads[repo.name];
+		out.push(
+			repo.writable
+				? `  - ${code(`${repo.name}/`)}: branch ${code(ctx.branch)} from ${code(`origin/${repo.base}`)}${head ? `, HEAD ${code(short(head))}` : ""}.${repo.checks.length > 0 ? ` Checks${ctx.role === "builder" ? " that `finish` runs" : ""}: ${repo.checks.map(code).join(", ")}.` : ""}`
+				: `  - ${code(`${repo.name}/`)}: read only, at ${code(`origin/${repo.base}`)}. Change nothing in it.`,
+		);
+	}
+	if (ctx.role === "builder") {
+		const files = ctx.repos.filter((r) => r.writable).map((r) => code(`${ctx.home}/${prFile(ctx, r.name)}`));
+		out.push(`- PR descriptions to write and commit: ${files.join(", ")}. Commit in each repo you change.`);
+	} else out.push(`- Scratch folder, the only place you may write: ${code("$FLYWHEEL_RUN_DIR")} (${code(ctx.runDir)})`, `- Start every finding's file with its repo's folder, such as ${code(`${ctx.home}/src/x.ts`)}.`);
+	out.push(
+		`- You have ${minutes} minutes, until ${new Date(ctx.deadline).toISOString().slice(11, 16)} UTC; then the process is stopped. So is a run in which no tool starts or finishes for ${ctx.stallMinutes} minutes: run long commands in the background and check on them.`,
+		`- Ports for anything you start: ${ports.from} to ${ports.to}.`,
+	);
+	out.push(budget(ctx.role, story, story.limits));
+	return out;
+}
+
+function budget(role: Role, story: Story, limits: Limits): string {
+	const counted = story.runs.filter((run) => run.startedAt >= story.resumedAt);
+	if (role === "reviewer") return `- Review round ${counted.filter((run) => run.end?.how === "reviewed").length + 1} of at most ${limits.reviewRounds}. Another round is not guaranteed.`;
+	const retries = limits.retries - counted.filter((run) => run.retry).length;
+	const continues = limits.continues - counted.filter((run) => run.end?.how === "finished" && run.end.outcome === "continue").length;
+	return `- Left for this story: ${retries} of ${limits.retries} retries, ${continues} of ${limits.continues} continues. Another run is not guaranteed: leave the branch and the handoff so that anyone can carry on.`;
+}
+
+function now(input: BriefingInput): string[] {
+	const { ctx, cause, merges } = input;
+	const rounds = earlierRounds(ctx);
+	if (ctx.role === "reviewer") {
+		const open = openAfter(rounds);
+		const last = rounds.at(-1);
+		return [
+			...(open.length > 0 ? [`Give ${open.map((f) => f.id).join(", ")} a status on this commit.`] : []),
+			last
+				? `Review what changed since round ${rounds.length} (${showHeads(last.revision)}) and what it could break. Where that is a merge of the base, check that both sides still work. Check that \`pr.md\` still matches the code.`
+				: "Review the whole change on both axes: every story against the spec and its proof, the repo's checks, the repo's rules. Check the riskiest stories yourself in the running app.",
+			"Submit once and stop.",
+		].map((step, i) => `${i + 1}. ${step}`);
+	}
+	switch (cause.why) {
+		case "repair": {
+			const conflicted = Object.values(merges).some((files) => files.length > 0);
+			return [
+				`Make ${cause.repairs.length > 1 ? "these PRs" : "the PR"} mergeable, and change nothing else. ${code("$FLYWHEEL_BIN agent help repair")} says how a repair works.`,
+				"",
+				conflicted
+					? "1. Resolve each conflict so that both sides keep working, and commit the merge. Regenerate generated files instead of merging them by hand."
+					: "1. Reproduce each failure on the merged result before you change anything, and fix its cause.",
+				"2. Make the checks pass.",
+				"3. Prove again the stories the merge or your fix can affect. The other verdicts stand.",
+				"4. Keep `pr.md` true, and finish `ready`, saying what you resolved and how.",
+				"",
+				"If a conflict needs a product decision, ask instead of choosing.",
+			];
+		}
+		case "findings":
+			return ["Read the blocking findings in `review.md` first. Fix each one, or, if you are sure one is wrong, leave the code and say why in your summary. Non-blocking findings are your call.", "Then prove again the stories your fixes touch, keep `pr.md` true, and finish `ready`."];
+		case "first":
+			return input.retry
+				? ["Look at what the lost run left (`git status`, `git log`), keep what is good, build the rest of the spec, prove each story, write `pr.md` and finish."]
+				: [`Build the spec's ${count(ctx.stories.length, "user story")}, prove each one in the running app, write \`pr.md\` and finish. Nothing has been built yet.`];
+		default:
+			return ["Read the handoff first and start from its next action; do not redo what it proved. Build what is left of the spec, prove each story that has no believable verdict yet, keep `pr.md` true, and finish."];
+	}
+}
+
+export function firstMessage(input: BriefingInput): string {
+	const parts = [["# Role", "", ROLE[input.ctx.role]], task(input), situation(input), history(input), facts(input), ["# Now", "", ...now(input)]];
+	const message = `${parts.filter((part) => part.length > 0).map((part) => part.join("\n")).join("\n\n")}\n`;
+	if (Buffer.byteLength(message) > MAX_BYTES) throw new Error(`the briefing is over ${MAX_BYTES} bytes`);
+	return message;
+}
+
+/** All that a resumed session is told. */
+export const answerMessage = (question: string, answer: string): string => `The dev answered your question.\n\nQ: ${question}\n\nA: ${answer}\n\nCarry on from where you stopped, with this answer. This is a new run with its own time limit.\n`;
+
+/** What a reviewer gets as proof.json. */
+export const proofOf = (ctx: RunContext): string => `${JSON.stringify([...evidenceBook(ctx).values()], null, "\t")}\n`;
+export const PROOF_FILE = "proof.json" satisfies Exclude<string, (typeof RUN)[keyof typeof RUN]>;
