@@ -163,6 +163,9 @@ export function workspaces(git: Git) {
 			await git(path, "commit", "--message", message, "--", ...names);
 		},
 
+		/** A committed file. Read from the clone, so it is there after the worktrees are gone. */
+		fileAt: (ws: Workspace, name: RepoName, sha: Sha, file: string): Promise<string> => git(siteOf(ws, name).clone, "show", `${sha}:${file}`),
+
 		/** Pushes exactly this commit to the story branch, never by force. */
 		async push(ws: Workspace, name: RepoName, sha: Sha): Promise<void> {
 			await git.remote(siteOf(ws, name).clone, "push", "origin", `${sha}:refs/heads/${ws.branch}`);

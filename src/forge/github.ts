@@ -1,0 +1,121 @@
+/** Issues and pull requests on GitHub. Every write looks first, so each is safe to repeat. */
+import type { Pr, RepoState, Sha } from "../kernel/fact.ts";
+import type { Api } from "./api.ts";
+
+/** `owner/name` */
+export type Slug = string;
+
+export interface Comment {
+	readonly id: number;
+	readonly body: string;
+	/** Written by a person who may push to the repo. On a public repo anyone can comment. */
+	readonly trusted: boolean;
+}
+
+export interface Proposal {
+	readonly branch: string;
+	readonly base: string;
+	readonly title: string;
+	readonly body: string;
+}
+
+interface RawPull {
+	readonly number: number;
+	readonly html_url: string;
+	readonly node_id: string;
+	readonly state: "open" | "closed";
+	readonly draft: boolean;
+	readonly merged_at: string | null;
+	readonly body: string | null;
+	/** Null while GitHub is still working it out. */
+	readonly mergeable?: boolean | null;
+	readonly mergeable_state?: string;
+	readonly head: { readonly sha: Sha };
+}
+export interface RawCheck {
+	readonly name: string;
+	readonly status: string;
+	readonly conclusion: string | null;
+}
+/** The older way to report CI, still used by some services. One per context, the latest. */
+export interface RawStatus {
+	readonly context: string;
+	readonly state: string;
+}
+
+const FAILED = new Set(["failure", "cancelled", "timed_out", "action_required", "stale", "startup_failure", "error"]);
+
+/** Skipped and neutral checks never count as green. */
+export function ciOf(checks: readonly RawCheck[], statuses: readonly RawStatus[]): { readonly ci: "none" | "pending" | "green" | "red"; readonly failing: readonly string[] } {
+	const all = [
+		...checks.map(({ name, status, conclusion }) => ({ name, result: status === "completed" ? conclusion : null })),
+		...statuses.map(({ context, state }) => ({ name: context, result: state === "pending" ? null : state })),
+	];
+	const failing = [...new Set(all.filter((check) => check.result !== null && FAILED.has(check.result)).map((check) => check.name))].sort();
+	// Wait for the rest even when one has failed: one repair then sees every failure.
+	if (all.some((check) => check.result === null)) return { ci: "pending", failing };
+	if (failing.length > 0) return { ci: "red", failing };
+	return { ci: all.some((check) => check.result === "success") ? "green" : "none", failing };
+}
+
+function mergeOf(pull: RawPull): "clean" | "conflict" | "behind" | "unknown" {
+	if (pull.mergeable === false || pull.mergeable_state === "dirty") return "conflict";
+	if (pull.mergeable === null || pull.mergeable === undefined) return "unknown";
+	return pull.mergeable_state === "behind" ? "behind" : "clean";
+}
+
+/** GitHub refuses anything longer. */
+const MAX_BODY = 65_000;
+const CUT = "\n\n_Cut here: too long for GitHub. The whole text is on the branch._";
+const fit = (body: string): string => (body.length <= MAX_BODY ? body : `${body.slice(0, MAX_BODY - CUT.length)}${CUT}`);
+
+export function github(api: Api) {
+	const comments = async (repo: Slug, issue: number): Promise<Comment[]> => {
+		const raw = await api.all<{ id: number; body: string | null; author_association: string; user: { type: string } | null }>(`repos/${repo}/issues/${issue}/comments`);
+		return raw
+			.map(({ id, body, author_association, user }) => ({ id, body: body ?? "", trusted: ["OWNER", "MEMBER", "COLLABORATOR"].includes(author_association) && user?.type !== "Bot" }))
+			.sort((a, b) => a.id - b.id);
+	};
+
+	return {
+		comments,
+
+		/** Posts a comment unless one with this mark is there already. */
+		async say(repo: Slug, issue: number, mark: string, text: string): Promise<void> {
+			if ((await comments(repo, issue)).some((comment) => comment.body.includes(mark))) return;
+			await api("POST", `repos/${repo}/issues/${issue}/comments`, { body: fit(`${mark}\n${text}`) });
+		},
+
+		async look(repo: Slug, number: number): Promise<RepoState> {
+			const pull = await api<RawPull>("GET", `repos/${repo}/pulls/${number}`);
+			if (pull.merged_at !== null) return { is: "merged" };
+			if (pull.state === "closed") return { is: "closed" };
+			const { sha } = pull.head;
+			const [runs, combined] = await Promise.all([
+				api.all<{ check_runs: readonly RawCheck[] }>(`repos/${repo}/commits/${sha}/check-runs`),
+				api<{ statuses: readonly RawStatus[] }>("GET", `repos/${repo}/commits/${sha}/status?per_page=100`),
+			]);
+			return { is: "open", head: sha, merge: mergeOf(pull), ...ciOf(runs.flatMap((page) => page.check_runs), combined.statuses) };
+		},
+
+		/** The branch's open PR gets this body; when there is none, a draft is opened. */
+		async propose(repo: Slug, { branch, base, title, body }: Proposal): Promise<Pr> {
+			const owner = repo.split("/")[0];
+			const [open] = await api<readonly RawPull[]>("GET", `repos/${repo}/pulls?state=open&head=${encodeURIComponent(`${owner}:${branch}`)}`);
+			const text = fit(body);
+			if (open && open.body !== text) await api("PATCH", `repos/${repo}/pulls/${open.number}`, { body: text });
+			const pull = open ?? (await api<RawPull>("POST", `repos/${repo}/pulls`, { head: branch, base, title, body: text, draft: true }));
+			return { number: pull.number, url: pull.html_url };
+		},
+
+		/** Gives the PR its last body and takes it out of draft. */
+		async ready(repo: Slug, number: number, body: string): Promise<void> {
+			const pull = await api<RawPull>("PATCH", `repos/${repo}/pulls/${number}`, { body: fit(body) });
+			if (!pull.draft) return;
+			await api("POST", "graphql", {
+				query: "mutation($id: ID!) { markPullRequestReadyForReview(input: { pullRequestId: $id }) { pullRequest { isDraft } } }",
+				variables: { id: pull.node_id },
+			});
+		},
+	};
+}

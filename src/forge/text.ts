@@ -1,0 +1,101 @@
+/** What people read on GitHub. Pure: the same input always gives the same text. */
+import type { Finding } from "../agent/review.ts";
+import type { Sha } from "../kernel/fact.ts";
+import { type Evidence, type IssueRef, short, type UserStory } from "../run/context.ts";
+import type { Slug } from "./github.ts";
+
+export interface BodyInput {
+	readonly repo: Slug;
+	readonly issue: IssueRef | null;
+	readonly sha: Sha;
+	readonly specDir: string;
+	/** pr.md as the builder wrote it. */
+	readonly text: string;
+	readonly stories: readonly UserStory[];
+	readonly book: ReadonlyMap<number, Evidence>;
+	/** Findings that are still open. None of them blocks. */
+	readonly open: readonly Finding[];
+	readonly rounds: number;
+	/** `waiting`: a draft until CI is green. */
+	readonly ci: "waiting" | "green" | "not needed";
+}
+
+const flat = (text: string): string => text.replace(/\s+/g, " ").trim();
+
+/** A committed file at one commit, which never changes under the reader. */
+const blob = (repo: Slug, sha: Sha, path: string): string => `https://github.com/${repo}/blob/${sha}/${path.split("/").map(encodeURIComponent).join("/")}`;
+
+/** `path` as seen from `dir`; null when it leaves the repo. */
+function within(dir: string, path: string): string | null {
+	const out: string[] = path.startsWith("/") ? [] : dir.split("/");
+	for (const part of path.split("/")) {
+		if (part === "" || part === ".") continue;
+		if (part !== "..") out.push(part);
+		else if (out.pop() === undefined) return null;
+	}
+	return out.length === 0 ? null : out.join("/");
+}
+
+const decoded = (text: string): string => {
+	try {
+		return decodeURIComponent(text);
+	} catch {
+		return text;
+	}
+};
+
+/** In a PR's text GitHub resolves no relative links, so they are pointed at the files on the branch. */
+export function absoluteLinks(markdown: string, repo: Slug, sha: Sha, dir: string): string {
+	return markdown.replace(/(!?)\[([^\]]*)\]\(<?([^)\s>]+)>?((?:\s+"[^"]*")?)\)/g, (whole, bang: string, label: string, target: string, title: string) => {
+		if (/^([a-z][a-z0-9+.-]*:|#|\/\/)/i.test(target)) return whole;
+		const [file = "", hash] = target.split("#");
+		const path = within(dir, decoded(file));
+		if (path === null) return whole;
+		// A blob address is a web page; an image needs the file itself.
+		return `${bang}[${label}](${blob(repo, sha, path)}${bang ? "?raw=true" : ""}${hash === undefined ? "" : `#${hash}`}${title})`;
+	});
+}
+
+/** The first `# ` line names the PR and is not repeated in its body. */
+export function splitTitle(text: string): { readonly title: string | null; readonly rest: string } {
+	const [first = "", ...lines] = text.trim().split("\n");
+	return first.startsWith("# ") ? { title: flat(first.slice(2)), rest: lines.join("\n").trim() } : { title: null, rest: text.trim() };
+}
+
+function storyLine({ repo, sha, book, ci }: BodyInput, { number, text }: UserStory): string {
+	const evidence = book.get(number);
+	const passed = evidence?.verdict === "pass";
+	const story = flat(text);
+	const files = (evidence?.files ?? []).map((path, i) => `[proof${i === 0 ? "" : ` ${i + 1}`}](${blob(repo, sha, path)})`).join(" ");
+	const verdict = evidence?.verdict ?? "no evidence";
+	return `- [${passed && ci !== "waiting" ? "x" : " "}] ${number}. ${story.length > 120 ? `${story.slice(0, 119)}…` : story} **${verdict}**${files ? ` ${files}` : ""}`;
+}
+
+export function homeBody(input: BodyInput): string {
+	const { issue, repo, sha, stories, book, open, rounds, ci } = input;
+	const passed = stories.filter(({ number }) => book.get(number)?.verdict === "pass").length;
+	const reviewed = rounds === 0 ? "Not reviewed by Flywheel: the builder sent it as ready-fast." : `Reviewed by Flywheel in ${rounds} round${rounds === 1 ? "" : "s"}.`;
+	const checks = { waiting: `Waiting for CI on \`${short(sha)}\`.`, green: `CI is green on \`${short(sha)}\`.`, "not needed": "This repo needs no CI." }[ci];
+	return [
+		...(issue ? [`Closes ${issue.repo === repo ? "" : issue.repo}#${issue.number}`, ""] : []),
+		...(ci === "waiting" ? ["> Not ready to merge yet: Flywheel is waiting for CI, and updates this text when it is green.", ""] : []),
+		absoluteLinks(splitTitle(input.text).rest, repo, sha, input.specDir),
+		"",
+		`<details><summary>Evidence: ${passed} of ${stories.length} stories pass</summary>`,
+		"",
+		...stories.map((story) => storyLine(input, story)),
+		"",
+		"</details>",
+		"",
+		...(open.length > 0
+			? [`<details><summary>Open non-blocking findings: ${open.length}</summary>`, "", ...open.map((f) => `- **${f.id}** \`${f.file}${f.line === null ? "" : `:${f.line}`}\`: ${[f.evidence, f.consequence, f.fix].map(flat).filter(Boolean).join(" → ")}`), "", "</details>", ""]
+			: []),
+		`${reviewed} ${checks}`,
+		"",
+	].join("\n");
+}
+
+/** The part of review.md that the last round added. No finding can start a line, so the heading is code's. */
+export const lastRound = (review: string): string => review.slice(review.lastIndexOf("\n## Round ") + 1).trim();
+export const questionText = (question: string): string => `**Flywheel has a question**\n\n${question}\n\nReply on this issue and the work goes on with your answer.`;
+export const stopText = (reason: string, branch: string): string => `**Flywheel stopped**\n\n${reason}\n\nWhat is done so far is kept on the branch \`${branch}\` on the machine that ran it. It stays stopped until you tell it to go on.`;

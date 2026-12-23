@@ -39,11 +39,12 @@ the machine's cap: work under way goes first, then the oldest. Nothing is kept i
 | `src/store/` | The journal on disk | built |
 | `src/exec.ts` | Running a command to its end | built |
 | `src/git/` | Workspaces, revisions, base merges, pushes | built |
-| `src/forge/` | Tracker and forge over `gh`; later `glab`; the client wall | next |
+| `src/forge/` | Issues and PRs on GitHub over `gh`, and the texts people read there; later `glab`; the client wall | built |
+| `src/world.ts` | Agents, git and GitHub put together: what the kernel sees and does | built |
 | `src/run/` | Starting, watching and ending agents; the briefing; the Claude Code harness | built |
 | `src/agent/` | The agent's commands, the finish gate, the review ledger, the guard | built |
 | `prompts/`, `skills/` | What agents are told; the skills reach them as a Claude Code plugin | built |
-| `src/intake/` | Config, spec gate, issue lock, opening a story | planned |
+| `src/intake/` | Config, spec gate, issue lock, label, opening a story | next |
 | `src/view/` | Status, dashboard, tracing: readers of the journal | planned |
 
 ## Build order
@@ -57,7 +58,8 @@ Each step ends with something that can be shown to work.
 3. **Runs.** Done: a real Claude Code builder and reviewer took a small story to `main` on a local repo. Scripted
    agents cover refusals, findings, questions, lost runs and a hub. Resuming a real session after an answer has
    not been tried live.
-4. **Forge.** Draft PR to merge on a GitHub test repo. From here Flywheel does what the MVP does for one repo.
+4. **Forge.** Done: scripted agents took a story through a real GitHub repo, with a question answered on the
+   issue, a red CI run and a conflict repaired, and the merge.
 5. **Intake and CLI.** Label or command to story. `doctor`, `status`, `logs`.
 6. **Hub.** The client wall and member forges, live on the seedling repos. No kernel change expected; if one
    is needed, record 5 was wrong.
@@ -72,6 +74,15 @@ The `started/` folder decides who runs: whoever makes it is the agent, and a sec
 An agent gets the environment without the watch's credentials, and only the MCP servers its repos set up. It
 does load the dev's own Claude Code plugins and settings. The guard is a rule, not a sandbox.
 
+## On GitHub
+
+- Flywheel posts as the dev. A hidden mark in each comment names the effect and the story, which tells the two
+  apart and keeps a comment from being posted twice.
+- An answer counts only from someone with a role in the repo (owner, member or collaborator), never from a bot.
+- Trouble while looking at a PR is recorded as something seen, so it holds up nothing else.
+- Taking and freeing the issue lock and the label belongs to intake. Until the hub step brings the client wall,
+  do not point this at a client's repo.
+
 ## Checks
 
 `bun run check` runs the type check and every test file at the same time. A test file must not depend on
@@ -79,3 +90,6 @@ another one, and a test that needs repositories takes its own copy (`test/git/re
 
 `bun test/run/live.ts [model]` takes one small story through real agents. It costs about two agent runs, so it is
 started by hand.
+
+`bun test/forge/live.ts <owner/name>` takes a story through the real GitHub with scripted agents, and costs no
+model use. It starts `main` over in that repo, so it accepts only a name that ends in `-test`.

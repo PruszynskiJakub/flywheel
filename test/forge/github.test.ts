@@ -1,0 +1,103 @@
+import { describe, expect, test } from "bun:test";
+import type { ExecRequest } from "../../src/exec.ts";
+import { githubApi } from "../../src/forge/api.ts";
+import { ciOf, github, type RawCheck } from "../../src/forge/github.ts";
+import { absoluteLinks, homeBody, lastRound, splitTitle } from "../../src/forge/text.ts";
+import { Unreachable } from "../../src/kernel/tick.ts";
+import { FakeGitHub } from "./fake-github.ts";
+
+const done = (name: string, conclusion: string): RawCheck => ({ name, status: "completed", conclusion });
+
+test("what CI adds up to", () => {
+	const ci = (checks: RawCheck[], statuses: { context: string; state: string }[] = []) => {
+		const { ci: is, failing } = ciOf(checks, statuses);
+		return [is, ...failing].join(" ");
+	};
+	expect(ci([])).toBe("none");
+	expect(ci([done("a", "success"), done("b", "skipped")])).toBe("green");
+	expect(ci([done("a", "skipped"), done("b", "neutral")])).toBe("none");
+	expect(ci([done("a", "success"), { name: "b", status: "waiting", conclusion: null }])).toBe("pending");
+	expect(ci([done("a", "failure"), { name: "b", status: "queued", conclusion: null }])).toBe("pending a");
+	for (const bad of ["failure", "cancelled", "timed_out", "action_required", "stale", "startup_failure"]) expect(ci([done("a", "success"), done("b", bad)])).toBe("red b");
+	// The older statuses count as well.
+	expect(ci([], [{ context: "jenkins", state: "success" }])).toBe("green");
+	expect(ci([done("a", "success")], [{ context: "jenkins", state: "error" }])).toBe("red jenkins");
+	expect(ci([done("a", "success")], [{ context: "jenkins", state: "pending" }])).toBe("pending");
+});
+
+describe("trouble with gh", () => {
+	const failsWith = async (stderr: string, stdout = "", timedOut = false): Promise<unknown> =>
+		githubApi(async () => ({ code: 1, stdout, stderr, timedOut }))("GET", "repos/a/b").catch((error: unknown) => error);
+
+	test("not being able to ask is no refusal", async () => {
+		for (const stderr of [
+			"error connecting to api.github.com\ncheck your internet connection or https://githubstatus.com",
+			'Get "https://api.github.com/": dial tcp: lookup api.github.com: no such host',
+			"gh: Bad credentials (HTTP 401)",
+			"gh: Bad Gateway (HTTP 502)",
+			"gh: API rate limit exceeded for user ID 1. (HTTP 403)",
+			"gh: You have exceeded a secondary rate limit (HTTP 403)",
+			"To get started with GitHub CLI, please run:  gh auth login",
+			"net/http: TLS handshake timeout",
+		])
+			expect(await failsWith(stderr)).toBeInstanceOf(Unreachable);
+		expect(await failsWith("", "", true)).toBeInstanceOf(Unreachable);
+	});
+
+	test("a refusal says what GitHub said", async () => {
+		const error = await failsWith("gh: Validation Failed (HTTP 422)", '{"errors":[{"message":"No commits between main and x"}]}');
+		expect(error).not.toBeInstanceOf(Unreachable);
+		expect(String(error)).toContain("HTTP 422) (No commits between main and x)");
+		expect(await failsWith("gh: Not Found (HTTP 404)")).not.toBeInstanceOf(Unreachable);
+	});
+
+	test("lists are read to their last page", async () => {
+		const seen: ExecRequest[] = [];
+		const api = githubApi(async (request) => {
+			seen.push(request);
+			return { code: 0, stdout: "[[1,2],[3]]", stderr: "", timedOut: false };
+		});
+		expect(await api.all<number>("repos/a/b/x")).toEqual([1, 2, 3]);
+		expect(seen[0]?.argv).toEqual(["gh", "api", "--paginate", "--slurp", "repos/a/b/x?per_page=100"]);
+	});
+});
+
+test("a comment is posted once, and one too long for GitHub is cut", async () => {
+	const fake = new FakeGitHub(() => "");
+	const forge = github(githubApi(fake.exec));
+	await forge.say("a/b", 1, "<!-- m -->", "x".repeat(70_000));
+	await forge.say("a/b", 1, "<!-- m -->", "again");
+	expect(fake.comments).toHaveLength(1);
+	expect(fake.comments[0]?.body.length).toBeLessThan(65_536);
+	expect(fake.comments[0]?.body).toEndWith("on the branch._");
+});
+
+describe("texts", () => {
+	const base = { repo: "acme/home", issue: { repo: "acme/home", number: 7, url: "" }, sha: "abcdef123456", specDir: ".agents/specs/1-x", text: "# Login\n\n## Summary\n![after](evidence/a.png)", stories: [{ number: 1, text: "I log in" }, { number: 2, text: "I log out" }], book: new Map([[1, { story: 1, verdict: "pass", proof: "p", repro: null, files: [".agents/specs/1-x/evidence/a.png"] } as const]]), open: [], rounds: 1, ci: "green" } as const;
+
+	test("the home PR", () => {
+		const body = homeBody(base);
+		expect(body).toStartWith("Closes #7\n\n## Summary\n![after](https://github.com/acme/home/blob/abcdef123456/.agents/specs/1-x/evidence/a.png?raw=true)");
+		expect(body).toContain("Evidence: 1 of 2 stories pass");
+		expect(body).toContain("- [x] 1. I log in **pass** [proof](");
+		expect(body).toContain("- [ ] 2. I log out **no evidence**");
+		expect(body).toContain("CI is green on `abcdef1`");
+		const draft = homeBody({ ...base, ci: "waiting", rounds: 0 });
+		expect(draft).toContain("- [ ] 1. I log in **pass**");
+		expect(draft).toContain("> Not ready to merge yet");
+		expect(draft).toContain("Not reviewed by Flywheel");
+	});
+
+	test("links", () => {
+		const link = (text: string) => absoluteLinks(text, "a/b", "s", "x/y");
+		expect(link("[log](evidence/1.txt#L3)")).toBe("[log](https://github.com/a/b/blob/s/x/y/evidence/1.txt#L3)");
+		expect(link("[src](../../src/a.ts) [root](/README.md)")).toBe("[src](https://github.com/a/b/blob/s/src/a.ts) [root](https://github.com/a/b/blob/s/README.md)");
+		for (const same of ["[a](https://x.y/z)", "[a](#top)", "[a](mailto:a@b.c)", "[a](../../../out)"]) expect(link(same)).toBe(same);
+	});
+
+	test("titles and rounds", () => {
+		expect(splitTitle("# Log in\n\ntext")).toEqual({ title: "Log in", rest: "text" });
+		expect(splitTitle("## Summary\ntext")).toEqual({ title: null, rest: "## Summary\ntext" });
+		expect(lastRound("# Review\n\n## Round 1 — a\n\nx\n\n## Round 2 — b\n\ny\n")).toBe("## Round 2 — b\n\ny");
+	});
+});

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { git, commitAll, realRepos, write } from "../git/repos.ts";
 import { type Workspace, workspaces } from "../../src/git/workspace.ts";
 import { decide, type Decision } from "../../src/kernel/decide.ts";
-import type { Effect, RepoPlan } from "../../src/kernel/fact.ts";
+import type { Effect, Pr, RepoPlan } from "../../src/kernel/fact.ts";
 import { isMerged, type Story } from "../../src/kernel/story.ts";
 import { type Assignment, runs } from "../../src/run/runs.ts";
 import { Sim } from "../sim.ts";
@@ -55,7 +55,7 @@ export class RunSim extends Sim {
 		for (const o of seen) if (o.type === "seen" && o.state.is === "merged" && !isMerged(story, o.repo)) await this.real.mergePr(o.repo);
 		return seen;
 	}
-	override async perform(story: Story, effect: Effect) {
+	override async perform(story: Story, effect: Effect): Promise<{ readonly pr?: Pr } | void> {
 		if (effect.do === "run") return this.runs.start(story, effect);
 		const ws: Workspace = this.runs.workspace(story);
 		if (effect.do === "push") await w.push(ws, effect.repo, effect.sha);
@@ -93,7 +93,7 @@ export async function runSim(plans: readonly RepoPlan[], script: string, over: P
 		dir: real.ws.dir,
 		branch: real.ws.branch,
 		home: "home",
-		repos: plans.map(({ name }) => ({ name, clone: real.at("clone", name), base: "main", checks: name === "home" ? ["test -s app.txt"] : [] })),
+		repos: plans.map(({ name }) => ({ name, slug: `acme/${name}`, clone: real.at("clone", name), base: "main", checks: name === "home" ? ["test -s app.txt"] : [] })),
 		specDir: SPEC_DIR,
 		stories: [{ number: 1, text: "As a user I can log in." }],
 		protected: [],
