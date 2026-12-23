@@ -37,9 +37,10 @@ the machine's cap: work under way goes first, then the oldest. Nothing is kept i
 |---|---|---|
 | `src/kernel/` | Facts, fold, decide, tick | built |
 | `src/store/` | The journal on disk | built |
-| `src/git/` | Workspaces, revisions, base merges, pushes | next |
+| `src/exec.ts` | Running a command to its end | built |
+| `src/git/` | Workspaces, revisions, base merges, pushes | built |
 | `src/forge/` | Tracker and forge over `gh`; later `glab`; the client wall | planned |
-| `src/run/` | Supervisor, harnesses, runners, briefing | planned |
+| `src/run/` | Supervisor, harnesses, runners, briefing | next |
 | `src/agent/` | The agent's commands, the finish gate, the guard | planned |
 | `src/intake/` | Config, spec gate, issue lock, opening a story | planned |
 | `src/view/` | Status, dashboard, tracing: readers of the journal | planned |
@@ -50,10 +51,16 @@ Each step ends with something that can be shown to work.
 
 1. **Kernel and journal.** Done: a simulated story goes from issue to merge, in one repo and in a hub, and
    survives a crash at any write.
-2. **Git.** Workspaces and revisions on real repositories in a temp folder.
+2. **Git.** Done: the kernel takes a story through a conflict to `main` on real repositories in a temp
+   folder, and ends the same when the watch dies after any git effect. Cloning members comes with intake.
 3. **Runs.** One real Claude Code builder and reviewer on a local repo, with the finish gate and the guard.
 4. **Forge.** Draft PR to merge on a GitHub test repo. From here Flywheel does what the MVP does for one repo.
 5. **Intake and CLI.** Label or command to story. `doctor`, `status`, `logs`.
 6. **Hub.** The client wall and member forges, live on the seedling repos. No kernel change expected; if one
    is needed, record 5 was wrong.
 7. **Readers.** Tracing, dashboard and the reviewer evals from their branches, over the journal.
+
+## Checks
+
+`bun run check` runs the type check and every test file at the same time. A test file must not depend on
+another one, and a test that needs repositories takes its own copy (`test/git/repos.ts`).
