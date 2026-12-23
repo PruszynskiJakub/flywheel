@@ -1,0 +1,145 @@
+import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type { Site, Workspace } from "../git/workspace.ts";
+import type { Millis, RepoName, Revision, Role, RunId, StoryId } from "../kernel/fact.ts";
+
+export interface IssueRef {
+	/** `owner/name` */
+	readonly repo: string;
+	readonly number: number;
+	readonly url: string;
+}
+
+export interface UserStory {
+	readonly number: number;
+	readonly text: string;
+}
+
+export interface RunRepo extends Site {
+	readonly path: string;
+	/** Fast checks that `finish` runs in this repo. */
+	readonly checks: readonly string[];
+}
+
+/** Everything a run's commands and hooks need, written to its folder before the agent starts. */
+export interface RunContext {
+	readonly run: RunId;
+	readonly story: StoryId;
+	readonly role: Role;
+	readonly title: string;
+	readonly issue: IssueRef | null;
+	readonly runDir: string;
+	/** Folders of the story's earlier runs, oldest first. Proof and review rounds are read from there. */
+	readonly earlier: readonly string[];
+	/** The story folder: every repo is a folder in it. */
+	readonly dir: string;
+	readonly branch: string;
+	/** Name of the repo that holds the issue and the spec. */
+	readonly home: RepoName;
+	readonly repos: readonly RunRepo[];
+	/** In the home repo. */
+	readonly specDir: string;
+	readonly stories: readonly UserStory[];
+	/** Globs, relative to each repo, that no agent may write. */
+	readonly protected: readonly string[];
+	readonly sessionId: string;
+	readonly startedAt: Millis;
+	readonly deadline: Millis;
+	readonly stallMinutes: number;
+}
+
+/** Files in a run's folder. */
+export const RUN = {
+	context: "run.json",
+	/** How the run ended: a kernel RunEnd. Written last, and once. */
+	end: "end.json",
+	evidence: "evidence.jsonl",
+	review: "review.json",
+	friction: "friction.jsonl",
+	/** Touched by the hooks on every tool call: its time is the last sign of life. */
+	activity: "activity",
+	started: "started",
+	log: "agent.log",
+	prompt: "prompt.md",
+	system: "system.md",
+	settings: "claude-settings.json",
+	launch: "launch.sh",
+	/** What $FLYWHEEL_BIN points at. */
+	bin: "flywheel",
+} as const;
+
+export const ENV_RUN_DIR = "FLYWHEEL_RUN_DIR";
+
+export const BUILTIN_PROTECTED: readonly string[] = [
+	".agents/flywheel.yaml",
+	"**/AGENTS.md",
+	"**/CLAUDE.md",
+	".claude/**",
+	".mcp.json",
+	".agents/skills/**",
+	".agents/specs/**/spec.md",
+	".agents/specs/**/handoffs.md",
+	".agents/specs/**/review.md",
+];
+
+export const specFile = (ctx: Pick<RunContext, "specDir">, name: string): string => join(ctx.specDir, name);
+/** Files in the home repo that only code writes. */
+export const ownFiles = (specDir: string): string[] => [join(specDir, "handoffs.md"), join(specDir, "review.md")];
+
+export const workspaceOf = (ctx: RunContext): Workspace => ({ dir: ctx.dir, branch: ctx.branch, sites: ctx.repos });
+
+export function homeOf(ctx: RunContext): RunRepo {
+	const home = ctx.repos.find((repo) => repo.name === ctx.home);
+	if (!home) throw new Error(`the run has no ${ctx.home} repo`);
+	return home;
+}
+
+export function writeJson(path: string, value: unknown): void {
+	const partial = `${path}.partial`;
+	writeFileSync(partial, `${JSON.stringify(value, null, "\t")}\n`);
+	renameSync(partial, path);
+}
+
+export const readJson = <T>(path: string): T | null => (existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as T) : null);
+
+export function readContext(env: Readonly<Record<string, string | undefined>>): RunContext | null {
+	const dir = env[ENV_RUN_DIR];
+	if (!dir) return null;
+	try {
+		const ctx = readJson<RunContext>(join(dir, RUN.context));
+		return ctx && ctx.runDir === dir && Array.isArray(ctx.repos) && Array.isArray(ctx.protected) ? ctx : null;
+	} catch {
+		return null;
+	}
+}
+
+export type Verdict = "pass" | "fail" | "person" | "unverified";
+
+export interface Evidence {
+	readonly story: number;
+	readonly verdict: Verdict;
+	readonly proof: string;
+	readonly repro: string | null;
+	/** Paths in the home repo. */
+	readonly files: readonly string[];
+}
+
+/** The latest verdict on each user story, over this run and the ones before it. */
+export function evidenceBook(ctx: Pick<RunContext, "earlier" | "runDir">): ReadonlyMap<number, Evidence> {
+	const book = new Map<number, Evidence>();
+	for (const dir of [...ctx.earlier, ctx.runDir]) {
+		const path = join(dir, RUN.evidence);
+		if (!existsSync(path)) continue;
+		for (const line of readFileSync(path, "utf8").split("\n").filter(Boolean)) {
+			const evidence = JSON.parse(line) as Evidence;
+			book.set(evidence.story, evidence);
+		}
+	}
+	return book;
+}
+
+export const short = (sha: string): string => sha.slice(0, 7);
+export const showHeads = (revision: Revision): string =>
+	Object.entries(revision.heads)
+		.map(([name, sha]) => `${name} ${short(sha)}`)
+		.join(", ");
