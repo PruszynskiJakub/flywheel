@@ -1,4 +1,4 @@
-import type { Effect, Fact, Limits, Millis, Observation, Recorded, RepoPlan, RepoState, Revision, RunEnd, StoryId } from "../src/kernel/fact.ts";
+import type { Effect, Fact, Limits, Millis, Observation, Pr, Recorded, RepoPlan, RepoState, Revision, RunEnd, StoryId } from "../src/kernel/fact.ts";
 import { fold, type Story } from "../src/kernel/story.ts";
 import { type Deps, type Journal, tick, Unreachable, type World } from "../src/kernel/tick.ts";
 
@@ -119,7 +119,7 @@ export class Sim implements World {
 		return out;
 	}
 
-	async perform(_story: Story, effect: Effect): Promise<{ pr: { number: number; url: string } } | void> {
+	async perform(_story: Story, effect: Effect): Promise<{ readonly pr?: Pr } | void> {
 		const why = this.refuse(effect);
 		if (why !== null) throw new Error(why);
 		if ("repo" in effect && this.down.has(effect.repo)) throw new Unreachable("VPN is off");

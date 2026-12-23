@@ -125,9 +125,9 @@ export interface Evidence {
 }
 
 /** The latest verdict on each user story, over this run and the ones before it. */
-export function evidenceBook(ctx: Pick<RunContext, "earlier" | "runDir">): ReadonlyMap<number, Evidence> {
+export function evidenceBook(ctx: { readonly earlier: readonly string[]; readonly runDir?: string }): ReadonlyMap<number, Evidence> {
 	const book = new Map<number, Evidence>();
-	for (const dir of [...ctx.earlier, ctx.runDir]) {
+	for (const dir of [...ctx.earlier, ...(ctx.runDir === undefined ? [] : [ctx.runDir])]) {
 		const path = join(dir, RUN.evidence);
 		if (!existsSync(path)) continue;
 		for (const line of readFileSync(path, "utf8").split("\n").filter(Boolean)) {

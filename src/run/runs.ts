@@ -5,7 +5,8 @@ import type { Effect, Millis, Observation, RepoName, Role, RunEnd, RunId, StoryI
 import { isMerged, lastRun, type Story } from "../kernel/story.ts";
 import { answerMessage, firstMessage, PROOF_FILE, proofOf, systemPrompt } from "./briefing.ts";
 import { claude, type Executor, PACKAGE, shellJoin } from "./claude.ts";
-import { BUILTIN_PROTECTED, ENV_RUN_DIR, type IssueRef, ownFiles, readJson, RUN, type RunContext, type RunRepo, type UserStory, writeJson } from "./context.ts";
+import { earlierRounds, type Finding, openAfter } from "../agent/review.ts";
+import { BUILTIN_PROTECTED, ENV_RUN_DIR, type Evidence, evidenceBook, type IssueRef, ownFiles, readJson, RUN, type RunContext, type RunRepo, type UserStory, writeJson } from "./context.ts";
 import * as agent from "./process.ts";
 
 /** What a story's runs work with. It comes from the issue, the spec and the configs. */
@@ -15,7 +16,7 @@ export interface Assignment {
 	readonly dir: string;
 	readonly branch: string;
 	readonly home: RepoName;
-	readonly repos: readonly { readonly name: RepoName; readonly clone: string; readonly base: string; readonly checks: readonly string[] }[];
+	readonly repos: readonly { readonly name: RepoName; /** `owner/name` on GitHub. */ readonly slug: string; readonly clone: string; readonly base: string; readonly checks: readonly string[] }[];
 	readonly specDir: string;
 	readonly stories: readonly UserStory[];
 	/** On top of the built-in ones. */
@@ -138,6 +139,12 @@ export function runs({ home, assignment, w, now, self = [process.execPath, join(
 			chmodSync(join(runDir, RUN.bin), 0o755);
 			writeJson(join(runDir, RUN.context), ctx);
 			await agent.launch(runDir, agentEnv(runDir, a.ports));
+		},
+
+		/** What the story's runs have proven, and the review findings still open. */
+		record(story: Story): { readonly book: ReadonlyMap<number, Evidence>; readonly open: readonly Finding[] } {
+			const earlier = story.runs.map((run) => dirOf(story.id, run.id));
+			return { book: evidenceBook({ earlier }), open: openAfter(earlierRounds({ earlier })) };
 		},
 
 		/** How the current run ended, if it has. Ends a process that is done, late or silent. */

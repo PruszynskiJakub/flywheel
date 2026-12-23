@@ -1,0 +1,128 @@
+import { prFile } from "./agent/finish.ts";
+import type { github } from "./forge/github.ts";
+import { homeBody, lastRound, questionText, splitTitle, stopText } from "./forge/text.ts";
+import type { workspaces } from "./git/workspace.ts";
+import type { Effect, Observation, Pr, RepoName, Sha, StoryId } from "./kernel/fact.ts";
+import { isMerged, type Story } from "./kernel/story.ts";
+import type { World } from "./kernel/tick.ts";
+import type { Assignment, runs } from "./run/runs.ts";
+
+export interface WorldDeps {
+	readonly assignment: (story: StoryId) => Assignment;
+	readonly runs: ReturnType<typeof runs>;
+	readonly w: ReturnType<typeof workspaces>;
+	readonly forge: ReturnType<typeof github>;
+}
+
+const PREFIX = "<!-- flywheel:";
+/** Hidden in a comment. Flywheel posts as the dev, so only this tells the two apart. An issue may be opened twice as a story. */
+const markOf = (story: Story, key: string): string => `${PREFIX}${key}@${story.openedAt} -->`;
+
+const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
+/** The real world: agents, git and GitHub. */
+export function world({ assignment, runs, w, forge }: WorldDeps): World {
+	const slugOf = (story: Story, repo: RepoName): string => {
+		const found = assignment(story.id).repos.find((r) => r.name === repo);
+		if (!found) throw new Error(`${story.id} has no repo ${repo}`);
+		return found.slug;
+	};
+	const fileAt = async (story: Story, sha: Sha, file: string): Promise<string> => w.fileAt(runs.workspace(story), story.home, sha, file);
+
+	/** What the dev wrote under the open question. */
+	async function answer(story: Story): Promise<Observation[]> {
+		const { issue } = assignment(story.id);
+		const run = story.runs.find((r) => r.end?.how === "asked" && r.answer === null);
+		const key = `say:question:${run?.id}`;
+		if (!issue || !run || !story.done.has(key)) return [];
+		const comments = await forge.comments(issue.repo, issue.number);
+		const asked = comments.findIndex((comment) => comment.body.includes(markOf(story, key)));
+		const replies = comments.slice(asked + 1).filter((comment) => comment.trusted && !comment.body.includes(PREFIX) && comment.body.trim() !== "");
+		if (asked < 0 || replies.length === 0) return [];
+		return [{ type: "answered", run: run.id, text: replies.map((reply) => reply.body.trim()).join("\n\n") }];
+	}
+
+	/** Trouble with one forge is something seen, so it holds up nothing else. */
+	const look = async (story: Story, repo: RepoName, pr: Pr): Promise<Observation> => {
+		try {
+			return { type: "seen", repo, state: await forge.look(slugOf(story, repo), pr.number) };
+		} catch (error) {
+			return { type: "seen", repo, state: { is: "unreachable", cause: message(error) } };
+		}
+	};
+
+	async function noteText(story: Story, { note, about }: Extract<Effect, { do: "say" }>): Promise<string> {
+		const a = assignment(story.id);
+		if (note === "stop") return stopText(story.stop?.reason ?? "", a.branch);
+		const end = story.runs.find((run) => run.id === about)?.end;
+		if (end?.how === "asked") return questionText(end.question);
+		if (end?.how !== "finished" && end?.how !== "reviewed") throw new Error(`run ${about} has nothing to tell`);
+		const head = end.revision.heads[story.home];
+		if (head === undefined) throw new Error(`run ${about} has no head for ${story.home}`);
+		const text = await fileAt(story, head, `${a.specDir}/${note === "review" ? "review.md" : "handoffs.md"}`);
+		return note === "review" ? lastRound(text) : text;
+	}
+
+	/** The title and body of a repo's PR. The texts for every repo are in the home, at the head that was pushed there. */
+	async function prText(story: Story, repo: RepoName, sha: Sha, waiting: boolean): Promise<{ readonly title: string; readonly body: string }> {
+		const a = assignment(story.id);
+		const end = story.runs.findLast((run) => run.end?.how === "finished" || run.end?.how === "reviewed")?.end;
+		const homeHead = end?.how === "finished" || end?.how === "reviewed" ? end.revision.heads[story.home] : undefined;
+		if (homeHead === undefined) throw new Error("no run has handed over any work");
+		const text = await fileAt(story, homeHead, prFile(a, repo));
+		if (repo !== story.home) {
+			const { title, rest } = splitTitle(text);
+			return { title: title ?? a.title, body: `${rest}\n` };
+		}
+		const { book, open } = runs.record(story);
+		const needsCi = story.repos.find((plan) => plan.name === repo)?.ci ?? true;
+		const body = homeBody({
+			repo: slugOf(story, repo),
+			issue: a.issue,
+			sha,
+			specDir: a.specDir,
+			text,
+			stories: a.stories,
+			book,
+			open,
+			rounds: story.runs.filter((run) => run.end?.how === "reviewed").length,
+			ci: !needsCi ? "not needed" : waiting ? "waiting" : "green",
+		});
+		return { title: a.title, body };
+	}
+
+	return {
+		async observe(story) {
+			// How a run ended is on this machine. It is taken first, and no trouble with GitHub may hide it.
+			const ended = await runs.observe(story);
+			if (ended.length > 0) return ended;
+			const watched = [...story.prs].filter(([repo]) => !isMerged(story, repo));
+			const [answers, ...seen] = await Promise.all([answer(story), ...watched.map(([repo, pr]) => look(story, repo, pr))]);
+			return [...answers, ...seen];
+		},
+
+		async perform(story, effect) {
+			const a = assignment(story.id);
+			switch (effect.do) {
+				case "run":
+					return runs.start(story, effect);
+				case "say":
+					if (a.issue) await forge.say(a.issue.repo, a.issue.number, markOf(story, effect.key), await noteText(story, effect));
+					return;
+				case "push":
+					return w.push(runs.workspace(story), effect.repo, effect.sha);
+				case "propose": {
+					const base = a.repos.find((r) => r.name === effect.repo)?.base ?? "main";
+					return { pr: await forge.propose(slugOf(story, effect.repo), { branch: a.branch, base, ...(await prText(story, effect.repo, effect.sha, true)) }) };
+				}
+				case "ready": {
+					const pr = story.prs.get(effect.repo);
+					if (!pr) throw new Error(`${effect.repo} has no PR`);
+					return forge.ready(slugOf(story, effect.repo), pr.number, (await prText(story, effect.repo, effect.sha, false)).body);
+				}
+				case "release":
+					return w.release(runs.workspace(story));
+			}
+		},
+	};
+}

@@ -8,7 +8,7 @@ import { join } from "node:path";
 const CHECK_TIMEOUT = 10 * 60_000;
 
 /** pr.md for the home repo's PR, pr-<name>.md for any other. */
-export const prFile = (ctx: RunContext, repo: string): string => specFile(ctx, repo === ctx.home ? "pr.md" : `pr-${repo}.md`);
+export const prFile = (ctx: Pick<RunContext, "home" | "specDir">, repo: string): string => specFile(ctx, repo === ctx.home ? "pr.md" : `pr-${repo}.md`);
 
 export const PR_SHAPE = [
 	"`## Summary` with at least one fenced code block (a diagram, diff sketch or tree) that shows the change",
