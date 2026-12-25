@@ -4047,5 +4047,78 @@
    "source": "docs/vision.md, Data"
   }
  ],
- "decisions": []
+ "decisions": [
+  {
+   "itemId": "briefing-6",
+   "status": "decided",
+   "chosen": "Have `finish` refuse work that changed a protected file, and read rules from the base",
+   "source": "user",
+   "date": "2026-12-25",
+   "note": ""
+  },
+  {
+   "itemId": "review-9",
+   "status": "decided",
+   "chosen": "Your \"request changes\" on the PR starts a builder, with your comments as findings",
+   "source": "user",
+   "date": "2026-12-25",
+   "note": "A review that requests changes, or a comment that starts with `Flywheel:`."
+  },
+  {
+   "itemId": "publish-12",
+   "status": "decided",
+   "chosen": "Look for known token shapes and this machine's own tokens, where the client wall already looks",
+   "source": "user",
+   "date": "2026-12-25",
+   "note": "Comments too: there the secret is taken out."
+  },
+  {
+   "itemId": "steer-2",
+   "status": "decided",
+   "chosen": "`flywheel stop <issue>`, and closing the issue ends the agent at once",
+   "source": "user",
+   "date": "2026-12-25",
+   "note": ""
+  },
+  {
+   "itemId": "steer-6",
+   "status": "decided",
+   "chosen": "A changed spec always needs a new builder run",
+   "source": "user",
+   "date": "2026-12-25",
+   "note": ""
+  },
+  {
+   "itemId": "steer-9",
+   "status": "decided",
+   "chosen": "Solve it together with \"You ask for changes on a finished PR\"",
+   "source": "user",
+   "date": "2026-12-25",
+   "note": ""
+  },
+  {
+   "itemId": "recover-4",
+   "status": "decided",
+   "chosen": "Agents that die before their first tool call pause the machine and cost no retry",
+   "source": "user",
+   "date": "2026-12-25",
+   "note": ""
+  },
+  {
+   "itemId": "see-4",
+   "status": "decided",
+   "chosen": "A command in the machine config that is run when a story starts to wait for you",
+   "source": "user",
+   "date": "2026-12-25",
+   "note": ""
+  },
+  {
+   "itemId": "steer-8",
+   "status": "decided",
+   "chosen": "End the agent when the issue is closed",
+   "source": "user",
+   "date": "2026-12-25",
+   "note": "Came with \"Stopping a live run\"."
+  }
+ ]
 }
