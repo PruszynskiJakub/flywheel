@@ -4,7 +4,7 @@ import { githubApi } from "../forge/api.ts";
 import { gitWith } from "../git/git.ts";
 import { type Home, loadMachine, loadRepo, machineFile, type Member, rolesOf } from "../intake/config.ts";
 import { isTelling } from "../wall.ts";
-import { watching } from "../watch.ts";
+import { pullsWith, watching } from "../watch.ts";
 
 export interface Check {
 	readonly what: string;
@@ -27,6 +27,7 @@ export async function doctor(home: string, exec: Exec): Promise<Check[]> {
 
 	const git = gitWith(exec, machine.bins.git);
 	const api = githubApi(exec, machine.bins.gh);
+	const pullsAt = pullsWith(exec, machine.bins);
 	const attempt = async (what: string, run: () => Promise<string>): Promise<Check> => {
 		try {
 			return { what, is: "ok", detail: await run() };
@@ -44,14 +45,13 @@ export async function doctor(home: string, exec: Exec): Promise<Check[]> {
 	const checksOf = (what: string, checks: readonly string[]): Check =>
 		checks.length > 0 ? { what: `${what} checks`, is: "ok", detail: checks.join(", ") } : { what: `${what} checks`, is: "wrong", detail: "there are none, so a builder can finish with broken code" };
 
-	async function memberChecks(home: Home, { name, slug, origin, base, reference, checks }: Member): Promise<Check[]> {
+	async function memberChecks(home: Home, { name, slug, gitlab, origin, base, reference, checks }: Member): Promise<Check[]> {
 		const what = `${home.slug} > ${name}`;
 		return [
 			await attempt(what, async () => {
 				await git.remote(home.path, "ls-remote", "--exit-code", origin as string, `refs/heads/${base}`);
 				if (reference) return `${origin}, read only`;
-				const { permissions } = await api<{ permissions?: { push?: boolean } }>("GET", `repos/${slug}`);
-				if (!permissions?.push) throw new Error(`you may not push to ${slug}`);
+				if (!(await pullsAt({ gitlab }).mayPropose(slug))) throw new Error(`you may not push to ${slug} and open PRs there`);
 				return origin as string;
 			}),
 			...(reference ? [] : [checksOf(what, checks)]),

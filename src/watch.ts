@@ -4,6 +4,8 @@ import { join } from "node:path";
 import type { Exec } from "./exec.ts";
 import { githubApi } from "./forge/api.ts";
 import { github } from "./forge/github.ts";
+import { gitlab, gitlabApi } from "./forge/gitlab.ts";
+import type { Pulls, Target } from "./forge/pulls.ts";
 import { gitWith } from "./git/git.ts";
 import { workspaces } from "./git/workspace.ts";
 import { HOME, type Home, loadMachine, type MachineConfig, type RepoConfig, rolesOf } from "./intake/config.ts";
@@ -38,11 +40,12 @@ function assignmentOf(home: string, id: StoryId, journal: Journal, machine: Mach
 	const roles = rolesOf(config, machine);
 	if ("problems" in roles) throw new Error(roles.problems.join("; "));
 	const repos = plans.map(({ name }): Assignment["repos"][number] => {
-		if (name === HOME) return { name, slug, clone: repo.path, origin: null, base: config.base, checks: config.checks, wall: null };
+		if (name === HOME) return { name, slug, gitlab: null, clone: repo.path, origin: null, base: config.base, checks: config.checks, wall: null };
 		const member = config.members.find((m) => m.name === name);
 		if (!member) throw new Error(`${name} is not a member of ${slug} any more`);
 		// The same place as the MVP's: one clone per repo, for every story and home on this machine.
-		return { name, slug: member.slug, clone: join(home, "clones", member.slug.replace("/", "__")), origin: member.origin, base: member.base, checks: member.checks, wall: { slug, issue: work.issue.number } };
+		const folder = [...(member.gitlab === null ? [] : [member.gitlab]), ...member.slug.split("/")].join("__");
+		return { name, slug: member.slug, gitlab: member.gitlab, clone: join(home, "clones", folder), origin: member.origin, base: member.base, checks: member.checks, wall: { slug, issue: work.issue.number } };
 	});
 	const from = config.ports.base + (work.slot - 1) * config.ports.step;
 	return {
@@ -65,6 +68,10 @@ function assignmentOf(home: string, id: StoryId, journal: Journal, machine: Mach
 		ports: { from, to: from + config.ports.step - 1 },
 	};
 }
+
+/** Each repo's PRs, on GitHub or on its GitLab. */
+export const pullsWith = (exec: Exec, bins: Pick<MachineConfig["bins"], "gh" | "glab">) => ({ gitlab: host }: Pick<Target, "gitlab">): Pulls =>
+	host === null ? github(githubApi(exec, bins.gh)) : gitlab(gitlabApi(exec, host, bins.glab));
 
 export interface WatchDeps {
 	readonly home: string;
@@ -104,7 +111,7 @@ export function passes({ home, exec, now, log, self }: WatchDeps): () => Promise
 			const locks = issueLocks(git, machineId(home));
 			const configs = await intake({ machine, git, forge, locks, journal, inbox: inbox(home), now, log: tell, told });
 			const assignment = (id: StoryId): Assignment => assignmentOf(home, id, journal, machine, configs);
-			const real = world({ assignment, w, forge, locks, runs: runs({ home, assignment, w, now, ...(self ? { self } : {}) }) });
+			const real = world({ assignment, w, forge, pullsAt: pullsWith(exec, machine.bins), locks, runs: runs({ home, assignment, w, now, ...(self ? { self } : {}) }) });
 			const heard: World = {
 				observe: real.observe,
 				perform(story, effect) {

@@ -35,9 +35,16 @@ describe("a repo's config", () => {
 	test("members, as written for the MVP", () => {
 		const { members } = good(parseRepo("roles: { builder: a, reviewer: a }\nmembers:\n  - { name: app, repo: a/app, web: true, checks: [x] }\n  - { name: guide, repo: a/guide, reference: true, remote: /x }"));
 		expect(members).toEqual([
-			{ name: "app", slug: "a/app", origin: null, base: "main", reference: false, checks: ["x"], ci: true },
-			{ name: "guide", slug: "a/guide", origin: "/x", base: "main", reference: true, checks: [], ci: true },
+			{ name: "app", slug: "a/app", gitlab: null, origin: null, base: "main", reference: false, checks: ["x"], ci: true },
+			{ name: "guide", slug: "a/guide", gitlab: null, origin: "/x", base: "main", reference: true, checks: [], ci: true },
 		]);
+	});
+	test("a member on a GitLab, in as many groups as it likes", () => {
+		const parsed = (member: string) => parseRepo(`roles: { builder: a, reviewer: a }\nmembers: [${member}]`);
+		expect(good(parsed("{ name: app, repo: a/b/app, gitlab: git.acme.test }")).members[0]).toMatchObject({ slug: "a/b/app", gitlab: "git.acme.test", origin: "git@git.acme.test:a/b/app.git" });
+		expect(good(parsed("{ name: app, repo: a/app, gitlab: git.acme.test, remote: work:a/app }, { name: other, repo: a/app }")).members.map((m) => m.origin)).toEqual(["work:a/app", null]);
+		expect(wrong(parsed("{ name: app, repo: a/b/app }"))).toContain("repo must look like owner/name");
+		expect(wrong(parsed('{ name: app, repo: a/app, gitlab: "https://git.acme.test" }'))).toContain("gitlab must be a host name");
 	});
 	test("a home with members waits for no CI unless it says so", () => {
 		const ci = (more: string) => good(parseRepo(`roles: { builder: a, reviewer: a }\n${more}`)).ci;
@@ -70,7 +77,7 @@ describe("the spec check", () => {
 		const said = wrong(checkSpec("# X\n\n## User Stories\n\n1. a\n3. b\n\n## Testing Decisions\n\nUnit tests.\n\n## Open unknowns\n\n- Which colour?\n"));
 		for (const part of ["`## Solution` is missing", "found 1, 3", "seam", "`Open unknowns` must be empty"]) expect(said).toContain(part);
 	});
-	const member = (name: string, reference = false): Member => ({ name, slug: `a/${name}`, origin: "", base: "main", reference, checks: [], ci: name !== "app" });
+	const member = (name: string, reference = false): Member => ({ name, slug: `a/${name}`, gitlab: null, origin: "", base: "main", reference, checks: [], ci: name !== "app" });
 	const members = [member("app"), member("api"), member("guide", true)];
 	const withRepos = (repos: string) => checkSpec(`${SPEC}\n## Repos\n\n${repos}\n`, members);
 	test("a home with members says what the story does with each repo", () => {

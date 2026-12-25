@@ -17,7 +17,7 @@ export interface Assignment {
 	readonly dir: string;
 	readonly branch: string;
 	readonly home: RepoName;
-	readonly repos: readonly { readonly name: RepoName; /** `owner/name` on GitHub. */ readonly slug: string; readonly clone: string; readonly origin: string | null; readonly base: string; readonly checks: readonly string[]; readonly wall: Wall | null }[];
+	readonly repos: readonly { readonly name: RepoName; readonly slug: string; /** The GitLab it is on. Null: GitHub. */ readonly gitlab: string | null; readonly clone: string; readonly origin: string | null; readonly base: string; readonly checks: readonly string[]; readonly wall: Wall | null }[];
 	/** In which to merge the PRs of the repos other than the home. People are told; nothing holds them to it. */
 	readonly order: readonly RepoName[];
 	readonly specDir: string;

@@ -7,6 +7,7 @@ import { decide, type Decision } from "../../src/kernel/decide.ts";
 import { fold, type Story } from "../../src/kernel/story.ts";
 import { journalOf, passes } from "../../src/watch.ts";
 import { FakeGitHub } from "../forge/fake-github.ts";
+import { FakeGitLab } from "../forge/fake-gitlab.ts";
 import { commitAll, git, runSim, SPEC_DIR, write } from "../run/fixture.ts";
 import { HUB, ONE_REPO } from "../sim.ts";
 
@@ -46,11 +47,11 @@ None.
 `;
 
 /** Cloned by Flywheel itself, so none of them uses the fixture's own clones. */
-const members = (root: string): string =>
-	["api", "app", "guide"].map((name, i) => `${i === 0 ? "members:\n" : ""}  - { name: ${name}, repo: acme/${name}, remote: "${root}/origin/${name}", ${name === "guide" ? "reference: true" : 'checks: ["test -s app.txt"]'} }\n`).join("");
+const members = (root: string, host: string | null): string =>
+	["api", "app", "guide"].map((name, i) => `${i === 0 ? "members:\n" : ""}  - { name: ${name}, repo: ${host && name === "app" ? `acme/mobile/app, gitlab: ${host}` : `acme/${name}`}, remote: "${root}/origin/${name}", ${name === "guide" ? "reference: true" : 'checks: ["test -s app.txt"]'} }\n`).join("");
 
-/** The whole watch over real config files and repos. Not real: the model and GitHub's servers. */
-export async function watched(script: string, hub = false) {
+/** The whole watch over real config files and repos. Not real: the model and the forges' servers. `host`: the GitLab that has the hub's app. */
+export async function watched(script: string, hub = false, host: string | null = null) {
 	const { real, assignment } = await runSim(hub ? HUB : ONE_REPO, script);
 	const home = join(real.root, "home");
 	const clone = real.at("clone", "home");
@@ -61,21 +62,31 @@ export async function watched(script: string, hub = false) {
 		join(home, "config.yaml"),
 		`executors:\n  strong: { harness: claude, model: big }\n  fast: { harness: claude, model: small }\nrepos:\n  - { slug: acme/home, path: ${clone} }\nbins: { claude: ${assignment.executors.builder.bin} }\n`,
 	);
-	await real.mateCommits("home", ".agents/flywheel.yaml", 'roles: { builder: [strong], reviewer: [strong, fast] }\nchecks: ["test -s app.txt"]\n' + (hub ? members(real.root) : ""));
+	await real.mateCommits("home", ".agents/flywheel.yaml", 'roles: { builder: [strong], reviewer: [strong, fast] }\nchecks: ["test -s app.txt"]\n' + (hub ? members(real.root, host) : ""));
 
 	const github = new FakeGitHub((slug) => real.at("origin", slug.split("/")[1] as string));
+	const gitlab = new FakeGitLab((slug) => real.at("origin", slug.split("/").at(-1) as string));
 	const logs: string[] = [];
 	let ahead = 0;
 	const now = (): number => Date.now() + ahead;
-	const both: typeof exec = (request) => (request.argv[0] === "gh" ? github.exec(request) : exec(request));
+	const both: typeof exec = (request) => (request.argv[0] === "gh" ? github.exec(request) : request.argv[0] === "glab" ? gitlab.exec(request) : exec(request));
 	const restart = () => passes({ home, exec: both, now, log: (line) => logs.push(line) });
 	let pass = restart();
 	const journal = journalOf(home);
+
+	const land = async (name: string, branch: string): Promise<void> => {
+		const mate = real.at("mate", name);
+		await git(mate, "fetch", "--quiet", "origin");
+		await git(mate, "checkout", "--quiet", "-B", "main", "origin/main");
+		await git(mate, "merge", "--quiet", "--no-edit", `origin/${branch}`);
+		await git(mate, "push", "--quiet", "origin", "main");
+	};
 
 	const self = {
 		real,
 		home,
 		github,
+		gitlab,
 		logs,
 		journal,
 		pass: async (times = 1) => {
@@ -113,13 +124,15 @@ export async function watched(script: string, hub = false) {
 		async merge(index = 0): Promise<void> {
 			const pull = github.pulls[index] as FakeGitHub["pulls"][number];
 			const name = pull.repo.split("/")[1] as string;
-			const mate = real.at("mate", name);
-			await git(mate, "fetch", "--quiet", "origin");
-			await git(mate, "checkout", "--quiet", "-B", "main", "origin/main");
-			await git(mate, "merge", "--quiet", "--no-edit", `origin/${pull.branch}`);
-			await git(mate, "push", "--quiet", "origin", "main");
+			await land(name, pull.branch);
 			Object.assign(pull, { state: "closed", merged: true });
 			if (name === "home") Object.assign(github.issues.get(1) as object, { state: "closed" });
+		},
+		async mergeOnGitLab(): Promise<void> {
+			const [merge] = gitlab.merges;
+			if (!merge) throw new Error("there is no MR");
+			await land(merge.repo.split("/").at(-1) as string, merge.branch);
+			merge.state = "merged";
 		},
 		refs: async (): Promise<string[]> => (await git(origin, "for-each-ref", "--format=%(refname)")).split("\n"),
 		comments: (kind: string): string[] => github.comments.map((c) => c.body).filter((body) => body.includes(`<!-- flywheel:${kind}`)),

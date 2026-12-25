@@ -6,6 +6,8 @@ import type { Executor } from "../run/claude.ts";
 import { type Checked, parseYaml, Shape } from "./shape.ts";
 
 const SLUG = /^[\w.-]+\/[\w.-]+$/;
+/** On GitLab groups may hold groups. */
+const GITLAB_SLUG = /^[\w.-]+(\/[\w.-]+)+$/;
 
 export interface Home {
 	/** `owner/name` */
@@ -22,7 +24,7 @@ export interface MachineConfig {
 	/** Null: defined, but its harness cannot be used yet. */
 	readonly executors: Readonly<Record<string, Executor | null>>;
 	readonly repos: readonly Home[];
-	readonly bins: { readonly claude: string; readonly gh: string; readonly git: string };
+	readonly bins: { readonly claude: string; readonly gh: string; readonly glab: string; readonly git: string };
 }
 
 export const machineFile = (home: string): string => join(home, "config.yaml");
@@ -32,7 +34,7 @@ export function parseMachine(text: string): Checked<MachineConfig> {
 	if ("problems" in yaml) return yaml;
 	const s = new Shape();
 	const raw = s.map(yaml.ok, "the config", ["cap", "pollSeconds", "retentionDays", "executors", "repos", "bins"], ["runner", "herdr", "briefingMaxBytes"]);
-	const bins = s.map(raw.bins, "bins", ["claude", "gh", "git"], ["pi"]);
+	const bins = s.map(raw.bins, "bins", ["claude", "gh", "glab", "git"], ["pi"]);
 	const claude = s.text(bins.claude, "bins.claude", "claude");
 	const executors: Record<string, Executor | null> = {};
 	for (const [name, value] of Object.entries(s.map(raw.executors, "executors", null))) {
@@ -60,7 +62,7 @@ export function parseMachine(text: string): Checked<MachineConfig> {
 		retentionDays: s.count(raw.retentionDays, "retentionDays", 30),
 		executors,
 		repos,
-		bins: { claude, gh: s.text(bins.gh, "bins.gh", "gh"), git: s.text(bins.git, "bins.git", "git") },
+		bins: { claude, gh: s.text(bins.gh, "bins.gh", "gh"), glab: s.text(bins.glab, "bins.glab", "glab"), git: s.text(bins.git, "bins.git", "git") },
 	});
 }
 
@@ -102,8 +104,10 @@ export interface RepoConfig {
 export interface Member {
 	/** What specs call it, and its folder in a story. */
 	readonly name: string;
-	/** `owner/name` */
+	/** `owner/name`; on GitLab there may be groups in between. */
 	readonly slug: string;
+	/** The GitLab it is on, as `glab` knows it. Null: GitHub. */
+	readonly gitlab: string | null;
 	/** Where to clone it from. Null in a parsed file that does not say; a loaded config always has it. */
 	readonly origin: string | null;
 	readonly base: string;
@@ -120,27 +124,32 @@ function membersOf(s: Shape, raw: unknown): Member[] {
 	if (raw && !Array.isArray(raw)) s.problems.push("members must be a list");
 	const members = (Array.isArray(raw) ? (raw as unknown[]) : []).map((entry, i): Member => {
 		const at = `members[${i}]`;
-		const fields = s.map(entry, at, ["name", "repo", "remote", "base", "reference", "checks", "ci"], ["web"]);
+		const fields = s.map(entry, at, ["name", "repo", "gitlab", "remote", "base", "reference", "checks", "ci"], ["web"]);
 		const name = s.text(fields.name, `${at}.name`);
 		const slug = s.text(fields.repo, `${at}.repo`);
 		// It is a folder next to the home's, and stands in file names and in specs.
 		if (name && (!/^[a-z0-9][a-z0-9_-]*$/.test(name) || name === HOME)) s.problems.push(`${at}.name must be lower case letters, digits, - and _, and not "${HOME}"`);
-		if (slug && !SLUG.test(slug)) s.problems.push(`${at}.repo must look like owner/name`);
+		const gitlab = fields.gitlab === undefined ? null : s.text(fields.gitlab, `${at}.gitlab`);
+		if (gitlab && !/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i.test(gitlab)) s.problems.push(`${at}.gitlab must be a host name, such as gitlab.com`);
+		if (slug && !(gitlab === null ? SLUG : GITLAB_SLUG).test(slug)) s.problems.push(`${at}.repo must look like ${gitlab === null ? "owner/name" : "group/name"}`);
 		return {
 			name,
 			slug,
-			origin: fields.remote === undefined ? null : s.text(fields.remote, `${at}.remote`),
+			gitlab,
+			origin: fields.remote === undefined ? (gitlab === null ? null : `git@${gitlab}:${slug}.git`) : s.text(fields.remote, `${at}.remote`),
 			base: s.text(fields.base, `${at}.base`, "main"),
 			reference: s.flag(fields.reference, `${at}.reference`, false),
 			checks: s.texts(fields.checks, `${at}.checks`),
 			ci: s.flag(fields.ci, `${at}.ci`, true),
 		};
 	});
-	for (const key of ["name", "slug"] as const) if (new Set(members.map((member) => member[key].toLowerCase())).size < members.length) s.problems.push(`members has the same ${key === "name" ? "name" : "repo"} twice`);
+	const twice = (key: (member: Member) => string): boolean => new Set(members.map((member) => key(member).toLowerCase())).size < members.length;
+	if (twice((member) => member.name)) s.problems.push("members has the same name twice");
+	if (twice(({ gitlab, slug }) => `${gitlab ?? ""} ${slug}`)) s.problems.push("members has the same repo twice");
 	return members;
 }
 
-/** A member is taken to live where the home lives: the same host, reached the same way. */
+/** A member on GitHub is taken to live where the home lives: the same host, reached the same way. */
 export function originFor(homeOrigin: string, home: string, member: string): string | null {
 	const at = homeOrigin.toLowerCase().lastIndexOf(home.toLowerCase());
 	const [before, after] = [homeOrigin.slice(0, at), homeOrigin.slice(at + home.length)];
@@ -214,9 +223,9 @@ export async function loadRepo(git: Git, { slug, path }: Home): Promise<Checked<
 		// As it is written down, before any `insteadOf`, which will be applied to the member's as well.
 		const homeOrigin = await git(path, "config", "--get", "remote.origin.url");
 		const members = config.ok.members.map((member) => ({ ...member, origin: member.origin ?? originFor(homeOrigin, slug, member.slug) }));
-		const problems = members.flatMap(({ name, origin, slug: own }) => [
+		const problems = members.flatMap(({ name, origin, slug: own, gitlab }) => [
 			...(origin === null ? [`${slug}: the member ${name} needs a \`remote\`, because ${homeOrigin} does not say where ${own} is`] : []),
-			...(own.toLowerCase() === slug.toLowerCase() ? [`${slug}: the member ${name} is the home itself`] : []),
+			...(gitlab === null && own.toLowerCase() === slug.toLowerCase() ? [`${slug}: the member ${name} is the home itself`] : []),
 		]);
 		return problems.length > 0 ? { problems } : { ok: { ...config.ok, members } };
 	}
