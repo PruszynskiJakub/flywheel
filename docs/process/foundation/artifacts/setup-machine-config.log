@@ -1,0 +1,9 @@
+bun test -t 'the machine config' test/intake/config.test.ts
+ok   the machine config > one written for the MVP still works
+ok   the machine config > everything wrong is said at once
+ 2 pass
+ 13 filtered out
+ 0 fail
+ 8 expect() calls
+Ran 2 tests across 1 file. [25.00ms]
+exit 0

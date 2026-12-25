@@ -1,0 +1,10 @@
+✔ a closed issue stops its run; a comment of a person during a live run reaches its notes file and no other file of the run, and when a run that did not get the note ended, a second run starts on the same branch with the comment in its first message; a busy tick reads only the poll of each repository and the issue of its live run, also while a pull request waits for its merge; and a signal ends the watch while the engine lives on (4071.831ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4493.637584
+exit 0

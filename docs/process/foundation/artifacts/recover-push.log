@@ -1,0 +1,8 @@
+bun test -t 'never overwrites' test/git/workspace.test.ts
+ok   push > never overwrites someone else's commit: that is a refusal
+ 1 pass
+ 10 filtered out
+ 0 fail
+ 2 expect() calls
+Ran 1 test across 1 file. [1374.00ms]
+exit 0

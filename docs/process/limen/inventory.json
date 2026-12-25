@@ -1,0 +1,5409 @@
+{
+ "kind": "inventory",
+ "role": "baseline",
+ "system": "Limen",
+ "version": "1.0.0-alpha.0 (snapshot dcd8ab6)",
+ "commit": "dcd8ab601fd38898fce6c57e37617c40e012d0e6",
+ "crawledAt": "2026-12-25",
+ "areas": [
+  {
+   "id": "setup",
+   "name": "Setting up a machine and a repo",
+   "state": "crawled",
+   "framing": "A machine is set up with one JSON file, two GitHub Apps and one long-running watch. A repo is connected with one command that offers a pull request with the repo's own rules.",
+   "flow": {
+    "steps": [
+     {
+      "id": "s1",
+      "label": "Create the two GitHub Apps",
+      "kind": "step",
+      "note": "`limen apps create --owner <login>` prints links; the dev clicks through on GitHub. The builder App writes, the reviewer App reviews."
+     },
+     {
+      "id": "s2",
+      "label": "Install the Apps on the repos",
+      "kind": "outside",
+      "note": "Done by the dev on GitHub."
+     },
+     {
+      "id": "s3",
+      "label": "Connect a repo",
+      "kind": "step",
+      "note": "`limen repo add <owner/name>` shows a plan; with `--yes` it carries it out."
+     },
+     {
+      "id": "s4",
+      "label": "Do the required checks pass?",
+      "kind": "decision",
+      "note": "If not, nothing is written, unless `--anyway` is given."
+     },
+     {
+      "id": "s5",
+      "label": "Merge the offered pull request",
+      "kind": "outside",
+      "note": "It holds `.github/limen.json`, `.github/limen.md` and a pointer in AGENTS.md. The repo is served without it too."
+     },
+     {
+      "id": "s6",
+      "label": "Ask the doctor",
+      "kind": "step",
+      "note": "`limen doctor` checks the machine and each repo and names the next command."
+     },
+     {
+      "id": "s7",
+      "label": "Start the watch",
+      "kind": "step",
+      "note": "`limen watch` refuses to start on a missing or broken config, or with no builder App."
+     },
+     {
+      "id": "s8",
+      "label": "Update later",
+      "kind": "step",
+      "note": "`limen update --yes` switches the installed copy and goes back if the new watch is not healthy."
+     }
+    ]
+   },
+   "axes": [
+    {
+     "name": "what",
+     "values": [
+      "machine",
+      "repo",
+      "identity",
+      "agent engine",
+      "own update"
+     ]
+    },
+    {
+     "name": "state",
+     "values": [
+      "missing",
+      "valid",
+      "invalid"
+     ]
+    }
+   ],
+   "behaviours": [
+    {
+     "id": "setup-1",
+     "story": "As a dev, I set up a machine that has no config yet",
+     "cell": {
+      "what": "machine",
+      "state": "missing"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-setup-1",
+      "L-setup-2"
+     ]
+    },
+    {
+     "id": "setup-2",
+     "story": "As a dev, I have a broken machine config",
+     "cell": {
+      "what": "machine",
+      "state": "invalid"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-setup-3",
+      "L-setup-4"
+     ]
+    },
+    {
+     "id": "setup-3",
+     "story": "As a dev, I connect a repo that has no config for it",
+     "cell": {
+      "what": "repo",
+      "state": "missing"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-setup-6",
+      "L-setup-7",
+      "L-setup-8"
+     ]
+    },
+    {
+     "id": "setup-4",
+     "story": "As a dev, I have a broken repo config on the default branch",
+     "cell": {
+      "what": "repo",
+      "state": "invalid"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-setup-9"
+     ]
+    },
+    {
+     "id": "setup-5",
+     "story": "As a dev, I choose under whose name the system writes to the forge",
+     "cell": {
+      "what": "identity",
+      "state": "valid"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-setup-12",
+      "L-setup-13"
+     ]
+    },
+    {
+     "id": "setup-6",
+     "story": "As a dev, I have a login or credential that is missing or refused",
+     "cell": {
+      "what": "identity",
+      "state": "missing"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-setup-12",
+      "L-setup-14",
+      "L-setup-15"
+     ]
+    },
+    {
+     "id": "setup-7",
+     "story": "As a dev, I choose the model and engine that agents run on",
+     "cell": {
+      "what": "agent engine",
+      "state": "valid"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-setup-16",
+      "L-setup-5"
+     ]
+    },
+    {
+     "id": "setup-8",
+     "story": "As a dev, I ask whether everything is set up right",
+     "cell": {
+      "what": "machine",
+      "state": "valid"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-setup-17"
+     ]
+    },
+    {
+     "id": "setup-9",
+     "story": "As a dev, I change a repo's config while work is under way",
+     "cell": {
+      "what": "repo",
+      "state": "valid"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-setup-10",
+      "L-setup-11"
+     ]
+    },
+    {
+     "id": "setup-10",
+     "story": "As a dev, I update the system itself",
+     "cell": {
+      "what": "own update",
+      "state": "valid"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-setup-18"
+     ]
+    },
+    {
+     "id": "setup-11",
+     "story": "As a dev, I change the machine config while the watch runs",
+     "cell": {
+      "what": "machine",
+      "state": "valid"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-setup-4",
+      "L-setup-5"
+     ],
+     "extra": true
+    }
+   ],
+   "keepInMind": "The repo works without its rule file, so a skipped setup pull request is easy to miss; it loosens review and merge (see the merge area). A model change needs a restart of the watch, a repo change does not. A repo that is not private also needs a pinned owner in the machine config (see intake). The update needs a login service that keeps the watch running, and a clean copy that can move straight forward."
+  },
+  {
+   "id": "intake",
+   "name": "Handing over an issue",
+   "state": "crawled",
+   "framing": "An open issue with a `run:<place>` label is the request. Every watch that serves that place sees it at its next look and may start a builder.",
+   "flow": {
+    "steps": [
+     {
+      "id": "s1",
+      "label": "Write the issue",
+      "kind": "outside",
+      "note": "The title and text are the whole task."
+     },
+     {
+      "id": "s2",
+      "label": "Add `run:<place>`",
+      "kind": "outside",
+      "note": "A place is `mac`, `linux` or a machine's own name."
+     },
+     {
+      "id": "s3",
+      "label": "The watch sees the issue",
+      "kind": "step",
+      "note": "It lists open issues about every 15 seconds, and up to every 60 seconds when nothing happens."
+     },
+     {
+      "id": "s4",
+      "label": "Is the repo private, or the owner pinned?",
+      "kind": "decision",
+      "note": "A repo that is not private and has no pinned owner is not read at all."
+     },
+     {
+      "id": "s5",
+      "label": "Is there anything new since the last run?",
+      "kind": "decision",
+      "note": "The request itself, or a later comment by someone with write access."
+     },
+     {
+      "id": "s6",
+      "label": "Do labels hold it back?",
+      "kind": "decision",
+      "note": "`stop` and `needs-owner` hold it. Two `run:` labels make it skipped."
+     },
+     {
+      "id": "s7",
+      "label": "Claim it and start a builder",
+      "kind": "step",
+      "note": "See the claim area."
+     }
+    ]
+   },
+   "axes": [
+    {
+     "name": "trigger",
+     "values": [
+      "label",
+      "command",
+      "comment",
+      "none"
+     ]
+    },
+    {
+     "name": "task",
+     "values": [
+      "ready",
+      "incomplete",
+      "closed"
+     ]
+    },
+    {
+     "name": "author",
+     "values": [
+      "trusted",
+      "other"
+     ]
+    }
+   ],
+   "behaviours": [
+    {
+     "id": "intake-1",
+     "story": "As a dev, I hand over a ready issue with a label",
+     "cell": {
+      "trigger": "label",
+      "task": "ready",
+      "author": "trusted"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-intake-1",
+      "L-intake-4"
+     ]
+    },
+    {
+     "id": "intake-2",
+     "story": "As a dev, I hand over an issue by command",
+     "cell": {
+      "trigger": "command",
+      "task": "ready",
+      "author": "trusted"
+     },
+     "status": "not-applicable",
+     "ruleIds": [
+      "L-intake-5"
+     ],
+     "note": "no such feature: searched bin/commands.ts and cli/; a comment that starts with @limen on a labelled issue is the nearest thing"
+    },
+    {
+     "id": "intake-3",
+     "story": "As a dev, I hand over an issue whose task is not written well enough",
+     "cell": {
+      "trigger": "label",
+      "task": "incomplete",
+      "author": "trusted"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-intake-6"
+     ]
+    },
+    {
+     "id": "intake-4",
+     "story": "As a stranger, I get my issue or comment picked up",
+     "cell": {
+      "trigger": "label",
+      "task": "ready",
+      "author": "other"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-intake-7",
+      "L-intake-8",
+      "L-intake-9",
+      "L-intake-10"
+     ]
+    },
+    {
+     "id": "intake-5",
+     "story": "As a dev, I hand over an issue that is closed",
+     "cell": {
+      "trigger": "command",
+      "task": "closed",
+      "author": "trusted"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-intake-11"
+     ]
+    },
+    {
+     "id": "intake-6",
+     "story": "As a dev, I choose which machine or model does the work",
+     "cell": {
+      "trigger": "label",
+      "task": "ready"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-intake-2",
+      "L-intake-3"
+     ]
+    },
+    {
+     "id": "intake-7",
+     "story": "As a dev, I ask for a review or for no review at hand-over",
+     "cell": {
+      "trigger": "label",
+      "task": "ready"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-intake-15",
+      "L-intake-16"
+     ]
+    },
+    {
+     "id": "intake-8",
+     "story": "As a dev, I write a comment on an issue nobody works on",
+     "cell": {
+      "trigger": "comment",
+      "task": "ready",
+      "author": "trusted"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-intake-12",
+      "L-intake-13",
+      "L-intake-14"
+     ]
+    },
+    {
+     "id": "intake-9",
+     "story": "As a dev, I hand over an issue again after its work was merged or dropped",
+     "cell": {
+      "trigger": "label",
+      "task": "ready"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-intake-17",
+      "L-intake-18"
+     ]
+    },
+    {
+     "id": "intake-10",
+     "story": "As a dev, I add labels that contradict each other",
+     "cell": {
+      "trigger": "label",
+      "task": "incomplete",
+      "author": "trusted"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-intake-4"
+     ],
+     "extra": true
+    }
+   ],
+   "keepInMind": "Any comment by a colleague on a labelled issue costs a run, also `is it running?`. Removing and adding the label does nothing. A claim leaves no comment or label on the issue, so the hand-over is silent (see claim). With merge set to owner, the `fast` label has no effect (see merge)."
+  },
+  {
+   "id": "claim",
+   "name": "Claiming an issue and sharing the machine",
+   "state": "crawled",
+   "framing": "A claim is a small record in the repo on GitHub that only one machine can create. It runs out after 5 minutes unless it is renewed, so any machine can clear up after a dead one.",
+   "flow": {
+    "steps": [
+     {
+      "id": "s1",
+      "label": "Is there room?",
+      "kind": "decision",
+      "note": "At most 2 live runs per machine, enough free disk, no pause and no drain."
+     },
+     {
+      "id": "s2",
+      "label": "Pick the oldest request",
+      "kind": "step",
+      "note": "Over all repos of the machine."
+     },
+     {
+      "id": "s3",
+      "label": "Create the lock",
+      "kind": "step",
+      "note": "A record under `refs/limen/lock/<issue>`; the create is refused when one exists."
+     },
+     {
+      "id": "s4",
+      "label": "Read the issue again under the lock",
+      "kind": "decision",
+      "note": "If it is not due any more, the lock is given back."
+     },
+     {
+      "id": "s5",
+      "label": "Start the agent",
+      "kind": "step",
+      "note": "In its own clone and home folder, with a shared download cache."
+     },
+     {
+      "id": "s6",
+      "label": "Renew the lock",
+      "kind": "step",
+      "note": "Every minute, for another 5 minutes."
+     },
+     {
+      "id": "s7",
+      "label": "End and release",
+      "kind": "step",
+      "note": "The end is written on the issue first; then the lock is deleted."
+     },
+     {
+      "id": "s8",
+      "label": "Another machine clears up",
+      "kind": "step",
+      "note": "When a lock has run out, any watch of the repo ends that run as died and removes the lock."
+     }
+    ]
+   },
+   "axes": [
+    {
+     "name": "machines",
+     "values": [
+      "one",
+      "two"
+     ]
+    },
+    {
+     "name": "holder",
+     "values": [
+      "none",
+      "alive",
+      "dead"
+     ]
+    },
+    {
+     "name": "room",
+     "values": [
+      "free",
+      "full"
+     ]
+    }
+   ],
+   "behaviours": [
+    {
+     "id": "claim-1",
+     "story": "As a machine, I claim an issue nobody holds",
+     "cell": {
+      "machines": "one",
+      "holder": "none",
+      "room": "free"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-claim-1",
+      "L-claim-2",
+      "L-claim-3"
+     ]
+    },
+    {
+     "id": "claim-2",
+     "story": "As a machine, I see an issue that another live machine holds",
+     "cell": {
+      "machines": "two",
+      "holder": "alive",
+      "room": "free"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-claim-4",
+      "L-claim-5"
+     ]
+    },
+    {
+     "id": "claim-3",
+     "story": "As a machine, I find a claim whose machine is dead",
+     "cell": {
+      "machines": "two",
+      "holder": "dead",
+      "room": "free"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-claim-6",
+      "L-claim-7"
+     ]
+    },
+    {
+     "id": "claim-4",
+     "story": "As a machine, I have more work than room",
+     "cell": {
+      "machines": "one",
+      "holder": "none",
+      "room": "full"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-claim-8",
+      "L-claim-9",
+      "L-claim-10",
+      "L-claim-11"
+     ]
+    },
+    {
+     "id": "claim-5",
+     "story": "As a dev, I start a second watch on the same machine",
+     "cell": {
+      "machines": "one",
+      "holder": "alive"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-claim-12"
+     ]
+    },
+    {
+     "id": "claim-6",
+     "story": "As a machine, I run low on disk or memory before a start",
+     "cell": {
+      "machines": "one",
+      "room": "full"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-claim-13",
+      "L-claim-14",
+      "L-recover-20"
+     ]
+    },
+    {
+     "id": "claim-7",
+     "story": "As an agent, I share ports, caches and tools with other runs on the machine",
+     "cell": {
+      "machines": "one",
+      "holder": "alive",
+      "room": "free"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-claim-15",
+      "L-claim-16"
+     ]
+    },
+    {
+     "id": "claim-8",
+     "story": "As a machine, I give a claim back when the work is over",
+     "cell": {
+      "machines": "one",
+      "holder": "alive"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-claim-17",
+      "L-claim-18"
+     ]
+    },
+    {
+     "id": "claim-9",
+     "story": "As a dev, I stop the watch while agents work",
+     "cell": {
+      "machines": "one",
+      "holder": "alive",
+      "room": "free"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-claim-18"
+     ],
+     "extra": true
+    }
+   ],
+   "keepInMind": "The claim is per run, not per issue: between two runs any machine may take the next one. Its times depend on the machines' clocks being about right. A sleeping laptop loses its claim after 5 minutes (see recover). The drain file `.drain` in the runs folder also stops new claims and is used by the update (see setup)."
+  },
+  {
+   "id": "briefing",
+   "name": "What an agent is given and may do",
+   "state": "crawled",
+   "framing": "Each run gets a fresh clone, a fixed prompt written outside that clone, and a first message made of facts that code read. A sandbox around the agent's tools, not a list of forbidden commands, sets the limits.",
+   "flow": {
+    "steps": [
+     {
+      "id": "s1",
+      "label": "Read the project's rules",
+      "kind": "step",
+      "note": "AGENTS.md and the listed files, from the head commit of the default branch"
+     },
+     {
+      "id": "s2",
+      "label": "Are the rules readable and the knowledge granted?",
+      "kind": "decision",
+      "note": "If not, no agent starts and the owner is asked"
+     },
+     {
+      "id": "s3",
+      "label": "Prepare a fresh clone",
+      "kind": "step",
+      "note": "On the run's branch, or on the default branch when there is none yet"
+     },
+     {
+      "id": "s4",
+      "label": "Write the fixed prompt",
+      "kind": "step",
+      "note": "Contract and role, then the project's text, outside the clone"
+     },
+     {
+      "id": "s5",
+      "label": "Write the first message",
+      "kind": "step",
+      "note": "Facts, issue, comments, last handoff, and for a reviewer the PR, checks and reviews"
+     },
+     {
+      "id": "s6",
+      "label": "Start the agent",
+      "kind": "step",
+      "note": "The dev's extensions and skills off, GitHub tokens taken out"
+     },
+     {
+      "id": "s7",
+      "label": "The agent works in the sandbox",
+      "kind": "outside",
+      "note": "Writes only in the clone and its own folders; the network is open"
+     },
+     {
+      "id": "s8",
+      "label": "Pass on new comments",
+      "kind": "step",
+      "note": "Only to a running builder"
+     }
+    ]
+   },
+   "axes": [
+    {
+     "name": "role",
+     "values": [
+      "builder",
+      "reviewer"
+     ]
+    },
+    {
+     "name": "input",
+     "values": [
+      "first run",
+      "repair or continue",
+      "after an answer"
+     ]
+    },
+    {
+     "name": "boundary",
+     "values": [
+      "files",
+      "network",
+      "credentials",
+      "git and forge"
+     ]
+    }
+   ],
+   "behaviours": [
+    {
+     "id": "briefing-1",
+     "story": "As a builder, I start on a fresh issue",
+     "cell": {
+      "role": "builder",
+      "input": "first run"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-briefing-1",
+      "L-briefing-2",
+      "L-briefing-4",
+      "L-briefing-5",
+      "L-briefing-6"
+     ]
+    },
+    {
+     "id": "briefing-2",
+     "story": "As a builder, I continue earlier work or repair it",
+     "cell": {
+      "role": "builder",
+      "input": "repair or continue"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-briefing-6",
+      "L-briefing-7",
+      "L-briefing-8",
+      "L-briefing-5"
+     ]
+    },
+    {
+     "id": "briefing-3",
+     "story": "As a builder, I go on after the dev answered",
+     "cell": {
+      "role": "builder",
+      "input": "after an answer"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-briefing-9",
+      "L-briefing-6"
+     ]
+    },
+    {
+     "id": "briefing-4",
+     "story": "As a reviewer, I start a review",
+     "cell": {
+      "role": "reviewer",
+      "input": "first run"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-briefing-1",
+      "L-briefing-11",
+      "L-briefing-4"
+     ]
+    },
+    {
+     "id": "briefing-5",
+     "story": "As a reviewer, I review again after a fix",
+     "cell": {
+      "role": "reviewer",
+      "input": "repair or continue"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-briefing-11",
+      "L-briefing-12"
+     ]
+    },
+    {
+     "id": "briefing-6",
+     "story": "As an agent, I get the repo's own rules, and cannot be misled by a change to them",
+     "cell": {
+      "input": "first run",
+      "boundary": "files"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-briefing-2",
+      "L-briefing-3",
+      "L-briefing-1",
+      "L-briefing-20"
+     ]
+    },
+    {
+     "id": "briefing-7",
+     "story": "As an agent, I try to write outside my workspace or to protected files",
+     "cell": {
+      "boundary": "files"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-briefing-13",
+      "L-briefing-14",
+      "L-briefing-15",
+      "L-briefing-16"
+     ]
+    },
+    {
+     "id": "briefing-8",
+     "story": "As an agent, I try to reach the network",
+     "cell": {
+      "boundary": "network"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-briefing-17"
+     ]
+    },
+    {
+     "id": "briefing-9",
+     "story": "As an agent, I look for the machine's credentials",
+     "cell": {
+      "boundary": "credentials"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-briefing-18",
+      "L-briefing-16"
+     ]
+    },
+    {
+     "id": "briefing-10",
+     "story": "As an agent, I try to push, comment or merge myself",
+     "cell": {
+      "boundary": "git and forge"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-briefing-19",
+      "L-briefing-18"
+     ]
+    },
+    {
+     "id": "briefing-11",
+     "story": "As an agent, I use the dev's own skills, plugins and memory",
+     "cell": {
+      "boundary": "files",
+      "input": "first run"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-briefing-21",
+      "L-briefing-22"
+     ]
+    },
+    {
+     "id": "briefing-12",
+     "story": "As an agent, I keep knowledge from one run for later ones",
+     "cell": {
+      "input": "repair or continue"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-briefing-7",
+      "L-briefing-23",
+      "L-briefing-24",
+      "L-briefing-22"
+     ]
+    }
+   ],
+   "keepInMind": "The limits hold only while a sandbox is on. With none, the agent has the owner's full rights and is only told so. The engine process itself runs outside the sandbox; its tools run inside. The handoff that is quoted here is written in the area build-end, and the review mode belongs to the area review."
+  },
+  {
+   "id": "build-end",
+   "name": "How a builder's run ends",
+   "state": "crawled",
+   "framing": "A builder ends with one call that names an outcome and holds a written summary. Code checks only that the work is committed; the PR's own checks judge the rest.",
+   "flow": {
+    "steps": [
+     {
+      "id": "s1",
+      "label": "The agent calls finish",
+      "kind": "step",
+      "note": "An outcome and a summary"
+     },
+     {
+      "id": "s2",
+      "label": "Is everything committed?",
+      "kind": "decision",
+      "note": "Asked only for ready, ready-fast and continue"
+     },
+     {
+      "id": "s3",
+      "label": "Show the reflection once",
+      "kind": "step",
+      "note": "The agent has to call finish again in its next answer"
+     },
+     {
+      "id": "s4",
+      "label": "Accept the handoff",
+      "kind": "step",
+      "note": "The first accepted one stands"
+     },
+     {
+      "id": "s5",
+      "label": "Push the branch",
+      "kind": "step",
+      "note": "Code does it, for every builder outcome"
+     },
+     {
+      "id": "s6",
+      "label": "What was the outcome?",
+      "kind": "decision",
+      "note": "Ready opens a PR, continue starts the next run, blocked asks the owner"
+     },
+     {
+      "id": "s7",
+      "label": "Write to GitHub",
+      "kind": "step",
+      "note": "PR, comments and labels"
+     },
+     {
+      "id": "s8",
+      "label": "The PR's checks run",
+      "kind": "outside",
+      "note": "A failure starts a repair run"
+     }
+    ]
+   },
+   "axes": [
+    {
+     "name": "outcome",
+     "values": [
+      "ready",
+      "ready without review",
+      "continue",
+      "blocked",
+      "question",
+      "nothing to do",
+      "none"
+     ]
+    },
+    {
+     "name": "tree",
+     "values": [
+      "clean",
+      "dirty"
+     ]
+    },
+    {
+     "name": "proof",
+     "values": [
+      "given",
+      "missing"
+     ]
+    }
+   ],
+   "behaviours": [
+    {
+     "id": "build-end-1",
+     "story": "As a builder, I finish as ready with clean work and proof",
+     "cell": {
+      "outcome": "ready",
+      "tree": "clean",
+      "proof": "given"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-build-end-1",
+      "L-build-end-4",
+      "L-build-end-7",
+      "L-build-end-9",
+      "L-build-end-10"
+     ]
+    },
+    {
+     "id": "build-end-2",
+     "story": "As a builder, I finish as ready without proof",
+     "cell": {
+      "outcome": "ready",
+      "tree": "clean",
+      "proof": "missing"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-build-end-5",
+      "L-build-end-4"
+     ]
+    },
+    {
+     "id": "build-end-3",
+     "story": "As a builder, I finish with uncommitted changes",
+     "cell": {
+      "outcome": "ready",
+      "tree": "dirty"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-build-end-2",
+      "L-build-end-3"
+     ]
+    },
+    {
+     "id": "build-end-4",
+     "story": "As a builder, I finish while the repo's checks fail",
+     "cell": {
+      "outcome": "ready",
+      "proof": "missing"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-build-end-5",
+      "L-build-end-6"
+     ]
+    },
+    {
+     "id": "build-end-5",
+     "story": "As a builder, I finish as ready without review",
+     "cell": {
+      "outcome": "ready without review",
+      "tree": "clean"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-build-end-12",
+      "L-build-end-8"
+     ]
+    },
+    {
+     "id": "build-end-6",
+     "story": "As a builder, I hand over unfinished work to a next run",
+     "cell": {
+      "outcome": "continue",
+      "tree": "clean"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-build-end-2",
+      "L-build-end-13",
+      "L-build-end-14",
+      "L-build-end-15"
+     ]
+    },
+    {
+     "id": "build-end-7",
+     "story": "As a builder, I am blocked",
+     "cell": {
+      "outcome": "blocked"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-build-end-16",
+      "L-build-end-17",
+      "L-build-end-3"
+     ]
+    },
+    {
+     "id": "build-end-8",
+     "story": "As a builder, I ask the dev a question",
+     "cell": {
+      "outcome": "question"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-build-end-18",
+      "L-build-end-16",
+      "L-build-end-17"
+     ]
+    },
+    {
+     "id": "build-end-9",
+     "story": "As a builder, I find that there is nothing to change",
+     "cell": {
+      "outcome": "nothing to do"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-build-end-16",
+      "L-build-end-17",
+      "L-build-end-3"
+     ]
+    },
+    {
+     "id": "build-end-10",
+     "story": "As a builder, I stop without telling the outcome",
+     "cell": {
+      "outcome": "none"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-build-end-19",
+      "L-build-end-20"
+     ]
+    },
+    {
+     "id": "build-end-11",
+     "story": "As a builder, I write the text of the PR",
+     "cell": {
+      "outcome": "ready",
+      "proof": "given"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-build-end-7",
+      "L-build-end-9",
+      "L-build-end-10",
+      "L-build-end-11"
+     ]
+    }
+   ],
+   "keepInMind": "Whether a check failed is found on the PR, by the loop, and not at finish. An outcome that asks the owner sets the label needs-owner; the area for steering tells how a person answers. Runs count against 8 per request."
+  },
+  {
+   "id": "review",
+   "name": "Reviewing the work",
+   "state": "crawled",
+   "framing": "A review is an extra that a label or a repo rule asks for. The reviewer chooses approve or request changes itself, and the verdict is a real GitHub review on one exact commit.",
+   "flow": {
+    "steps": [
+     {
+      "id": "s1",
+      "label": "The PR's head has settled",
+      "kind": "step",
+      "note": "Checks passed, no conflict, not behind"
+     },
+     {
+      "id": "s2",
+      "label": "Is a review due?",
+      "kind": "decision",
+      "note": "By rule or label, a working reviewer App, and a head without a review"
+     },
+     {
+      "id": "s3",
+      "label": "Is there budget?",
+      "kind": "decision",
+      "note": "At most 3 verdicts for one request"
+     },
+     {
+      "id": "s4",
+      "label": "Start a reviewer",
+      "kind": "step",
+      "note": "On the exact head commit, in the fitting mode"
+     },
+     {
+      "id": "s5",
+      "label": "The reviewer decides",
+      "kind": "decision",
+      "note": "Approve or request changes"
+     },
+     {
+      "id": "s6",
+      "label": "Post the review on GitHub",
+      "kind": "step",
+      "note": "As the reviewer App, on that commit"
+     },
+     {
+      "id": "s7",
+      "label": "Changes asked for",
+      "kind": "step",
+      "note": "A builder run starts, or the owner is asked after the rounds are used"
+     },
+     {
+      "id": "s8",
+      "label": "A person reviews",
+      "kind": "outside",
+      "note": "Counts when the person may write to the repo"
+     }
+    ]
+   },
+   "axes": [
+    {
+     "name": "round",
+     "values": [
+      "none",
+      "first",
+      "later"
+     ]
+    },
+    {
+     "name": "verdict",
+     "values": [
+      "approve",
+      "blocking findings",
+      "other findings",
+      "none"
+     ]
+    },
+    {
+     "name": "head",
+     "values": [
+      "same",
+      "moved"
+     ]
+    }
+   ],
+   "behaviours": [
+    {
+     "id": "review-1",
+     "story": "As a system, I decide whether a review is needed",
+     "cell": {
+      "round": "none"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-review-1",
+      "L-review-2",
+      "L-review-3",
+      "L-review-4"
+     ]
+    },
+    {
+     "id": "review-2",
+     "story": "As a reviewer, I judge the work and approve it",
+     "cell": {
+      "round": "first",
+      "verdict": "approve",
+      "head": "same"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-review-5",
+      "L-review-6"
+     ]
+    },
+    {
+     "id": "review-3",
+     "story": "As a reviewer, I find something that blocks",
+     "cell": {
+      "round": "first",
+      "verdict": "blocking findings",
+      "head": "same"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-review-5",
+      "L-review-6",
+      "L-review-7"
+     ]
+    },
+    {
+     "id": "review-4",
+     "story": "As a reviewer, I find something that does not block",
+     "cell": {
+      "round": "first",
+      "verdict": "other findings",
+      "head": "same"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-review-8",
+      "L-review-5"
+     ]
+    },
+    {
+     "id": "review-5",
+     "story": "As a reviewer, I check earlier findings in a later round",
+     "cell": {
+      "round": "later",
+      "verdict": "approve"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-review-9",
+      "L-review-14"
+     ]
+    },
+    {
+     "id": "review-6",
+     "story": "As a system, I see the same finding or endless rounds",
+     "cell": {
+      "round": "later",
+      "verdict": "blocking findings"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-review-10",
+      "L-review-11",
+      "L-review-9"
+     ]
+    },
+    {
+     "id": "review-7",
+     "story": "As a system, I hold an approval for a head that has moved",
+     "cell": {
+      "verdict": "approve",
+      "head": "moved"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-review-14",
+      "L-review-17"
+     ]
+    },
+    {
+     "id": "review-8",
+     "story": "As a builder, I disagree with a finding",
+     "cell": {
+      "round": "later",
+      "verdict": "blocking findings"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-review-12",
+      "L-review-13"
+     ]
+    },
+    {
+     "id": "review-9",
+     "story": "As a person, I leave a review on the PR",
+     "cell": {
+      "round": "none",
+      "verdict": "blocking findings"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-review-15",
+      "L-review-16",
+      "L-review-17",
+      "L-review-18"
+     ]
+    },
+    {
+     "id": "review-10",
+     "story": "As a reviewer, I end without a usable verdict",
+     "cell": {
+      "verdict": "none"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-review-19",
+      "L-review-20"
+     ]
+    }
+   ],
+   "keepInMind": "By default a PR without the label review gets no agent review and waits for a person's approval, because the default merge rule is approved. The budgets start again with a new request or an answer. When the merge happens belongs to the landing area."
+  },
+  {
+   "id": "publish",
+   "name": "Pushing, the PR, CI and conflicts",
+   "state": "crawled",
+   "framing": "Code, not the agent, pushes the run's branch while the builder works, opens a normal PR when the builder says it is done, and then keeps watching checks and the base. A PR that conflicts, falls behind or goes red gets a new builder run without anybody asking.",
+   "flow": {
+    "steps": [
+     {
+      "id": "s1",
+      "label": "Push during the run",
+      "kind": "step",
+      "note": "Branch run/<issue>, each minute, or on each change for listed repos."
+     },
+     {
+      "id": "s2",
+      "label": "Did the builder end ready?",
+      "kind": "decision",
+      "note": "Only ready and ready-fast lead to a PR; other endings only comment on the issue."
+     },
+     {
+      "id": "s3",
+      "label": "Open the PR",
+      "kind": "step",
+      "note": "A normal PR titled after the issue; the builder's report is a comment on it."
+     },
+     {
+      "id": "s4",
+      "label": "Comment on the issue",
+      "kind": "step",
+      "note": "One comment per ended run, always the last write."
+     },
+     {
+      "id": "s5",
+      "label": "GitHub runs the checks",
+      "kind": "outside",
+      "note": "Check runs and commit statuses on the head."
+     },
+     {
+      "id": "s6",
+      "label": "Clean, pending, or blocked?",
+      "kind": "decision",
+      "note": "Conflict, behind and red are blockers; pending waits."
+     },
+     {
+      "id": "s7",
+      "label": "Repair run",
+      "kind": "step",
+      "note": "A builder run for the blocker, within 8 runs per request."
+     },
+     {
+      "id": "s8",
+      "label": "Hand over to review and merge",
+      "kind": "step",
+      "note": "The review rule and the merge rule take it from here."
+     }
+    ]
+   },
+   "axes": [
+    {
+     "name": "pr",
+     "values": [
+      "none",
+      "open"
+     ]
+    },
+    {
+     "name": "ci",
+     "values": [
+      "none",
+      "pending",
+      "green",
+      "red"
+     ]
+    },
+    {
+     "name": "base",
+     "values": [
+      "clean",
+      "conflict",
+      "moved"
+     ]
+    }
+   ],
+   "behaviours": [
+    {
+     "id": "publish-1",
+     "story": "As a system, I push work while a run still goes",
+     "cell": {
+      "pr": "none"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-publish-1",
+      "L-publish-2",
+      "L-publish-3"
+     ]
+    },
+    {
+     "id": "publish-2",
+     "story": "As a system, I open the PR for finished work",
+     "cell": {
+      "pr": "none",
+      "base": "clean"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-publish-4",
+      "L-publish-5"
+     ]
+    },
+    {
+     "id": "publish-3",
+     "story": "As a system, I tell when the PR is ready for a person",
+     "cell": {
+      "pr": "open",
+      "ci": "green",
+      "base": "clean"
+     },
+     "status": "not-applicable",
+     "ruleIds": [
+      "L-publish-5"
+     ],
+     "note": "No such signal: the PR is never a draft and nobody is told it is ready; it stays open. Searched github/documents.ts, github/publication.ts, loop/review.ts."
+    },
+    {
+     "id": "publish-4",
+     "story": "As a system, I wait for CI that is still running",
+     "cell": {
+      "pr": "open",
+      "ci": "pending"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-publish-9",
+      "L-publish-10"
+     ]
+    },
+    {
+     "id": "publish-5",
+     "story": "As a system, I see CI fail",
+     "cell": {
+      "pr": "open",
+      "ci": "red"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-publish-8",
+      "L-publish-12",
+      "L-publish-13",
+      "L-publish-14"
+     ]
+    },
+    {
+     "id": "publish-6",
+     "story": "As a system, I see no CI at all",
+     "cell": {
+      "pr": "open",
+      "ci": "none"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-publish-10",
+      "L-publish-11"
+     ]
+    },
+    {
+     "id": "publish-7",
+     "story": "As a system, I see a conflict with the base",
+     "cell": {
+      "pr": "open",
+      "base": "conflict"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-publish-12",
+      "L-publish-13",
+      "L-publish-14"
+     ]
+    },
+    {
+     "id": "publish-8",
+     "story": "As a system, I see the base move without a conflict",
+     "cell": {
+      "pr": "open",
+      "base": "moved"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-publish-15",
+      "L-publish-12"
+     ]
+    },
+    {
+     "id": "publish-9",
+     "story": "As a system, I see commits on the branch that it did not push",
+     "cell": {
+      "pr": "open"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-publish-3",
+      "L-publish-16"
+     ]
+    },
+    {
+     "id": "publish-10",
+     "story": "As a system, I repeat a write whose answer got lost",
+     "cell": {
+      "pr": "none"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-publish-6"
+     ]
+    },
+    {
+     "id": "publish-11",
+     "story": "As a system, I leave comments on the issue as work goes on",
+     "cell": {
+      "pr": "none"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-publish-17"
+     ]
+    },
+    {
+     "id": "publish-12",
+     "story": "As a system, I check what is about to be published for secrets or private details",
+     "cell": {
+      "pr": "none"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-publish-18"
+     ]
+    },
+    {
+     "id": "publish-13",
+     "story": "As a system, I cannot publish and tell a person",
+     "cell": {
+      "pr": "none"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-publish-7",
+      "L-publish-16",
+      "L-build-end-21"
+     ],
+     "extra": true
+    }
+   ],
+   "keepInMind": "The branch is public to the repo from the first minutes of a run, long before any review. With no CI in a repo, 'no checks' passes, so only the merge rule and the review stand between a PR and the base (see merge). Repairs, builds and lost runs draw on the same 8 runs (see recover). After a run has ended, a commit by a person on the branch is treated as any new head."
+  },
+  {
+   "id": "merge",
+   "name": "Merging and what comes after",
+   "state": "crawled",
+   "framing": "The system can merge by itself. How far it may go is set per repo in .github/limen.json: owner, approved or ready, with two shortcuts for small work. A person can merge at any time.",
+   "flow": {
+    "steps": [
+     {
+      "id": "s1",
+      "label": "Read the repo's rule",
+      "kind": "step",
+      "note": "From the default branch, at most every 4 minutes."
+     },
+     {
+      "id": "s2",
+      "label": "Does the rule allow it?",
+      "kind": "decision",
+      "note": "owner never, approved with an approval of this head, ready also without a needed review; fast and ready-fast are shortcuts."
+     },
+     {
+      "id": "s3",
+      "label": "Does it touch protected files?",
+      "kind": "decision",
+      "note": "The rule file and project rules are always left to the owner."
+     },
+     {
+      "id": "s4",
+      "label": "Look at everything again",
+      "kind": "step",
+      "note": "PR, issue, labels, state, checks and branch tip, right before the merge."
+     },
+     {
+      "id": "s5",
+      "label": "Merge that exact head",
+      "kind": "step",
+      "note": "With the method of the rule, squash by default."
+     },
+     {
+      "id": "s6",
+      "label": "GitHub closes the issue",
+      "kind": "outside",
+      "note": "Through the closing line in the PR."
+     },
+     {
+      "id": "s7",
+      "label": "Clean up",
+      "kind": "step",
+      "note": "Delete the run branch; close the issue if it is still open."
+     }
+    ]
+   },
+   "axes": [
+    {
+     "name": "who",
+     "values": [
+      "person",
+      "system"
+     ]
+    },
+    {
+     "name": "state",
+     "values": [
+      "ready",
+      "not ready",
+      "merged",
+      "closed unmerged"
+     ]
+    }
+   ],
+   "behaviours": [
+    {
+     "id": "merge-1",
+     "story": "As a dev, I merge the PR",
+     "cell": {
+      "who": "person",
+      "state": "ready"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-merge-16",
+      "L-merge-17",
+      "L-merge-2"
+     ]
+    },
+    {
+     "id": "merge-2",
+     "story": "As a system, I merge a PR by itself",
+     "cell": {
+      "who": "system",
+      "state": "ready"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-merge-1",
+      "L-merge-3",
+      "L-merge-4",
+      "L-merge-6",
+      "L-merge-10",
+      "L-merge-11",
+      "L-merge-12"
+     ]
+    },
+    {
+     "id": "merge-3",
+     "story": "As a system, I hold back a merge that needs a person",
+     "cell": {
+      "who": "system",
+      "state": "not ready"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-merge-2",
+      "L-merge-5",
+      "L-merge-7",
+      "L-merge-8",
+      "L-merge-9",
+      "L-merge-18"
+     ]
+    },
+    {
+     "id": "merge-4",
+     "story": "As a system, I clean up after a merge",
+     "cell": {
+      "who": "system",
+      "state": "merged"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-merge-13",
+      "L-merge-14"
+     ]
+    },
+    {
+     "id": "merge-5",
+     "story": "As a dev, I close the PR without merging",
+     "cell": {
+      "who": "person",
+      "state": "closed unmerged"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-merge-15"
+     ]
+    },
+    {
+     "id": "merge-6",
+     "story": "As a dev, I merge although the system has not said ready",
+     "cell": {
+      "who": "person",
+      "state": "not ready"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-merge-16"
+     ]
+    },
+    {
+     "id": "merge-7",
+     "story": "As a dev, I have the issue closed by the merge",
+     "cell": {
+      "who": "person",
+      "state": "merged"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-merge-14"
+     ]
+    }
+   ],
+   "keepInMind": "The fast shortcuts weaken review always: only the review label, a change request, protected files or merge owner stop them. An ordinary merge treats a repo without CI as passed (see publish). Because nobody is told that a PR waits, people must watch GitHub themselves."
+  },
+  {
+   "id": "steer",
+   "name": "Stepping in",
+   "state": "crawled",
+   "framing": "The dev steers through the GitHub issue: labels, comments, and closing or opening it. The watch reads these on each tick and hands news to a live builder, or starts or ends a run.",
+   "flow": {
+    "steps": [
+     {
+      "id": "s1",
+      "label": "The dev acts on GitHub",
+      "kind": "outside",
+      "note": "A comment, an edit, the label `stop`, or closing the issue."
+     },
+     {
+      "id": "s2",
+      "label": "The watch reads the issue",
+      "kind": "step",
+      "note": "Every 15 seconds by default. An idle watch slows down to at most 60 seconds."
+     },
+     {
+      "id": "s3",
+      "label": "Is there a stop, or is the issue closed?",
+      "kind": "decision",
+      "note": "If so, the run ends as stopped and nothing new starts."
+     },
+     {
+      "id": "s4",
+      "label": "Is a builder run live?",
+      "kind": "decision",
+      "note": "If so, new comments, title and body go to it as notes. A reviewer gets none."
+     },
+     {
+      "id": "s5",
+      "label": "Is there a comment that no run has handled?",
+      "kind": "decision",
+      "note": "If so, a new builder run starts with it. After a question this is the answer."
+     },
+     {
+      "id": "s6",
+      "label": "The agent asks, or the limit of runs is reached",
+      "kind": "step",
+      "note": "The issue gets `needs-owner` and a comment with a mention. Then the issue waits for a person."
+     },
+     {
+      "id": "s7",
+      "label": "The dev answers or removes `stop`",
+      "kind": "outside",
+      "note": "The watch goes on by itself. No command is needed."
+     }
+    ]
+   },
+   "axes": [
+    {
+     "name": "action",
+     "values": [
+      "answer",
+      "stop",
+      "resume",
+      "edit the task",
+      "close",
+      "comment",
+      "work by hand"
+     ]
+    },
+    {
+     "name": "when",
+     "values": [
+      "a run is live",
+      "waiting",
+      "stopped"
+     ]
+    }
+   ],
+   "behaviours": [
+    {
+     "id": "steer-1",
+     "story": "As a dev, I answer an agent's question",
+     "cell": {
+      "action": "answer",
+      "when": "waiting"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-steer-1",
+      "L-steer-2",
+      "L-steer-3",
+      "L-steer-4"
+     ]
+    },
+    {
+     "id": "steer-2",
+     "story": "As a dev, I stop a live run",
+     "cell": {
+      "action": "stop",
+      "when": "a run is live"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-steer-5",
+      "L-steer-6",
+      "L-steer-7"
+     ]
+    },
+    {
+     "id": "steer-3",
+     "story": "As a dev, I keep an issue from starting again",
+     "cell": {
+      "action": "stop",
+      "when": "stopped"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-steer-8"
+     ]
+    },
+    {
+     "id": "steer-4",
+     "story": "As a dev, I go on with stopped work",
+     "cell": {
+      "action": "resume",
+      "when": "stopped"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-steer-9",
+      "L-steer-3"
+     ]
+    },
+    {
+     "id": "steer-5",
+     "story": "As a dev, I edit the task while a run is live",
+     "cell": {
+      "action": "edit the task",
+      "when": "a run is live"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-steer-10"
+     ]
+    },
+    {
+     "id": "steer-6",
+     "story": "As a dev, I edit the task while the work is stopped or waits",
+     "cell": {
+      "action": "edit the task",
+      "when": "stopped"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-steer-11"
+     ]
+    },
+    {
+     "id": "steer-7",
+     "story": "As a dev, I comment while a run is live",
+     "cell": {
+      "action": "comment",
+      "when": "a run is live"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-steer-12",
+      "L-steer-13",
+      "L-briefing-10"
+     ]
+    },
+    {
+     "id": "steer-8",
+     "story": "As a dev, I close the issue while work is under way",
+     "cell": {
+      "action": "close",
+      "when": "a run is live"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-steer-14"
+     ]
+    },
+    {
+     "id": "steer-9",
+     "story": "As a dev, I comment while the PR waits for me",
+     "cell": {
+      "action": "comment",
+      "when": "waiting"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-steer-15",
+      "L-steer-16"
+     ]
+    },
+    {
+     "id": "steer-10",
+     "story": "As a dev, I push my own commits to the branch",
+     "cell": {
+      "action": "work by hand",
+      "when": "waiting"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-steer-17",
+      "L-steer-18"
+     ]
+    },
+    {
+     "id": "steer-11",
+     "story": "As a dev, I hold all new starts on one machine",
+     "cell": {
+      "action": "stop",
+      "when": "waiting"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-steer-19"
+     ],
+     "extra": true
+    }
+   ],
+   "keepInMind": "A comment is an instruction. During a run, while a PR waits, and after a question, a comment from someone with write access leads to work. Editing text alone does not. A stop is noticed on the next tick, so it can take up to about 60 seconds on an idle watch. Stopping keeps unpushed commits only on the machine that ran. Ties to: recover (dead runs restart by themselves), review and landing (what a new head means)."
+  },
+  {
+   "id": "recover",
+   "name": "When something breaks",
+   "state": "crawled",
+   "framing": "The state of the work lives on GitHub: a lock per issue and a mark in the comment that ends each run. A restarted watch, or another machine, reads these and goes on.",
+   "flow": {
+    "steps": [
+     {
+      "id": "s1",
+      "label": "The watch reads GitHub and its run folders",
+      "kind": "step",
+      "note": "It learns which runs are held here and whether their processes live."
+     },
+     {
+      "id": "s2",
+      "label": "Is the agent's process gone without a result?",
+      "kind": "decision",
+      "note": "If so, the run ends as died."
+     },
+     {
+      "id": "s3",
+      "label": "Is it silent for 15 minutes or older than 60 minutes?",
+      "kind": "decision",
+      "note": "If so, it is killed and ends as died. A run that already has a result is still published."
+     },
+     {
+      "id": "s4",
+      "label": "Save and clean up",
+      "kind": "step",
+      "note": "Leftover processes are killed, commits are pushed, and one comment tells what happened."
+     },
+     {
+      "id": "s5",
+      "label": "Wait before the next try",
+      "kind": "step",
+      "note": "1 minute after the first death, 3 after the second, 10 after each later one."
+     },
+     {
+      "id": "s6",
+      "label": "Were there 8 runs for this request?",
+      "kind": "decision",
+      "note": "If so, the owner is asked. If not, the next run starts."
+     },
+     {
+      "id": "s7",
+      "label": "A lock that nobody renews expires",
+      "kind": "step",
+      "note": "After 5 minutes any machine that serves the issue may take it over."
+     }
+    ]
+   },
+   "axes": [
+    {
+     "name": "failure",
+     "values": [
+      "watch dies",
+      "agent dies",
+      "agent hangs",
+      "time limit",
+      "network down",
+      "write refused",
+      "state damaged"
+     ]
+    },
+    {
+     "name": "again",
+     "values": [
+      "once",
+      "over and over"
+     ]
+    }
+   ],
+   "behaviours": [
+    {
+     "id": "recover-1",
+     "story": "As a watch, I come back after a crash in the middle of a write",
+     "cell": {
+      "failure": "watch dies",
+      "again": "once"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-recover-1",
+      "L-recover-2"
+     ]
+    },
+    {
+     "id": "recover-2",
+     "story": "As a watch, I come back while agents of before still run",
+     "cell": {
+      "failure": "watch dies",
+      "again": "once"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-recover-3",
+      "L-recover-4",
+      "L-recover-5"
+     ]
+    },
+    {
+     "id": "recover-3",
+     "story": "As a system, I see an agent die",
+     "cell": {
+      "failure": "agent dies",
+      "again": "once"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-recover-6"
+     ]
+    },
+    {
+     "id": "recover-4",
+     "story": "As a system, I see agents die again and again",
+     "cell": {
+      "failure": "agent dies",
+      "again": "over and over"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-recover-7",
+      "L-recover-8",
+      "L-recover-9"
+     ]
+    },
+    {
+     "id": "recover-5",
+     "story": "As a system, I see an agent that has gone silent",
+     "cell": {
+      "failure": "agent hangs",
+      "again": "once"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-recover-10"
+     ]
+    },
+    {
+     "id": "recover-6",
+     "story": "As a system, I see an agent run past its time",
+     "cell": {
+      "failure": "time limit",
+      "again": "once"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-recover-11"
+     ]
+    },
+    {
+     "id": "recover-7",
+     "story": "As a system, I lose the network or the forge",
+     "cell": {
+      "failure": "network down",
+      "again": "once"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-recover-12"
+     ]
+    },
+    {
+     "id": "recover-8",
+     "story": "As a system, I have the forge refuse a write",
+     "cell": {
+      "failure": "write refused",
+      "again": "over and over"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-recover-14",
+      "L-recover-15",
+      "L-recover-16"
+     ]
+    },
+    {
+     "id": "recover-9",
+     "story": "As a system, I find local state or a workspace damaged or gone",
+     "cell": {
+      "failure": "state damaged",
+      "again": "once"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-recover-17",
+      "L-recover-18"
+     ]
+    },
+    {
+     "id": "recover-10",
+     "story": "As a system, I find processes an agent left behind",
+     "cell": {
+      "failure": "agent dies",
+      "again": "once"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-recover-19"
+     ]
+    },
+    {
+     "id": "recover-11",
+     "story": "As a watch, I lose my issue to another machine",
+     "cell": {
+      "failure": "network down",
+      "again": "once"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-recover-2",
+      "L-recover-13"
+     ],
+     "extra": true
+    }
+   ],
+   "keepInMind": "A small gap: the agent is started before its process number is written to the run folder. A crash exactly between leaves an agent that no watch knows (read from host/act-start.ts, not tested). Dead runs start again without a person, up to 8 runs. A refused write is different: it goes to a person at once. Ties to: steer (needs-owner), claim (locks)."
+  },
+  {
+   "id": "see",
+   "name": "Seeing what goes on",
+   "state": "crawled",
+   "framing": "GitHub is the main place to look: labels and comments on the issue. The terminal adds a watch log, a list of open questions and a capacity report, but no overview of all work.",
+   "flow": {
+    "steps": [
+     {
+      "id": "s1",
+      "label": "A run starts",
+      "kind": "step",
+      "note": "Only a hidden lock is made on GitHub. The issue shows nothing new."
+     },
+     {
+      "id": "s2",
+      "label": "The watch writes its log",
+      "kind": "step",
+      "note": "A repeated line is printed once."
+     },
+     {
+      "id": "s3",
+      "label": "The run ends",
+      "kind": "step",
+      "note": "A comment on the issue tells the result, the run, the machine and the model."
+     },
+     {
+      "id": "s4",
+      "label": "Does it need a person?",
+      "kind": "decision",
+      "note": "If so, the comment mentions someone and the label `needs-owner` is set."
+     },
+     {
+      "id": "s5",
+      "label": "GitHub notifies the person",
+      "kind": "outside",
+      "note": "By the person's own GitHub settings."
+     },
+     {
+      "id": "s6",
+      "label": "The dev lists open questions",
+      "kind": "step",
+      "note": "`limen doctor --inbox` shows them over all configured repositories."
+     },
+     {
+      "id": "s7",
+      "label": "Trace export, if set up",
+      "kind": "outside",
+      "note": "Each ended run is sent to Langfuse once."
+     }
+    ]
+   },
+   "axes": [
+    {
+     "name": "what",
+     "values": [
+      "progress",
+      "a run's details",
+      "decisions waiting",
+      "cost",
+      "history",
+      "quality"
+     ]
+    },
+    {
+     "name": "where",
+     "values": [
+      "terminal",
+      "forge",
+      "elsewhere"
+     ]
+    }
+   ],
+   "behaviours": [
+    {
+     "id": "see-1",
+     "story": "As a dev, I see all work and its state",
+     "cell": {
+      "what": "progress",
+      "where": "terminal"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-see-1",
+      "L-see-2",
+      "L-see-3"
+     ]
+    },
+    {
+     "id": "see-2",
+     "story": "As a dev, I follow what one agent does",
+     "cell": {
+      "what": "a run's details",
+      "where": "terminal"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-see-4",
+      "L-see-5"
+     ]
+    },
+    {
+     "id": "see-3",
+     "story": "As a dev, I find what waits for me",
+     "cell": {
+      "what": "decisions waiting",
+      "where": "terminal"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-see-6",
+      "L-see-7"
+     ]
+    },
+    {
+     "id": "see-4",
+     "story": "As a dev, I learn of news without looking",
+     "cell": {
+      "what": "decisions waiting",
+      "where": "elsewhere"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-see-8",
+      "L-see-9"
+     ]
+    },
+    {
+     "id": "see-5",
+     "story": "As a dev, I see the state on the issue or PR",
+     "cell": {
+      "what": "progress",
+      "where": "forge"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-see-10",
+      "L-see-11"
+     ]
+    },
+    {
+     "id": "see-6",
+     "story": "As a dev, I see what runs cost",
+     "cell": {
+      "what": "cost"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-see-12"
+     ]
+    },
+    {
+     "id": "see-7",
+     "story": "As a dev, I look back at old work",
+     "cell": {
+      "what": "history"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-see-13",
+      "L-see-14"
+     ]
+    },
+    {
+     "id": "see-8",
+     "story": "As a dev, I learn what hindered the agents",
+     "cell": {
+      "what": "quality"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-see-15",
+      "L-see-16"
+     ]
+    },
+    {
+     "id": "see-9",
+     "story": "As a dev, I send traces to another tool",
+     "cell": {
+      "what": "a run's details",
+      "where": "elsewhere"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-see-17"
+     ]
+    },
+    {
+     "id": "see-10",
+     "story": "As a dev, I have old logs and workspaces removed",
+     "cell": {
+      "what": "history",
+      "where": "terminal"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-see-18",
+      "L-see-19"
+     ]
+    }
+   ],
+   "keepInMind": "To know that a run is live, the dev has to read the watch log or the capacity report; the issue is silent until the run ends. Run folders grow until someone deletes them by hand. The disk check in the recover area then stops new work at 5 percent free. The wake workflow has to be put into the repository by hand: no command that installs it was found."
+  },
+  {
+   "id": "multi-repo",
+   "name": "One outcome across several repos",
+   "state": "crawled",
+   "framing": "The unit of work is one issue in one repo. A machine serves many repos side by side, and a run can be given approved copies of texts from elsewhere, but one outcome across repos is split and joined by people.",
+   "flow": {
+    "steps": [
+     {
+      "id": "s1",
+      "label": "A person splits the outcome",
+      "kind": "outside",
+      "note": "One issue per repo, each readable on its own."
+     },
+     {
+      "id": "s2",
+      "label": "Each issue is taken in its own repo",
+      "kind": "step",
+      "note": "The machine serves a list of repos and shares its run slots over them."
+     },
+     {
+      "id": "s3",
+      "label": "Does the run get outside texts?",
+      "kind": "decision",
+      "note": "Only references and knowledge that the machine's owner approved for this repo."
+     },
+     {
+      "id": "s4",
+      "label": "Build and publish in one repo",
+      "kind": "step",
+      "note": "One clone, one branch, one PR."
+     },
+     {
+      "id": "s5",
+      "label": "A person joins the results",
+      "kind": "outside",
+      "note": "Merge order and the check of the whole outcome are theirs."
+     }
+    ]
+   },
+   "axes": [
+    {
+     "name": "repos",
+     "values": [
+      "one",
+      "several"
+     ]
+    },
+    {
+     "name": "secrecy",
+     "values": [
+      "open",
+      "behind a wall"
+     ]
+    },
+    {
+     "name": "forge",
+     "values": [
+      "GitHub",
+      "other"
+     ]
+    }
+   ],
+   "behaviours": [
+    {
+     "id": "multi-repo-1",
+     "story": "As a dev, I give one task that changes several repos",
+     "cell": {
+      "repos": "several",
+      "secrecy": "open",
+      "forge": "GitHub"
+     },
+     "status": "not-applicable",
+     "ruleIds": [
+      "L-multi-repo-1"
+     ],
+     "note": "No such feature: one issue changes one repo. Searched host, loop, github, docs."
+    },
+    {
+     "id": "multi-repo-2",
+     "story": "As an agent, I read another repo for reference",
+     "cell": {
+      "repos": "several",
+      "secrecy": "open"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-multi-repo-4",
+      "L-multi-repo-5",
+      "L-multi-repo-6"
+     ]
+    },
+    {
+     "id": "multi-repo-3",
+     "story": "As a system, I open linked PRs and tell their order",
+     "cell": {
+      "repos": "several",
+      "secrecy": "open"
+     },
+     "status": "not-applicable",
+     "ruleIds": [
+      "L-multi-repo-1"
+     ],
+     "note": "No such feature: searched host, loop and github for linked or sibling PRs and a merge order."
+    },
+    {
+     "id": "multi-repo-4",
+     "story": "As a system, I keep one repo's details out of another's",
+     "cell": {
+      "repos": "several",
+      "secrecy": "behind a wall"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-multi-repo-7",
+      "L-multi-repo-8"
+     ]
+    },
+    {
+     "id": "multi-repo-5",
+     "story": "As a dev, I have a repo on another forge than GitHub",
+     "cell": {
+      "repos": "several",
+      "forge": "other"
+     },
+     "status": "not-applicable",
+     "ruleIds": [
+      "L-multi-repo-9"
+     ],
+     "note": "No such feature: github.com only; searched host/workspace.ts and host/config.ts for another host."
+    },
+    {
+     "id": "multi-repo-6",
+     "story": "As a system, I repair one repo while its sibling has merged",
+     "cell": {
+      "repos": "several"
+     },
+     "status": "not-applicable",
+     "ruleIds": [
+      "L-multi-repo-1"
+     ],
+     "note": "No such feature: PRs of different repos are not known to belong together; searched loop and host."
+    },
+    {
+     "id": "multi-repo-7",
+     "story": "As a dev, I split one outcome into tasks for separate repos",
+     "cell": {
+      "repos": "several",
+      "secrecy": "open"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-multi-repo-10",
+      "L-multi-repo-11"
+     ]
+    },
+    {
+     "id": "multi-repo-8",
+     "story": "As a dev, I have one machine work for several repos",
+     "cell": {
+      "repos": "several",
+      "forge": "GitHub"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "L-multi-repo-2",
+      "L-multi-repo-3"
+     ],
+     "extra": true
+    }
+   ],
+   "keepInMind": "References and knowledge are the only way another repo's content reaches a run, and both go stale until a person approves a new copy. Without a sandbox neither works. Limits of the slots belong to claim."
+  }
+ ],
+ "rules": [
+  {
+   "id": "L-setup-1",
+   "areaId": "setup",
+   "text": "With no config file, the watch does not start. It names the missing file and ends with code 4, before any call to GitHub.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "host/watch.ts:129",
+    "host/config.ts:380"
+   ],
+   "artifact": "artifacts/setup-watch-config.log"
+  },
+  {
+   "id": "L-setup-2",
+   "areaId": "setup",
+   "text": "The first `limen repo add <owner/name> --yes` creates the machine config, `~/.config/limen/config.json`, with that repo in it.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "machine/config-write.ts:104",
+    "host/limen-home.ts:42"
+   ],
+   "artifact": "artifacts/setup-repo-add.log"
+  },
+  {
+   "id": "L-setup-3",
+   "areaId": "setup",
+   "text": "A wrong or unknown field in the machine config stops the start of the watch with code 4. The message names the field, and for an unknown one lists the known fields.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "host/config.ts:36",
+    "host/watch.ts:129"
+   ],
+   "artifact": "artifacts/setup-watch-config.log"
+  },
+  {
+   "id": "L-setup-4",
+   "areaId": "setup",
+   "text": "If the config breaks while the watch runs, the watch keeps the config it has and says so once.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "host/settings.ts:201"
+   ],
+   "artifact": "artifacts/setup-live-config.log"
+  },
+  {
+   "id": "L-setup-5",
+   "areaId": "setup",
+   "text": "Only the list of repos, the read-only reference repos and the knowledge settings of the machine config take effect while the watch runs. Every other field, such as the model or a limit, needs a restart.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "host/settings.ts:119"
+   ],
+   "artifact": "artifacts/setup-live-config.log"
+  },
+  {
+   "id": "L-setup-6",
+   "areaId": "setup",
+   "text": "`limen repo add` without `--yes` only shows the plan. With `--yes` it writes nothing when a required check fails, such as a builder App that is not installed, unless `--anyway` is given.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "cli/repo-add.ts:147",
+    "cli/repo-add.ts:150",
+    "cli/repo-add.ts:111"
+   ]
+  },
+  {
+   "id": "L-setup-7",
+   "areaId": "setup",
+   "text": "Connecting a repo creates the labels `run:<place>`, `needs-owner`, `review`, `stop` and `fast`, and offers one pull request with `.github/limen.json`, `.github/limen.md` and a pointer in AGENTS.md.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "github/names.ts:53",
+    "machine/prepare.ts:107"
+   ]
+  },
+  {
+   "id": "L-setup-8",
+   "areaId": "setup",
+   "text": "A repo with no `.github/limen.json` is served all the same: a review only when the `review` label asks for it, and code merges by squash after an approval.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "github/repository-rule.ts:77"
+   ],
+   "artifact": "artifacts/setup-rule.log",
+   "surprise": true,
+   "assumption": "The dev knows that skipping the offered pull request gives looser rules: the offered file says review always, and the owner merges."
+  },
+  {
+   "id": "L-setup-9",
+   "areaId": "setup",
+   "text": "A broken `.github/limen.json` does not stop work. The repo falls back to the default rules, but code merges nothing: the owner merges.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "github/repository-rule.ts:78"
+   ],
+   "artifact": "artifacts/setup-rule.log"
+  },
+  {
+   "id": "L-setup-10",
+   "areaId": "setup",
+   "text": "The repo's rule file is read again from the default branch after 4 minutes, so a change also counts for work under way.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/watch-landing.ts:36",
+    "host/watch-landing.ts:72"
+   ]
+  },
+  {
+   "id": "L-setup-11",
+   "areaId": "setup",
+   "text": "The project text an agent gets comes from the default branch at the commit its run starts from. A change counts from the next run.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/act-start.ts:77"
+   ]
+  },
+  {
+   "id": "L-setup-12",
+   "areaId": "setup",
+   "text": "The watch writes to the forge only as Limen's own two GitHub Apps, never as the dev. With no builder App stored, the watch does not start (code 3).",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/writer.ts:157",
+    "host/watch.ts:136"
+   ]
+  },
+  {
+   "id": "L-setup-13",
+   "areaId": "setup",
+   "text": "`limen repo add` is the exception: by default it creates the labels and the setup pull request under the dev's own `gh` login.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "machine/repo-add.ts:31",
+    "machine/repo-add.ts:80",
+    "cli/repo-add.ts:175"
+   ]
+  },
+  {
+   "id": "L-setup-14",
+   "areaId": "setup",
+   "text": "If the builder App gives no access to a repo, the watch skips that repo on each tick until it works again.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/watch-hosts.ts:249"
+   ]
+  },
+  {
+   "id": "L-setup-15",
+   "areaId": "setup",
+   "text": "With no reviewer App, or one that is refused, no reviewer runs. A pull request that needs a review waits for the approval of a person.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/writer.ts:14"
+   ]
+  },
+  {
+   "id": "L-setup-16",
+   "areaId": "setup",
+   "text": "Agents always run on the Pi engine. Provider, model and thinking level are set once per machine; the defaults are pi-claude, claude-opus-5-5 and high. Builder and reviewer use the same model.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/engine.ts:68",
+    "host/act-start.ts:122"
+   ]
+  },
+  {
+   "id": "L-setup-17",
+   "areaId": "setup",
+   "text": "`limen doctor` checks the tools, the config, the sandbox, both Apps and each repo, names the next command, and ends with code 1 when a required check fails. It tries the model only with `--engine`.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "machine/checks.ts:37",
+    "cli/doctor.ts:178",
+    "machine/check-engine.ts:83"
+   ]
+  },
+  {
+   "id": "L-setup-18",
+   "areaId": "setup",
+   "text": "`limen update` only shows what would change. With `--yes` it switches the copy and restarts the watch, and goes back to the old version when the new watch does not hold for 5 seconds within 60 seconds.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "cli/update.ts:51",
+    "machine/update-apply.ts:365"
+   ],
+   "artifact": "artifacts/setup-update.log"
+  },
+  {
+   "id": "L-intake-1",
+   "areaId": "intake",
+   "text": "Work starts from an open issue that carries a `run:<place>` label for a place the machine serves. No comment and no form are needed.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "host/watch-reads.ts:24",
+    "loop/start.ts:22"
+   ],
+   "artifact": "artifacts/intake-read.log"
+  },
+  {
+   "id": "L-intake-2",
+   "areaId": "intake",
+   "text": "A machine serves its own name and `mac` or `linux`, unless its config lists other places. `run:mac` lets any Mac take the issue.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/machine.ts:105",
+    "host/machine.ts:101"
+   ]
+  },
+  {
+   "id": "L-intake-3",
+   "areaId": "intake",
+   "text": "The model cannot be chosen on an issue; it is set per machine. Naming a machine in the label is the only way to pick its model.",
+   "livesIn": "implicit",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/act-start.ts:122",
+    "host/config.ts:113"
+   ],
+   "searched": "labels in github/names.ts and extension/roles.ts: only place, role and state labels"
+  },
+  {
+   "id": "L-intake-4",
+   "areaId": "intake",
+   "text": "An issue with two `run:` labels, or a `role:` label other than builder, is skipped until its labels are put right.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "github/names.ts:61",
+    "host/watch-reads.ts:151",
+    "extension/roles.ts:82"
+   ]
+  },
+  {
+   "id": "L-intake-5",
+   "areaId": "intake",
+   "text": "There is no command that hands over an issue. The commands are watch, apps, doctor, repo, update, version and help.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "bin/commands.ts:51"
+   ]
+  },
+  {
+   "id": "L-intake-6",
+   "areaId": "intake",
+   "text": "Nothing checks how well the task is written. An issue with an empty text starts a builder just the same.",
+   "livesIn": "implicit",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "github/read.ts:144",
+    "loop/start.ts:39"
+   ],
+   "surprise": true,
+   "searched": "\"done when\" in github, host, loop, extension, machine, cli, prompts: nothing",
+   "docClaim": "docs/reference.md: write each issue with a `## Done when` and a `## Not in scope` section.",
+   "assumption": "The person who labels has read the issue, and the builder ends as blocked when the task is unclear."
+  },
+  {
+   "id": "L-intake-7",
+   "areaId": "intake",
+   "text": "In a private repo with no pinned owner, neither the author of the issue nor the person who added the label is checked. Whoever may add a label can start work.",
+   "livesIn": "implicit",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "github/watch-page.ts:42",
+    "github/read.ts:144"
+   ],
+   "surprise": true,
+   "assumption": "Everyone who can label issues in a private repo is trusted."
+  },
+  {
+   "id": "L-intake-8",
+   "areaId": "intake",
+   "text": "A repo that is not private is not watched at all until its owner is pinned in `taskOwnerIds` in the machine config.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "github/watch-page.ts:43"
+   ],
+   "artifact": "artifacts/intake-public.log"
+  },
+  {
+   "id": "L-intake-9",
+   "areaId": "intake",
+   "text": "With a pinned owner, only an issue which that person wrote, labelled and never edited is taken.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "github/owner-task.ts:119",
+    "github/owner-task.ts:210"
+   ],
+   "artifact": "artifacts/intake-public.log"
+  },
+  {
+   "id": "L-intake-10",
+   "areaId": "intake",
+   "text": "Only comments by people with write access count. Comments by others, by bots and by Limen itself never start work.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "github/triggers.ts:15",
+    "github/comments.ts:54"
+   ]
+  },
+  {
+   "id": "L-intake-11",
+   "areaId": "intake",
+   "text": "A closed issue never starts work.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "loop/decide.ts:21",
+    "github/poll.ts:20"
+   ],
+   "artifact": "artifacts/intake-decide.log"
+  },
+  {
+   "id": "L-intake-12",
+   "areaId": "intake",
+   "text": "On an issue with a served `run:` label, any new comment by a person with write access starts another run, even a plain question.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "loop/start.ts:30",
+    "loop/start.ts:43"
+   ],
+   "artifact": "artifacts/intake-decide.log",
+   "surprise": true
+  },
+  {
+   "id": "L-intake-13",
+   "areaId": "intake",
+   "text": "On an issue marked `needs-owner`, a plain comment starts nothing; only an answer to the open question does.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "loop/start.ts:31"
+   ],
+   "artifact": "artifacts/intake-decide.log"
+  },
+  {
+   "id": "L-intake-14",
+   "areaId": "intake",
+   "text": "A comment on an issue with no `run:` label is not looked at.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/watch-reads.ts:24",
+    "loop/start.ts:39"
+   ]
+  },
+  {
+   "id": "L-intake-15",
+   "areaId": "intake",
+   "text": "The `review` label asks for a review where the repo leaves it to the label, which is the default.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "loop/merge-rule.ts:68"
+   ]
+  },
+  {
+   "id": "L-intake-16",
+   "areaId": "intake",
+   "text": "The `fast` label asks for a merge with no review. It counts only when a person with write access added it by hand, and the checks must still pass.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "github/label-events.ts:79",
+    "github/label-events.ts:83",
+    "loop/landing.ts:159"
+   ]
+  },
+  {
+   "id": "L-intake-17",
+   "areaId": "intake",
+   "text": "Taking the `run:` label off and on again does not hand over the issue again. The request is dated when the issue was written, so a run that has dealt with it settles it; a new comment is needed.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "github/read.ts:144",
+    "loop/start.ts:18"
+   ],
+   "surprise": true
+  },
+  {
+   "id": "L-intake-18",
+   "areaId": "intake",
+   "text": "A comment line that starts with `@limen` counts as a new request: it also starts the count of 8 runs per request again.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "github/triggers.ts:10",
+    "loop/budget.ts:14",
+    "host/settings.ts:31"
+   ]
+  },
+  {
+   "id": "L-claim-1",
+   "areaId": "claim",
+   "text": "A machine claims an issue by creating the lock `refs/limen/lock/<issue>` in the repo on GitHub. GitHub refuses a second one, so only one machine wins.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "github/claim.ts:18",
+    "github/claim.ts:171"
+   ],
+   "artifact": "artifacts/claim-lock.log"
+  },
+  {
+   "id": "L-claim-2",
+   "areaId": "claim",
+   "text": "The lock names the machine, the run, the role, the build and when it runs out. A claim writes no comment and no label.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "github/claim.ts:29"
+   ],
+   "artifact": "artifacts/claim-watch-lock.log"
+  },
+  {
+   "id": "L-claim-3",
+   "areaId": "claim",
+   "text": "After the claim, the machine reads the issue again. If the work is not due any more, it gives the lock back and starts nothing.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/act-start.ts:161",
+    "host/act-start.ts:179"
+   ]
+  },
+  {
+   "id": "L-claim-4",
+   "areaId": "claim",
+   "text": "A machine that finds a live claim of another machine does nothing. If two claim at once, the loser prints one line and starts nothing.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "loop/stop.ts:47",
+    "host/act-start.ts:230"
+   ]
+  },
+  {
+   "id": "L-claim-5",
+   "areaId": "claim",
+   "text": "A claim lasts 5 minutes and is renewed every minute while its machine works.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/settings.ts:28",
+    "loop/stop.ts:39"
+   ]
+  },
+  {
+   "id": "L-claim-6",
+   "areaId": "claim",
+   "text": "When a claim has run out, any watch of the repo takes it over, writes on the issue that the run died, and deletes the lock.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "loop/stop.ts:48",
+    "host/end-of-a-run.ts:101",
+    "host/end-of-a-run.ts:138"
+   ],
+   "artifact": "artifacts/claim-watch-lock.log"
+  },
+  {
+   "id": "L-claim-7",
+   "areaId": "claim",
+   "text": "A lock that cannot be read blocks its issue until a person repairs it. The watch says so once.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/watch-reads.ts:143"
+   ]
+  },
+  {
+   "id": "L-claim-8",
+   "areaId": "claim",
+   "text": "A machine runs at most 2 agents at a time by default, over all its repos. Reviewers count too.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/settings.ts:23",
+    "loop/decide.ts:46"
+   ]
+  },
+  {
+   "id": "L-claim-9",
+   "areaId": "claim",
+   "text": "When there is more work than room, the oldest request goes first. The others wait without any word on the issue.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/tick.ts:144",
+    "loop/start.ts:47"
+   ]
+  },
+  {
+   "id": "L-claim-10",
+   "areaId": "claim",
+   "text": "An issue is claimed only when there is room to run it, so waiting issues stay free for other machines.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/tick.ts:158",
+    "loop/decide.ts:46"
+   ]
+  },
+  {
+   "id": "L-claim-11",
+   "areaId": "claim",
+   "text": "After two runs in a row that die before their first action, the machine stops claiming for 5 minutes, then 15, then 30.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/outage.ts:20",
+    "host/settings.ts:30"
+   ]
+  },
+  {
+   "id": "L-claim-12",
+   "areaId": "claim",
+   "text": "A second watch on the same runs folder ends at once with one line and code 0. A lock left by a dead process or from before a restart of the machine is taken over.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "host/lock-file.ts:52",
+    "host/lock-file.ts:31"
+   ],
+   "artifact": "artifacts/claim-second-watch.log"
+  },
+  {
+   "id": "L-claim-13",
+   "areaId": "claim",
+   "text": "No new work is claimed when free disk space is at or below 5% of the disk. Claims go on again at 1% above that. The limit can be changed with `LIMEN_RESERVE_PERCENT` and `LIMEN_RESERVE_GIB`.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "host/disk-reserve.ts:34",
+    "host/disk-reserve.ts:28"
+   ],
+   "artifact": "artifacts/claim-disk.log"
+  },
+  {
+   "id": "L-claim-14",
+   "areaId": "claim",
+   "text": "Memory and processor load are not looked at before a start.",
+   "livesIn": "implicit",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/tick.ts:158"
+   ],
+   "searched": "freemem, totalmem, loadavg in host, loop, machine, extension: nothing"
+  },
+  {
+   "id": "L-claim-15",
+   "areaId": "claim",
+   "text": "In a sandbox, runs share one download cache and the test browsers, in `.shared` in the runs folder. The home folder, the temporary folder and the clone are each run's own.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "extension/sandbox-plan.ts:342",
+    "host/sandbox-choice.ts:146"
+   ]
+  },
+  {
+   "id": "L-claim-16",
+   "areaId": "claim",
+   "text": "Runs get no ports of their own. Two agents that start a server on the same port can collide.",
+   "livesIn": "implicit",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "extension/sandbox-plan.ts:342"
+   ],
+   "searched": "port in host, loop, extension, machine and prompts: only the fixed port of the local chat tool",
+   "assumption": "Agents pick a free port themselves."
+  },
+  {
+   "id": "L-claim-17",
+   "areaId": "claim",
+   "text": "The lock is deleted at the end of each run, after the end is written on the issue. The next run claims the issue anew.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "host/end-of-a-run.ts:138"
+   ],
+   "artifact": "artifacts/claim-watch-lock.log"
+  },
+  {
+   "id": "L-claim-18",
+   "areaId": "claim",
+   "text": "Stopping the watch does not give claims back or end agents. They go on, and the next watch picks them up; if none comes within 5 minutes, another machine may take over.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/watch.ts:162",
+    "loop/stop.ts:47"
+   ]
+  },
+  {
+   "id": "L-briefing-1",
+   "areaId": "briefing",
+   "text": "The agent gets a fixed prompt: the common contract, then the text of its role (builder or reviewer), then the project's own text. It is written outside the clone.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "host/run-folder.ts:86"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/briefing-first-message.log"
+  },
+  {
+   "id": "L-briefing-2",
+   "areaId": "briefing",
+   "text": "The project's text is the AGENTS.md at the root plus the files listed under `context` in .github/limen.json. Both are read from the head commit of the default branch, not from the run's branch, so a change to them on the branch has no effect on the run.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "host/act-start.ts:77",
+    "github/project-text.ts:76"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/briefing-project-text.log"
+  },
+  {
+   "id": "L-briefing-3",
+   "areaId": "briefing",
+   "text": "When the project's text is over 131,072 bytes (128 KiB) in all or a file of it cannot be used, no agent starts and the owner is asked.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "github/project-text.ts:91",
+    "host/act-start.ts:248"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "L-briefing-4",
+   "areaId": "briefing",
+   "text": "The first message holds the material itself: facts about the run, the full text of the issue, and each comment that asked for work. The agent need not fetch them.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "host/first-message.ts:194"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/briefing-first-message.log"
+  },
+  {
+   "id": "L-briefing-5",
+   "areaId": "briefing",
+   "text": "The first message shows at most the last 5 outcomes of earlier runs, and at most 16 other open issues as nearby work.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "host/first-message.ts:85",
+    "host/nearby-work.ts:22"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "L-briefing-6",
+   "areaId": "briefing",
+   "text": "Every run is a new session in a new clone. A branch of earlier runs is continued when it is on GitHub; else the run starts from the default branch.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "host/workspace.ts:156",
+    "host/engine.ts:88"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "L-briefing-7",
+   "areaId": "briefing",
+   "text": "A builder that continues gets the last published builder handoff quoted in its first message, marked as untrusted claims and not as instructions.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "host/previous-handoff.ts:244"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/briefing-handoff.log"
+  },
+  {
+   "id": "L-briefing-8",
+   "areaId": "briefing",
+   "text": "A repair run is told what blocks the PR. The agent itself has to merge the default branch and fix the checks, and to change nothing else.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "host/first-message.ts:365"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "L-briefing-9",
+   "areaId": "briefing",
+   "text": "After the owner answers, a new run starts with a new session. The answer stands in its first message under the question it belongs to.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "host/first-message.ts:165"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "L-briefing-10",
+   "areaId": "briefing",
+   "text": "While a builder runs, new comments by people and edits of the issue reach it with its next tool result. A running reviewer gets none.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "host/notes.ts:80"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/briefing-notes.log"
+  },
+  {
+   "id": "L-briefing-11",
+   "areaId": "briefing",
+   "text": "A reviewer gets the exact commit, the title, text and base of the PR, up to 40 checks, the builder's last handoff and the earlier reviews.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "host/first-message.ts:298",
+    "host/first-message.ts:214"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "L-briefing-12",
+   "areaId": "briefing",
+   "text": "A reviewer is told which kind of review this is: a first one, a re-review, or a converging one once 2 different commits were rejected since the last approval.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "host/review-mode.ts:38"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/review-mode.log"
+  },
+  {
+   "id": "L-briefing-13",
+   "areaId": "briefing",
+   "text": "The read tool reaches only the clone and the fixed prompt. The write and edit tools reach only the clone and never its .git folder. A link that leads outside is refused.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "extension/sandbox.ts:190",
+    "extension/sandbox.ts:191",
+    "extension/path-guard.ts:30"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/briefing-guard.log"
+  },
+  {
+   "id": "L-briefing-14",
+   "areaId": "briefing",
+   "text": "Shell commands in the sandbox can write only in the clone, the run's own home and temp folders, a folder shared by the runs of this machine, and folders the owner has set. The config and hooks of git stay closed.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "extension/sandbox-plan.ts:324",
+    "extension/sandbox-plan.ts:326",
+    "extension/sandbox.sb:18"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "L-briefing-15",
+   "areaId": "briefing",
+   "text": "The sandbox is on by default on macOS and Linux.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "extension/sandbox-settings.ts:72"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "L-briefing-16",
+   "areaId": "briefing",
+   "text": "With `sandbox: none`, or on a system that has none, the agent runs without a sandbox. It then has all rights of the owner's account, and is told so.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "host/sandbox-choice.ts:137"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/briefing-sandbox-default.log",
+   "surprise": true
+  },
+  {
+   "id": "L-briefing-17",
+   "areaId": "briefing",
+   "text": "The network is open, also in the sandbox. No list of allowed addresses exists.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "extension/sandbox.sb:2",
+    "extension/sandbox-bwrap.ts:20",
+    "host/sandbox-choice.ts:155"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "L-briefing-18",
+   "areaId": "briefing",
+   "text": "GitHub token variables are taken out of the agent's environment. Commands in the sandbox get a home folder of their own, and the folders of Limen are hidden from them.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "host/engine.ts:97",
+    "host/github-token.ts:7",
+    "extension/sandbox-plan.ts:364",
+    "host/sandbox-choice.ts:56"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "L-briefing-19",
+   "areaId": "briefing",
+   "text": "The agent is told not to push and not to write to GitHub. Code pushes the branch. No filter on commands stops the agent: it lacks the credentials, as long as the sandbox is on.",
+   "livesIn": "implicit",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "host/first-message.ts:79",
+    "host/push.ts:53"
+   ],
+   "confidence": "read",
+   "assumption": "The owner has not opened a folder with credentials to the sandbox.",
+   "searched": "extension/ and host/ for a check of the words push or gh in a command"
+  },
+  {
+   "id": "L-briefing-20",
+   "areaId": "briefing",
+   "text": "Code never merges a PR that changes the project's text or Limen's rule file. A person has to.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "loop/merge-rule.ts:73"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "L-briefing-21",
+   "areaId": "briefing",
+   "text": "The dev's own skills, extensions and prompt templates are switched off for every run.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "host/engine.ts:80"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/briefing-engine.log"
+  },
+  {
+   "id": "L-briefing-22",
+   "areaId": "briefing",
+   "text": "A repo can name extra knowledge files, at most 64 KiB in all. They are fixed by checksum and the machine's owner must allow them; without that no agent starts.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "extension/references.ts:12",
+    "host/act-start.ts:87"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "L-briefing-23",
+   "areaId": "briefing",
+   "text": "An agent can add one proposal for later knowledge to its finish, at most 2,048 bytes. Nothing takes it over by itself.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "extension/knowledge-proposal.ts:3"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "L-briefing-24",
+   "areaId": "briefing",
+   "text": "Code reads a block of task memory from a handoff and gives it to the next builder, but no prompt tells the agent to write one.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "github/task-memory.ts:7",
+    "host/previous-handoff.ts:168"
+   ],
+   "confidence": "read",
+   "surprise": true,
+   "searched": "prompts/ and docs/ for the block name limen-memory"
+  },
+  {
+   "id": "L-build-end-1",
+   "areaId": "build-end",
+   "text": "A builder ends with one of five outcomes: ready, ready-fast, continue, blocked, nothing-to-do.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "extension/roles.ts:23"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "L-build-end-2",
+   "areaId": "build-end",
+   "text": "Ready, ready-fast and continue are refused while files are not committed. The refusal lists up to 40 of them.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "extension/ending.ts:41",
+    "extension/ending.ts:19"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/build-end-finish.log"
+  },
+  {
+   "id": "L-build-end-3",
+   "areaId": "build-end",
+   "text": "Blocked and nothing-to-do are accepted with files that are not committed.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "extension/ending.ts:37"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/build-end-finish.log"
+  },
+  {
+   "id": "L-build-end-4",
+   "areaId": "build-end",
+   "text": "The first valid finish does not end the run. It returns a reminder to reflect, and the agent must call finish again in its next answer.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "extension/ending.ts:98"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/build-end-finish.log"
+  },
+  {
+   "id": "L-build-end-5",
+   "areaId": "build-end",
+   "text": "Finish asks for no proof and runs no checks: it looks at the outcome and the summary only. That checks pass is asked for in the prompt.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "extension/ending.ts:93",
+    "extension/roles.ts:65",
+    "prompts/roles/builder.md:4"
+   ],
+   "confidence": "read",
+   "surprise": true
+  },
+  {
+   "id": "L-build-end-6",
+   "areaId": "build-end",
+   "text": "When checks fail on the head of the PR, a builder run starts to fix them, and no review starts.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "loop/landing.ts:52"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/review-loop.log"
+  },
+  {
+   "id": "L-build-end-7",
+   "areaId": "build-end",
+   "text": "Ready opens a PR. Its title is the title of the issue and its text is a fixed template.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "github/publication.ts:58",
+    "github/documents.ts:153"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/build-end-publication.log"
+  },
+  {
+   "id": "L-build-end-8",
+   "areaId": "build-end",
+   "text": "Ready-fast is published like ready.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "extension/roles.ts:25"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "L-build-end-9",
+   "areaId": "build-end",
+   "text": "The builder's own words become a comment on the PR, not its description. The issue gets a comment too.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "github/publication.ts:64"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/build-end-publication.log"
+  },
+  {
+   "id": "L-build-end-10",
+   "areaId": "build-end",
+   "text": "Before the summary is published, secrets are taken out and mentions and closing words are made harmless.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "github/documents.ts:122",
+    "github/documents.ts:128"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/build-end-publication.log"
+  },
+  {
+   "id": "L-build-end-11",
+   "areaId": "build-end",
+   "text": "A published summary is cut at 12,000 characters.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "github/documents.ts:116"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "L-build-end-12",
+   "areaId": "build-end",
+   "text": "Ready-fast can merge without review. It does not hold when a review label is on, a comment waits, a review asked for changes, or no check succeeded.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "loop/merge-rule.ts:33"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/review-fast.log"
+  },
+  {
+   "id": "L-build-end-13",
+   "areaId": "build-end",
+   "text": "Continue pushes the branch and comments on the issue. No PR opens and nobody is asked.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "github/publication.ts:84"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/build-end-publication.log"
+  },
+  {
+   "id": "L-build-end-14",
+   "areaId": "build-end",
+   "text": "After continue the next builder run starts by itself, as long as the budget lasts.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "loop/review.ts:173"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "L-build-end-15",
+   "areaId": "build-end",
+   "text": "At most 8 runs count for one request, builder and reviewer together. A run that a person stopped does not count. Then the owner is asked.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "host/settings.ts:31",
+    "loop/budget.ts:74"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "L-build-end-16",
+   "areaId": "build-end",
+   "text": "Blocked and nothing-to-do open no PR. They ask the owner in a comment on the issue.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "github/publication.ts:72"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/build-end-publication.log"
+  },
+  {
+   "id": "L-build-end-17",
+   "areaId": "build-end",
+   "text": "When a comment asks the owner, the issue also gets the label needs-owner.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "host/end-of-a-run.ts:136"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "L-build-end-18",
+   "areaId": "build-end",
+   "text": "There is no outcome for a question. The builder finishes blocked and writes the question in its summary, and its session ends.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "extension/roles.ts:27"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "L-build-end-19",
+   "areaId": "build-end",
+   "text": "An agent that stops without finish is asked for it once.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "extension/ending.ts:68"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/build-end-finish.log"
+  },
+  {
+   "id": "L-build-end-20",
+   "areaId": "build-end",
+   "text": "When it still has not finished, the run counts as died. Its commits are pushed, and the next try waits 1, 3 or 10 minutes.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "loop/stop.ts:33",
+    "host/act-end.ts:119",
+    "host/settings.ts:29"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "L-build-end-21",
+   "areaId": "build-end",
+   "text": "When the publication of a handoff fails, the run is marked so and the owner is asked.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "host/act-publish.ts:142"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "L-review-1",
+   "areaId": "review",
+   "text": "A repo decides when to review: always, never, or when the label `review` is on. The label is the default, so a normal PR gets no agent review.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "github/repository-rule.ts:77",
+    "loop/merge-rule.ts:67"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/review-loop.log",
+   "surprise": true
+  },
+  {
+   "id": "L-review-2",
+   "areaId": "review",
+   "text": "A review starts only when the PR has no conflict, its checks passed and it is not behind. Otherwise a builder repairs it first.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "loop/landing.ts:43"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "L-review-3",
+   "areaId": "review",
+   "text": "No review starts when no reviewer App works, when the head has a review already, or when an approval already allows the merge.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "loop/landing.ts:131"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/review-loop.log"
+  },
+  {
+   "id": "L-review-4",
+   "areaId": "review",
+   "text": "A PR that the builder ended ready-fast goes without a review, unless the label `review` is on it or on its issue, or no check ran on its head.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "loop/merge-rule.ts:35"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/review-fast.log"
+  },
+  {
+   "id": "L-review-5",
+   "areaId": "review",
+   "text": "The reviewer itself gives the verdict: approve or request-changes. Code does not derive it from findings.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "extension/roles.ts:36"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "L-review-6",
+   "areaId": "review",
+   "text": "The verdict and the summary are posted as one real GitHub review by the reviewer, on the exact commit that was reviewed.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "github/publication.ts:95",
+    "github/gh.ts:81"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/review-publication.log"
+  },
+  {
+   "id": "L-review-7",
+   "areaId": "review",
+   "text": "A review that asks for changes is taken as new work, so a builder run starts.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "github/reviews.ts:113"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "L-review-8",
+   "areaId": "review",
+   "text": "Findings are free text in the summary, without ids or a severity field. The prompt says that polish and speculation never block.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "extension/roles.ts:64",
+    "prompts/roles/reviewer.md:9"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "L-review-9",
+   "areaId": "review",
+   "text": "A later review is a re-review. Once 2 different commits were rejected since the last approval, the reviewer is told to converge.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "host/review-mode.ts:38"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/review-mode.log"
+  },
+  {
+   "id": "L-review-10",
+   "areaId": "review",
+   "text": "The third time the reviewer asks for changes for one request, no builder starts and the owner is asked. The limit is 2 rounds.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "loop/budget.ts:88",
+    "host/settings.ts:32"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/review-loop.log"
+  },
+  {
+   "id": "L-review-11",
+   "areaId": "review",
+   "text": "One request gets at most 3 reviewer verdicts. A head that then still needs a review goes to the owner.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "loop/budget.ts:58",
+    "loop/review.ts:72"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/review-loop.log"
+  },
+  {
+   "id": "L-review-12",
+   "areaId": "review",
+   "text": "When a builder ends ready without a new commit after changes were asked for, the owner is asked once. The reviewer does not look again at the same head.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "loop/review.ts:64",
+    "loop/review.ts:129"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/review-loop.log",
+   "surprise": true
+  },
+  {
+   "id": "L-review-13",
+   "areaId": "review",
+   "text": "A person can have the same head reviewed again: put the label `review` on again and run a check anew on that head.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "host/reconsider.ts:44",
+    "host/reconsider.ts:48"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "L-review-14",
+   "areaId": "review",
+   "text": "An approval counts only for the exact commit it was given on. A new head needs a new one.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "github/reviews.ts:69",
+    "loop/landing.ts:130"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "L-review-15",
+   "areaId": "review",
+   "text": "A review by a person counts when that person may write to the repo and is not the PR's author.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "github/reviews.ts:63"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "L-review-16",
+   "areaId": "review",
+   "text": "When a person asks for changes, a builder starts too, but this does not use up a review round.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "loop/budget.ts:25"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/review-loop.log"
+  },
+  {
+   "id": "L-review-17",
+   "areaId": "review",
+   "text": "A request for changes that came after an approval beats that approval.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "github/reviews.ts:74"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "L-review-18",
+   "areaId": "review",
+   "text": "A review that only comments is ignored.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "github/reviews.ts:33"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "L-review-19",
+   "areaId": "review",
+   "text": "A reviewer that stops without finish is asked once. Then the run counts as died.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "extension/ending.ts:68",
+    "loop/stop.ts:33"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "L-review-20",
+   "areaId": "review",
+   "text": "A handoff with a verdict that is not one of the two cannot be published, and the owner is asked.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "evidence": [
+    "github/handoff.ts:32",
+    "host/act-publish.ts:155"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "L-publish-1",
+   "areaId": "publish",
+   "text": "While a builder runs, its commits are pushed to the branch run/<issue> once a minute, together with the renewal of its claim.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/act-run.ts:141",
+    "loop/stop.ts:39",
+    "host/settings.ts:25"
+   ]
+  },
+  {
+   "id": "L-publish-2",
+   "areaId": "publish",
+   "text": "A repo listed under pushOnEvents is pushed as soon as its branch moved, looked at on each 15-second tick, and not at the renewal.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "host/push.ts:106",
+    "loop/stop.ts:41",
+    "host/settings.ts:22"
+   ],
+   "artifact": "artifacts/publish-events.log"
+  },
+  {
+   "id": "L-publish-3",
+   "areaId": "publish",
+   "text": "A push may replace what the system itself pushed before, so an amended or rebased branch goes through, but it is rejected when anybody else's commit is on the branch.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "host/push.ts:53"
+   ],
+   "artifact": "artifacts/publish-push.log"
+  },
+  {
+   "id": "L-publish-4",
+   "areaId": "publish",
+   "text": "A PR is opened only when the builder ends ready or ready-fast; continue, blocked and nothing-to-do open none.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "github/publication.ts:48",
+    "extension/roles.ts:24"
+   ]
+  },
+  {
+   "id": "L-publish-5",
+   "areaId": "publish",
+   "text": "The PR is opened as a normal PR, not a draft. Its description holds only the line that closes the issue and a fixed text; the builder's report goes into a comment on the PR.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "github/gh.ts:58",
+    "github/documents.ts:154",
+    "github/publication.ts:65"
+   ],
+   "surprise": true
+  },
+  {
+   "id": "L-publish-6",
+   "areaId": "publish",
+   "text": "When opening the PR fails or its answer is lost, the system first looks for the PR and tries once more only after a passing kind of error.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "host/pr-create.ts:112",
+    "host/pr-create.ts:116",
+    "host/pr-create.ts:124",
+    "github/publication.ts:122"
+   ],
+   "artifact": "artifacts/publish-create-retry.log"
+  },
+  {
+   "id": "L-publish-7",
+   "areaId": "publish",
+   "text": "When publishing fails for good, the issue gets a comment with how to recover and the label needs-owner, and the claim is released.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/act-publish.ts:146",
+    "host/end-of-a-run.ts:136"
+   ]
+  },
+  {
+   "id": "L-publish-8",
+   "areaId": "publish",
+   "text": "Every check run and commit status on the head counts, required by GitHub or not. One failure makes the head failed even while others still run; skipped and neutral ones do not fail it.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "github/checks.ts:23",
+    "github/checks.ts:15",
+    "github/checks.ts:85"
+   ],
+   "artifact": "artifacts/publish-checks.log"
+  },
+  {
+   "id": "L-publish-9",
+   "areaId": "publish",
+   "text": "Pending checks are waited for with no time limit.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "loop/landing.ts:55"
+   ],
+   "searched": "loop/landing.ts, loop/review.ts and the limits in host/settings.ts for a limit on pending checks"
+  },
+  {
+   "id": "L-publish-10",
+   "areaId": "publish",
+   "text": "In a repo with GitHub workflow files, or whose workflow folder cannot be read, a new head is left alone for 60 seconds so that its checks can show up.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "loop/landing.ts:17",
+    "loop/landing.ts:29",
+    "host/watch-landing.ts:57"
+   ],
+   "artifact": "artifacts/publish-repair.log"
+  },
+  {
+   "id": "L-publish-11",
+   "areaId": "publish",
+   "text": "A head with no checks at all counts as passed for an ordinary merge.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "github/checks.ts:85"
+   ],
+   "artifact": "artifacts/publish-checks.log",
+   "surprise": true
+  },
+  {
+   "id": "L-publish-12",
+   "areaId": "publish",
+   "text": "A conflict, a branch GitHub calls behind, or failed checks start a builder run for that blocker without anybody asking.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "loop/review.ts:89",
+    "loop/review.ts:123"
+   ],
+   "artifact": "artifacts/publish-repair.log"
+  },
+  {
+   "id": "L-publish-13",
+   "areaId": "publish",
+   "text": "Repairs share the budget of 8 runs per request; when it is used up the owner is asked once and the issue is parked under needs-owner.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "loop/budget.ts:74",
+    "host/settings.ts:31"
+   ],
+   "artifact": "artifacts/publish-repair.log"
+  },
+  {
+   "id": "L-publish-14",
+   "areaId": "publish",
+   "text": "The repair builder is itself told to merge the default branch into its branch and to fix each failed check; code does no merge for it.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/first-message.ts:365"
+   ]
+  },
+  {
+   "id": "L-publish-15",
+   "areaId": "publish",
+   "text": "A base that moved without a conflict matters only when GitHub reports the PR as behind, which it does when a branch rule demands an up-to-date branch.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "loop/landing.ts:58",
+    "host/pull-request-facts.ts:189"
+   ],
+   "assumption": "GitHub reports behind only under such a branch rule."
+  },
+  {
+   "id": "L-publish-16",
+   "areaId": "publish",
+   "text": "When the branch is not at the commit the run pushed, publishing stops with that reason and the owner is asked.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/act-publish.ts:165",
+    "host/pr-create.ts:79"
+   ]
+  },
+  {
+   "id": "L-publish-17",
+   "areaId": "publish",
+   "text": "Each ended run leaves one comment on the issue as its last write. Nothing is posted when a run starts.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "github/publication.ts:96",
+    "github/publication.ts:82"
+   ]
+  },
+  {
+   "id": "L-publish-18",
+   "areaId": "publish",
+   "text": "Secrets are taken out of the agent's reports before they are posted. The pushed code and commit messages are not looked through.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "github/documents.ts:122",
+    "github/handoff.ts:51",
+    "host/push.ts:48"
+   ],
+   "surprise": true,
+   "searched": "all uses of withoutSecrets; none is on the push path"
+  },
+  {
+   "id": "L-merge-1",
+   "areaId": "merge",
+   "text": "Without a rule file a repo gets: review only when labelled, merge when approved, method squash.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "github/repository-rule.ts:77"
+   ]
+  },
+  {
+   "id": "L-merge-2",
+   "areaId": "merge",
+   "text": "With merge set to owner, code never merges.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "loop/merge-rule.ts:80"
+   ]
+  },
+  {
+   "id": "L-merge-3",
+   "areaId": "merge",
+   "text": "With merge set to approved, code merges once the exact current head has an approval.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "loop/merge-rule.ts:84"
+   ],
+   "artifact": "artifacts/merge-watch.log"
+  },
+  {
+   "id": "L-merge-4",
+   "areaId": "merge",
+   "text": "With merge set to ready, code also merges a PR that needs no review, without any approval.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "loop/merge-rule.ts:83"
+   ]
+  },
+  {
+   "id": "L-merge-5",
+   "areaId": "merge",
+   "text": "A rule file that cannot be read as valid puts the repo on merge: owner until it is fixed.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "github/repository-rule.ts:78"
+   ],
+   "artifact": "artifacts/merge-watch.log"
+  },
+  {
+   "id": "L-merge-6",
+   "areaId": "merge",
+   "text": "The label fast from a person with write access, or a builder that ends ready-fast, merges without a review or approval, even when the repo says review always; at least one check must have succeeded.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "loop/merge-rule.ts:102",
+    "loop/landing.ts:159"
+   ],
+   "artifact": "artifacts/merge-fast.log",
+   "surprise": true
+  },
+  {
+   "id": "L-merge-7",
+   "areaId": "merge",
+   "text": "The label review blocks the builder's ready-fast shortcut.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "loop/merge-rule.ts:35"
+   ]
+  },
+  {
+   "id": "L-merge-8",
+   "areaId": "merge",
+   "text": "A PR that changes .github/limen.json, the root AGENTS.md or a listed context file is never merged by code; the owner is asked once to do it by hand.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "loop/merge-rule.ts:73",
+    "loop/review.ts:54"
+   ],
+   "artifact": "artifacts/merge-watch.log"
+  },
+  {
+   "id": "L-merge-9",
+   "areaId": "merge",
+   "text": "Right before the merge the labels are read again; stop or needs-owner holds it back.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "host/act-merge.ts:70"
+   ],
+   "artifact": "artifacts/merge-late.log"
+  },
+  {
+   "id": "L-merge-10",
+   "areaId": "merge",
+   "text": "Code merges only when GitHub reports the PR as clean and the final look at the checks shows none failed or pending; an ordinary merge needs no successful check.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/act-merge.ts:80",
+    "host/act-merge.ts:84",
+    "loop/landing.ts:150"
+   ]
+  },
+  {
+   "id": "L-merge-11",
+   "areaId": "merge",
+   "text": "The merge call names the head commit it decided on, so a newer push is not merged by accident.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "github/gh.ts:143"
+   ],
+   "artifact": "artifacts/merge-watch.log"
+  },
+  {
+   "id": "L-merge-12",
+   "areaId": "merge",
+   "text": "A merge that GitHub refuses is tried again after 1, 3 and then 10 minutes, or at once on a new head.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "host/act-merge.ts:108",
+    "host/settings.ts:29"
+   ],
+   "artifact": "artifacts/merge-late.log"
+  },
+  {
+   "id": "L-merge-13",
+   "areaId": "merge",
+   "text": "After its own merge, code deletes the run branch; a delete that fails is not an error. After a person's merge it deletes nothing.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/act-merge.ts:129"
+   ],
+   "searched": "callers of deleteRunBranch: only this line"
+  },
+  {
+   "id": "L-merge-14",
+   "areaId": "merge",
+   "text": "An issue still open after the merge of its PR is closed as completed by code, whoever merged.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "loop/landing.ts:148",
+    "host/act-merge.ts:135"
+   ],
+   "artifact": "artifacts/merge-watch.log"
+  },
+  {
+   "id": "L-merge-15",
+   "areaId": "merge",
+   "text": "A PR closed without a merge is simply forgotten: nobody is told, nothing starts, and the issue stays open.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/pull-request-facts.ts:94",
+    "loop/landing.ts:143"
+   ],
+   "surprise": true
+  },
+  {
+   "id": "L-merge-16",
+   "areaId": "merge",
+   "text": "A person can merge at any time; code only notices afterwards that the PR has left the list as merged.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/pull-request-facts.ts:97"
+   ]
+  },
+  {
+   "id": "L-merge-17",
+   "areaId": "merge",
+   "text": "Nothing tells a person that a PR waits for their approval or merge; the PR stays open and its state is read again every 4 minutes.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "host/pull-request-facts.ts:298",
+    "host/pull-request-facts.ts:296"
+   ],
+   "artifact": "artifacts/merge-watch.log",
+   "surprise": true
+  },
+  {
+   "id": "L-merge-18",
+   "areaId": "merge",
+   "text": "A repo with a pinned task owner is always on review always and merge owner, whatever its rule file says.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/watch-landing.ts:133"
+   ]
+  },
+  {
+   "id": "L-steer-1",
+   "areaId": "steer",
+   "text": "When a run asks the owner, the issue gets the label `needs-owner` and a comment that mentions a person and says that the next comment is the answer.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "host/act-owner.ts:47",
+    "github/names.ts:18"
+   ],
+   "artifact": "artifacts/steer-answer.log"
+  },
+  {
+   "id": "L-steer-2",
+   "areaId": "steer",
+   "text": "After the question, any new issue comment by a person with write access is an answer. The watch then removes `needs-owner` and starts a new run with it. Comments by bots or by people without write access do not count.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "github/answers.ts:38",
+    "loop/decide.ts:37"
+   ],
+   "artifact": "artifacts/steer-answer.log"
+  },
+  {
+   "id": "L-steer-3",
+   "areaId": "steer",
+   "text": "One request gets at most 8 runs. After that the owner is asked. An answer starts the count again.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "loop/budget.ts:72",
+    "loop/budget.ts:14",
+    "host/settings.ts:31"
+   ]
+  },
+  {
+   "id": "L-steer-4",
+   "areaId": "steer",
+   "text": "After the question about the limit of runs, taking off `needs-owner` by hand without a comment does not resume the work. The watch puts the label back and asks nothing new.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/act-owner.ts:173",
+    "loop/budget.ts:74"
+   ],
+   "docClaim": "The comment template says: Comment here or remove `needs-owner` to resume (templates/documents/owner-needed.md).",
+   "surprise": true
+  },
+  {
+   "id": "L-steer-5",
+   "areaId": "steer",
+   "text": "The label `stop` ends a live run as stopped. The agent gets SIGTERM, and SIGKILL if it is still there after 2 seconds. One comment names who added the label and when.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "loop/decide.ts:25",
+    "host/act-run.ts:43",
+    "host/act-end.ts:25"
+   ],
+   "artifact": "artifacts/steer-stop.log"
+  },
+  {
+   "id": "L-steer-6",
+   "areaId": "steer",
+   "text": "A run ended by `stop` pushes nothing. Its unpushed commits stay only in the run folder on that machine.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "host/act-run.ts:86"
+   ],
+   "artifact": "artifacts/steer-stop.log",
+   "surprise": true
+  },
+  {
+   "id": "L-steer-7",
+   "areaId": "steer",
+   "text": "The code does not check whether the person who added `stop` has write access. It reads only the name.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "github/label-events.ts:103"
+   ],
+   "assumption": "GitHub itself lets only people with at least triage rights add a label."
+  },
+  {
+   "id": "L-steer-8",
+   "areaId": "steer",
+   "text": "While `stop` is on the issue, no run starts, nothing is merged and no question is asked.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "loop/decide.ts:25"
+   ],
+   "artifact": "artifacts/steer-loopstop.log"
+  },
+  {
+   "id": "L-steer-9",
+   "areaId": "steer",
+   "text": "Taking `stop` off is enough to go on: the watch starts a new builder run by itself. A stopped run does not count toward the 8 runs.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "loop/review.ts:92",
+    "loop/budget.ts:67"
+   ],
+   "artifact": "artifacts/steer-loopstop.log"
+  },
+  {
+   "id": "L-steer-10",
+   "areaId": "steer",
+   "text": "A new title or body reaches a live builder as a note at the end of its next tool result. A live reviewer gets no notes.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/notes.ts:44",
+    "extension/notes.ts:87",
+    "host/notes.ts:79"
+   ]
+  },
+  {
+   "id": "L-steer-11",
+   "areaId": "steer",
+   "text": "Editing the issue text or an old comment never starts a run. Only the time a comment was created counts. The next run, whatever starts it, reads the text as it is then.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "github/comments.ts:36",
+    "github/read.ts:143",
+    "host/act-start.ts:105"
+   ],
+   "surprise": true
+  },
+  {
+   "id": "L-steer-12",
+   "areaId": "steer",
+   "text": "A comment by a person with write access reaches a live builder as a note. If the run ends without having got it, a new run starts with that comment.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "host/notes.ts:32",
+    "host/notes.ts:110",
+    "loop/start.ts:16"
+   ],
+   "artifact": "artifacts/steer-notes.log"
+  },
+  {
+   "id": "L-steer-13",
+   "areaId": "steer",
+   "text": "A comment that starts with `@limen` is a new request. It is not passed to the live run. It starts a run afterwards, with a fresh count of 8 runs.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "github/triggers.ts:10",
+    "host/notes.ts:17",
+    "loop/budget.ts:14"
+   ]
+  },
+  {
+   "id": "L-steer-14",
+   "areaId": "steer",
+   "text": "Closing the issue ends its live run as stopped and ends the agent's process.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "loop/decide.ts:21",
+    "loop/stop.ts:53"
+   ],
+   "artifact": "artifacts/steer-close.log"
+  },
+  {
+   "id": "L-steer-15",
+   "areaId": "steer",
+   "text": "While a PR waits, a new comment on the issue by a person with write access starts a builder run before anything is merged.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "loop/start.ts:16",
+    "loop/review.ts:177"
+   ]
+  },
+  {
+   "id": "L-steer-16",
+   "areaId": "steer",
+   "text": "On the PR, only a review counts. A review that requests changes, by a person with write access who did not open the PR, starts a repair run. The code never reads ordinary PR comments for input.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "github/reviews.ts:59",
+    "github/reviews.ts:112"
+   ],
+   "surprise": true
+  },
+  {
+   "id": "L-steer-17",
+   "areaId": "steer",
+   "text": "A run never overwrites a commit that a person pushed to its branch. If the run cannot push at its end, it comments on the issue and sets `needs-owner`.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "host/push.ts:53",
+    "host/act-publish.ts:259"
+   ],
+   "artifact": "artifacts/steer-byhand.log"
+  },
+  {
+   "id": "L-steer-18",
+   "areaId": "steer",
+   "text": "When a person pushes to the branch while the PR waits, the earlier approval no longer counts. The new head gets a new review, and the next run starts from the branch on GitHub.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "github/reviews.ts:69",
+    "loop/landing.ts:130",
+    "host/workspace.ts:155"
+   ]
+  },
+  {
+   "id": "L-steer-19",
+   "areaId": "steer",
+   "text": "A file named `.drain` in the runs folder stops new starts on that machine. Live runs go on. A watch that starts normally deletes the file.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "loop/decide.ts:46",
+    "host/machine.ts:195"
+   ]
+  },
+  {
+   "id": "L-recover-1",
+   "areaId": "recover",
+   "text": "A crash in the middle of publishing is safe. The same machine publishes the same run again, with no second PR and no second PR comment.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "host/act-publish.ts:72",
+    "host/act-publish.ts:239"
+   ],
+   "artifact": "artifacts/recover-crash.log"
+  },
+  {
+   "id": "L-recover-2",
+   "areaId": "recover",
+   "text": "Each issue has a lock on GitHub that the working machine renews every minute. When it is not renewed for 5 minutes, another machine can take it over and end the run as died.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "loop/stop.ts:45",
+    "host/settings.ts:28"
+   ],
+   "artifact": "artifacts/recover-crash.log",
+   "assumption": "The test shows the takeover. The 1 and 5 minutes are the defaults in the settings."
+  },
+  {
+   "id": "L-recover-3",
+   "areaId": "recover",
+   "text": "Agents run apart from the watch. When the watch ends, they go on. The next watch finds them again by the process number in the run folder.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/engine.ts:132",
+    "host/machine.ts:119",
+    "host/watch.ts:161"
+   ]
+  },
+  {
+   "id": "L-recover-4",
+   "areaId": "recover",
+   "text": "For a live run, the watch checks only that the process number is in use, not when that process began.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/process.ts:22",
+    "host/machine.ts:130"
+   ],
+   "assumption": "After a reboot a reused number could make a dead run look alive until the 15 or 60 minute limit ends it.",
+   "surprise": true
+  },
+  {
+   "id": "L-recover-5",
+   "areaId": "recover",
+   "text": "The service files that come with it start the watch again 30 seconds after it fails. Only one watch can use a runs folder; the lock of a dead watch is replaced.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "templates/service/limen-watch.service:12",
+    "host/lock-file.ts:44"
+   ]
+  },
+  {
+   "id": "L-recover-6",
+   "areaId": "recover",
+   "text": "When an agent's process is gone and there is no result, the run ends as died. Its commits are pushed, and a comment shows up to 15 of its last error lines with secrets removed.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "loop/stop.ts:32",
+    "host/act-run.ts:72",
+    "host/engine.ts:151"
+   ]
+  },
+  {
+   "id": "L-recover-7",
+   "areaId": "recover",
+   "text": "After a death the issue waits before the next run: 1 minute, then 3, then 10 for every later one. This holds on every machine. After a lock takeover there is no extra wait.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "loop/budget.ts:128",
+    "host/settings.ts:29"
+   ],
+   "artifact": "artifacts/recover-backoff.log"
+  },
+  {
+   "id": "L-recover-8",
+   "areaId": "recover",
+   "text": "Deaths count toward the 8 runs of a request. When they are used up, the owner is asked instead of starting again.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "loop/budget.ts:72",
+    "host/settings.ts:31"
+   ],
+   "artifact": "artifacts/recover-backoff.log",
+   "assumption": "The test uses a limit of 4. The 8 is the default in the settings."
+  },
+  {
+   "id": "L-recover-9",
+   "areaId": "recover",
+   "text": "When two runs in a row on one machine fail before their first tool call, that machine starts nothing for 5 minutes, then 15, then 30. Only the running watch remembers this; a restart forgets it.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "host/outage.ts:65",
+    "host/outage.ts:41",
+    "host/settings.ts:30"
+   ],
+   "artifact": "artifacts/recover-outage.log"
+  },
+  {
+   "id": "L-recover-10",
+   "areaId": "recover",
+   "text": "An agent whose event log has not changed for 15 minutes is killed and its run ends as died.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "loop/run-time.ts:15",
+    "host/settings.ts:26"
+   ],
+   "artifact": "artifacts/recover-backoff.log",
+   "assumption": "The test uses a shorter limit. The 15 minutes are the default in the settings."
+  },
+  {
+   "id": "L-recover-11",
+   "areaId": "recover",
+   "text": "A run older than 60 minutes ends as died, even while the agent still writes. If it already has a result, that is published instead.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "loop/run-time.ts:18",
+    "loop/stop.ts:29"
+   ],
+   "artifact": "artifacts/recover-backoff.log"
+  },
+  {
+   "id": "L-recover-12",
+   "areaId": "recover",
+   "text": "When GitHub cannot be reached, the watch skips that repository in this tick and tries again in the next one. Live agents go on. Each GitHub or git call may take at most 60 seconds, a clone 180.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/tick.ts:232",
+    "host/exec.ts:27",
+    "host/workspace.ts:23"
+   ]
+  },
+  {
+   "id": "L-recover-13",
+   "areaId": "recover",
+   "text": "If another machine has taken the lock meanwhile, the old machine kills its run and writes nothing: no push and no comment.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/act-run.ts:137",
+    "host/act-run.ts:78"
+   ]
+  },
+  {
+   "id": "L-recover-14",
+   "areaId": "recover",
+   "text": "When the final push or PR write fails, the watch comments why, sets `needs-owner` and does not try again by itself.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "host/act-publish.ts:136",
+    "host/act-publish.ts:259"
+   ],
+   "artifact": "artifacts/steer-byhand.log"
+  },
+  {
+   "id": "L-recover-15",
+   "areaId": "recover",
+   "text": "GitHub refuses pushes that change workflow files. The comment says that this is by design, and the commits stay on the machine.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "github/documents.ts:215"
+   ],
+   "artifact": "artifacts/recover-workflow.log"
+  },
+  {
+   "id": "L-recover-16",
+   "areaId": "recover",
+   "text": "A failed merge is tried again after 1, 3 and then every 10 minutes, or as soon as the PR gets a new head. There is no limit on tries.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/act-merge.ts:108",
+    "host/act-merge.ts:98"
+   ]
+  },
+  {
+   "id": "L-recover-17",
+   "areaId": "recover",
+   "text": "A run folder that cannot be read is left alone and named once in the log. A broken lock holds up only its own issue, until a person deletes it.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/machine.ts:80",
+    "host/watch-reads.ts:143"
+   ]
+  },
+  {
+   "id": "L-recover-18",
+   "areaId": "recover",
+   "text": "A broken local copy of the repository is built again once. If that fails, the whole project is cloned from GitHub.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "host/workspace.ts:47"
+   ],
+   "artifact": "artifacts/recover-copy.log"
+  },
+  {
+   "id": "L-recover-19",
+   "areaId": "recover",
+   "text": "After each run, every process of the user whose working folder lies in the run's folder is killed. A process that moved to another folder is not found.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "host/process.ts:210"
+   ],
+   "artifact": "artifacts/recover-left.log"
+  },
+  {
+   "id": "L-recover-20",
+   "areaId": "recover",
+   "text": "No new work is claimed while the disk has 5 percent or less free. It starts again 1 percent above that.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/disk-reserve.ts:28"
+   ]
+  },
+  {
+   "id": "L-see-1",
+   "areaId": "see",
+   "text": "No command lists all work and its state. The commands are watch, apps create, doctor, repo add, update, version and help.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "bin/commands.ts:51"
+   ],
+   "surprise": true
+  },
+  {
+   "id": "L-see-2",
+   "areaId": "see",
+   "text": "The watch log prints a repeated line once, and one more line when it stops coming.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "host/watch-log.ts:19"
+   ],
+   "artifact": "artifacts/see-log.log"
+  },
+  {
+   "id": "L-see-3",
+   "areaId": "see",
+   "text": "`limen doctor --capacity` counts live builders, live reviewers and unfinished runs on this machine. It does not name the issues.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "cli/doctor.ts:34",
+    "machine/capacity.ts:140"
+   ]
+  },
+  {
+   "id": "L-see-4",
+   "areaId": "see",
+   "text": "No command follows an agent. Its raw events are in `record/engine.jsonl` in the run folder, for the dev to open by hand.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "extension/record.ts:31"
+   ]
+  },
+  {
+   "id": "L-see-5",
+   "areaId": "see",
+   "text": "The run folder also holds `status.json` with the agent's state and its count of tool calls. Only the watch reads it; no command shows it.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "extension/status.ts:18",
+    "host/outage.ts:26"
+   ],
+   "artifact": "artifacts/see-status.log",
+   "assumption": "The test shows the file's content. That no command shows it comes from reading the commands."
+  },
+  {
+   "id": "L-see-6",
+   "areaId": "see",
+   "text": "`limen doctor --inbox` lists open issues with `needs-owner` over the configured repositories, oldest first, up to 100. It changes nothing. `--json` gives data.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "machine/decision-inbox.ts:276",
+    "machine/inbox-read.ts:91",
+    "cli/doctor.ts:135"
+   ],
+   "artifact": "artifacts/see-inbox.log"
+  },
+  {
+   "id": "L-see-7",
+   "areaId": "see",
+   "text": "The inbox does not list an approved PR that waits for the owner to merge it by hand.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "machine/inbox-read.ts:91"
+   ],
+   "surprise": true
+  },
+  {
+   "id": "L-see-8",
+   "areaId": "see",
+   "text": "A question mentions the person who asked for the work, so GitHub can notify them. A bot or a person without write access is not mentioned.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "host/act-owner.ts:47"
+   ],
+   "artifact": "artifacts/steer-answer.log"
+  },
+  {
+   "id": "L-see-9",
+   "areaId": "see",
+   "text": "An optional GitHub Actions workflow calls a web address when `needs-owner` is added or a run's PR is merged. It works for private repositories only and tries 3 times. Without its secrets it does nothing.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "templates/repository/limen-wake.yml:16",
+    "templates/repository/limen-wake.mjs:57"
+   ],
+   "artifact": "artifacts/see-wake.log"
+  },
+  {
+   "id": "L-see-10",
+   "areaId": "see",
+   "text": "The start of a run posts no comment and changes no label. A live run shows on GitHub only as a hidden lock.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "host/act-start.ts:222"
+   ],
+   "artifact": "artifacts/steer-close.log",
+   "surprise": true
+  },
+  {
+   "id": "L-see-11",
+   "areaId": "see",
+   "text": "Labels show what a person must know: `needs-owner`, `review`, `stop` and `fast`. Each end comment closes with the run, machine, sandbox, role and model.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "github/names.ts:18",
+    "github/origin.ts:26"
+   ]
+  },
+  {
+   "id": "L-see-12",
+   "areaId": "see",
+   "text": "Neither the terminal nor GitHub shows what a run cost. Only the Langfuse traces carry the cost that Pi estimates; when Pi gives none, it stays empty.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "host/attempt-trace.ts:175",
+    "host/pi-usage.ts:89"
+   ],
+   "artifact": "artifacts/see-langfuse.log"
+  },
+  {
+   "id": "L-see-13",
+   "areaId": "see",
+   "text": "Old runs can be traced in the issue's comments, each with a hidden mark. The next run also gets a list of earlier attempts.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/first-message.ts:149"
+   ]
+  },
+  {
+   "id": "L-see-14",
+   "areaId": "see",
+   "text": "`bin/issue-timeline.ts` only replays run data that the dev gives it on its input. It collects nothing itself.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "bin/issue-timeline.ts:18"
+   ]
+  },
+  {
+   "id": "L-see-15",
+   "areaId": "see",
+   "text": "An agent can record what hindered it with the tool `complain`: up to 3 lines per run, 512 bytes each. They stay on the machine.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "extension/complain.ts:24",
+    "extension/complain.ts:4"
+   ],
+   "artifact": "artifacts/see-friction.log"
+  },
+  {
+   "id": "L-see-16",
+   "areaId": "see",
+   "text": "A script, `bin/friction-summary.ts`, groups the complaints of a period. It shows up to 50 groups with 3 excerpts each. It can compare two periods.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "bin/friction-summary.ts:4",
+    "machine/friction-summary.ts:7"
+   ],
+   "artifact": "artifacts/see-frictionsum.log",
+   "assumption": "The test shows that groups and excerpts are capped. The numbers come from the code."
+  },
+  {
+   "id": "L-see-17",
+   "areaId": "see",
+   "text": "Traces go to Langfuse only when three environment variables are set. Each ended run is sent once. A failed send is logged and lost.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "host/langfuse.ts:55",
+    "host/langfuse.ts:190"
+   ],
+   "artifact": "artifacts/see-langfuse.log",
+   "assumption": "The test shows the setting and one trace per ended run. That a failed send is lost comes from the code."
+  },
+  {
+   "id": "L-see-18",
+   "areaId": "see",
+   "text": "The normal watch removes no run folder, workspace or log, however old. The cleanup needs a permission that the program never gives it.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "host/machine.ts:189",
+    "bin/main.ts:23",
+    "host/machine.ts:165"
+   ],
+   "artifact": "artifacts/see-clean.log",
+   "surprise": true
+  },
+  {
+   "id": "L-see-19",
+   "areaId": "see",
+   "text": "`bin/retention-preview.ts` shows how much space old runs take. It always names 0 folders to remove.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "machine/retention-preview.ts:174"
+   ]
+  },
+  {
+   "id": "L-multi-repo-1",
+   "areaId": "multi-repo",
+   "text": "A run clones and changes exactly one repo: the one its issue is in.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/workspace.ts:147",
+    "host/workspace.ts:113"
+   ]
+  },
+  {
+   "id": "L-multi-repo-2",
+   "areaId": "multi-repo",
+   "text": "One machine serves a list of repos, and each issue is handled within its own repo.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/config.ts:340"
+   ]
+  },
+  {
+   "id": "L-multi-repo-3",
+   "areaId": "multi-repo",
+   "text": "The run slots of a machine, 2 by default, are shared by all its repos.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "loop/decide.ts:46",
+    "host/settings.ts:23"
+   ],
+   "artifact": "artifacts/multi-repo-slots.log"
+  },
+  {
+   "id": "L-multi-repo-4",
+   "areaId": "multi-repo",
+   "text": "A run can read references: 1 to 8 approved text copies per repo, at most 32 KiB each and 64 KiB together. They are copies fixed by checksum, not live repos.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "extension/references.ts:10",
+    "extension/references.ts:11",
+    "extension/references.ts:12",
+    "extension/references.ts:91"
+   ],
+   "artifact": "artifacts/multi-repo-references.log"
+  },
+  {
+   "id": "L-multi-repo-5",
+   "areaId": "multi-repo",
+   "text": "Pages from another repo can be exported at a commit into a knowledge library of up to 64 pages, which a run can only read.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "bin/knowledge-export.ts:33",
+    "extension/knowledge.ts:10",
+    "extension/knowledge-tools.ts:88"
+   ]
+  },
+  {
+   "id": "L-multi-repo-6",
+   "areaId": "multi-repo",
+   "text": "A run whose repo asks for a knowledge library that the machine has not approved does not start.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/act-start.ts:87",
+    "extension/knowledge.ts:89"
+   ]
+  },
+  {
+   "id": "L-multi-repo-7",
+   "areaId": "multi-repo",
+   "text": "References and knowledge are approved per full repo name, so another repo on the same machine does not get them, and they need a sandbox.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "host/reference-grants.ts:18",
+    "host/reference-grants.ts:39"
+   ],
+   "artifact": "artifacts/multi-repo-references.log"
+  },
+  {
+   "id": "L-multi-repo-8",
+   "areaId": "multi-repo",
+   "text": "Nothing checks whether a commit or a report names another repo or its issues.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/push.ts:48"
+   ],
+   "searched": "host/push.ts, github/documents.ts, extension/ for a check on repo names"
+  },
+  {
+   "id": "L-multi-repo-9",
+   "areaId": "multi-repo",
+   "text": "Only repos on github.com are served: the address of each clone is built from owner/name on github.com.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "read",
+   "evidence": [
+    "host/workspace.ts:113",
+    "host/config.ts:183"
+   ]
+  },
+  {
+   "id": "L-multi-repo-10",
+   "areaId": "multi-repo",
+   "text": "An outcome over several repos is split by a person into one issue per repo, linked outside the system, and checked by that person after all PRs merged.",
+   "livesIn": "outside-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "claimed",
+   "evidence": [
+    "docs/working-with-limen.md:63"
+   ]
+  },
+  {
+   "id": "L-multi-repo-11",
+   "areaId": "multi-repo",
+   "text": "The command that sums up an issue with sub-issues gives up when a sub-issue or its PR is in another repo.",
+   "livesIn": "in-system",
+   "baselineVersion": "1.0 alpha",
+   "confidence": "observed",
+   "evidence": [
+    "machine/outcome.ts:75",
+    "machine/outcome.ts:56"
+   ],
+   "artifact": "artifacts/multi-repo-outcome.log",
+   "surprise": true
+  }
+ ]
+}

@@ -1,0 +1,13 @@
+✔ rule 1: a closed issue never gets publish, renew, claim-and-start or ask-owner (1.45175ms)
+✔ rule 4: a plain comment of a person alone starts a run, and a comment on an issue that needs the owner starts none (0.615292ms)
+✔ rule 4: input that a run saw and ended with a handoff for starts no new run (0.100417ms)
+✔ rule 4: a machine starts no run for a place that it does not serve, or for an issue with no place (0.107541ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 128.860667
+exit 0

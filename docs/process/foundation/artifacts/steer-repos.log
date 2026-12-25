@@ -1,0 +1,8 @@
+bun test -t 'other repos on a changed spec' test/intake/hub.test.ts
+ok    > a member that cannot be cloned holds the story; other repos on a changed spec are refused
+ 1 pass
+ 2 filtered out
+ 0 fail
+ 4 expect() calls
+Ran 1 test across 1 file. [4.30s]
+exit 0

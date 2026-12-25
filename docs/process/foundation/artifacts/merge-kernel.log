@@ -1,0 +1,10 @@
+bun test -t 'closing the home PR|merged is final|a hub: every push' test/kernel.test.ts
+ok   a story from issue to merge > a hub: every push before any PR, home ready only after its members merged, references untouched
+ok   landing > merged is final, even when its forge goes away afterwards
+ok   landing > closing the home PR ends the story; closing a member's stops it
+ 3 pass
+ 24 filtered out
+ 0 fail
+ 5 expect() calls
+Ran 3 tests across 1 file. [19.00ms]
+exit 0

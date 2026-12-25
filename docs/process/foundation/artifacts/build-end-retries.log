@@ -1,0 +1,9 @@
+bun test -t 'lost runs are retried|stays red' test/kernel.test.ts
+ok   landing > CI that stays red spends the retries, then stops
+ok   builder outcomes > lost runs are retried within the budget
+ 2 pass
+ 25 filtered out
+ 0 fail
+ 3 expect() calls
+Ran 2 tests across 1 file. [17.00ms]
+exit 0

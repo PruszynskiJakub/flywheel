@@ -1,0 +1,14 @@
+✔ a ready builder opens a pull request, puts its handoff in a comment on it and comments on the issue; the comment on the issue is the last step and holds the ended mark of the run as a hidden line above the origin, and no other document holds it (3.784666ms)
+✔ a blocked builder and a builder with nothing to change open no pull request and ask for the owner (0.492417ms)
+✔ a builder that ends continue opens no pull request and asks nobody: its one document is the comment on the issue, with the summary, the note that the next run goes on, and the ended mark; a question to the owner that the run holds is not written, also when a pull request is open (0.340417ms)
+✔ model text reaches a comment, inert, and never a pull request description, where a closing keyword would close an issue at the merge (0.750084ms)
+✔ a secret in the summary of finish is removed before the publication: no command of gh holds it, for a builder and for a reviewer (0.607666ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 115.718584
+exit 0

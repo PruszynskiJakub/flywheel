@@ -1,0 +1,8 @@
+bun test -t 'a command starts without a label' test/intake/watch.test.ts
+ok    > a command starts without a label, and goes on after a stop with the changed spec
+ 1 pass
+ 6 filtered out
+ 0 fail
+ 10 expect() calls
+Ran 1 test across 1 file. [5.03s]
+exit 0

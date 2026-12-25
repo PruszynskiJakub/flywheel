@@ -1,0 +1,13 @@
+✔ only the next answer after one clean reflection can end the run, without a proposal (54.768875ms)
+✔ a builder that reports ready, ready-fast or continue with a file that is not committed is refused, with the files; after the commit finish ends the run (78.237916ms)
+✔ finish refuses nothing else: a blocked builder, a builder with nothing to do and a reviewer end with files that are not committed, and with an empty summary (29.956334ms)
+✔ a detached run that ends its turn without finish is asked once; an attended run and a failed turn are never asked (26.9495ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 298.856458
+exit 0

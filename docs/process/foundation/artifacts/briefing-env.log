@@ -1,0 +1,8 @@
+bun test -t 'no tokens' test/run/runs.test.ts
+ok    > the agent gets no tokens, no session of ours and no personal MCP servers
+ 1 pass
+ 9 filtered out
+ 0 fail
+ 3 expect() calls
+Ran 1 test across 1 file. [2.72s]
+exit 0

@@ -1,0 +1,9 @@
+bun test -t 'question, answer|every write' test/forge/story.test.ts
+ok    > when every write's answer is lost, nothing is done twice
+ok    > question, answer, red CI, repair, conflict, repair, merge
+ 2 pass
+ 3 filtered out
+ 0 fail
+ 17 expect() calls
+Ran 2 tests across 1 file. [6.34s]
+exit 0

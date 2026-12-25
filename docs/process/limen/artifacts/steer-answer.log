@@ -1,0 +1,10 @@
+✔ a blocked run sets needs-owner with a mention of the person who asked; a comment of a person with no write access and one of a bot change nothing; the answer of the owner removes the label and starts one run whose first message holds it (2321.275834ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2816.833542
+exit 0

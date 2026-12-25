@@ -1,0 +1,8 @@
+bun test -t 'keeps work that is not committed' test/git/prepare.test.ts
+ok   prepare > keeps work that is not committed
+ 1 pass
+ 7 filtered out
+ 0 fail
+ 1 expect() calls
+Ran 1 test across 1 file. [1.60s]
+exit 0

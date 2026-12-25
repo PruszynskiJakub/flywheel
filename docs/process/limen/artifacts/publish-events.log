@@ -1,0 +1,10 @@
+✔ of two repositories of one watch, the one that pushOnEvents names pushes a commit when its branch moved and nothing at a renew, and the other pushes at a renew; each publishes a branch that its run squashed after that push (2767.423417ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3064.489417
+exit 0

@@ -1,0 +1,15 @@
+✔ a pull request of a run that must get a review by the label, with no review of the reviewer on its head, starts a reviewer run as the next attempt of the issue (2.161458ms)
+✔ no reviewer run starts with the rule review never or with no label, when the reviewer reviewed the head, when no reviewer App works, or when an approval already allows the merge (0.408084ms)
+✔ the third request for changes by the reviewer asks the owner once and starts no builder run; requests by a person do not count as rounds (0.405709ms)
+✔ a builder run that ends ready after changes were requested, with the same head, asks the owner once (0.149334ms)
+✔ reviewer runs that end with a verdict have their own bound: after mostReviewRounds + 1 reviews for one request, a head with no review asks the owner and starts no fourth reviewer run (0.33225ms)
+✔ checks that failed on the head start a builder run with that blocker and no reviewer run, also when no review is wanted or a person approved the head; the green head of that run gets its review (0.331875ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 110.383125
+exit 0

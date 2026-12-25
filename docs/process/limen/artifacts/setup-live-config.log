@@ -1,0 +1,11 @@
+✔ a configuration file that no longer parses keeps the old configuration: not JSON, a wrong field, gone or not readable, with one line when that starts, one when its reason changes and one when it parses again, and the watch never ends for it (472.095ms)
+✔ each field but repositories and references needs a restart, and the line names the field once, also when its value changes again (3.701333ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 873.632084
+exit 0

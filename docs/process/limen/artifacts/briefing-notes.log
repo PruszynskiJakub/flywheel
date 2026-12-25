@@ -1,0 +1,12 @@
+✔ a new comment of a person reaches a working run as one block at the end of the next tool result, under the fixed first line; a request, a comment from before the claim and a second tick add no note; the time of the newest note is written when the model answers (27.392209ms)
+✔ a new title and a new body of the issue reach the run as notes; the host compares the plain texts and keeps no hash; an issue that stays as the run has it adds no note (10.064208ms)
+✔ a run that is no live builder run with its lock gets no note: a run with a result, a run whose process is gone, a reviewer run, and a run whose lock another machine holds (8.123708ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 183.698541
+exit 0

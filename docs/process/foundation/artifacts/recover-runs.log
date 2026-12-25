@@ -1,0 +1,11 @@
+bun test -t 'late or silent|agent that dies|lingers|starting a run twice' test/run/runs.test.ts
+ok    > starting a run twice, even at once, gives one agent
+ok    > an agent that dies is lost, with its last words
+ok    > a run that is late or silent is ended, with everything it started
+ok    > a finished agent that lingers is ended, and what it said counts
+ 4 pass
+ 6 filtered out
+ 0 fail
+ 13 expect() calls
+Ran 4 tests across 1 file. [5.78s]
+exit 0

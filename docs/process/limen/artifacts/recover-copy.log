@@ -1,0 +1,19 @@
+✔ each clone names a limit of 180 seconds, and the fetch into the local copy names none, so it gets the limit of the runner (334.590541ms)
+✔ the first use builds the local copy with one bare clone, and the clone takes its objects from the copy, keeps no link to it and has the remote of the project (119.100083ms)
+✔ the second use only fetches: no clone reads the whole project again, a new commit and a new branch reach the copy, and a branch that the remote lost leaves it (649.583584ms)
+✔ a broken copy is built again one time: a copy that Git cannot fetch into, and a copy that fetches and then gives no clone (518.613ms)
+✔ a copy that cannot be built again is left out: Git clones the whole project, the log says why, and the old copy stays for the next use (68.668875ms)
+✔ the lock of the copy: a use waits for a live holder and then clones the whole project with the reason, and takes over the lock of a dead process (290.922542ms)
+✔ a clone that Git keeps after an error, as after a checkout that fails, got its objects: the copy is not built again, no whole clone starts, and the error is the error of the place (89.26025ms)
+✔ a switch that would overwrite a file stops without discarding it or retrying the clone (101.236958ms)
+✔ two processes that use the copy at the same time: one builds it, the other waits and fetches, and the copy and both clones are whole (384.118417ms)
+✔ a workspace from the local copy has the options of the clone, checks out the run branch of the remote, and its branch is pushed to the remote, not to the copy (346.723959ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3038.109583
+exit 0

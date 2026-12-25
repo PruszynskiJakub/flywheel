@@ -1,0 +1,15 @@
+bun test -t 'builder writes inside|builder never writes protected|git push, gh and|one gh command|changes land in writable|best effort|reviewer writes only|state-changing git' test/agent/guard.test.ts
+ok   guardToolUse > builder writes inside the worktree and run dir only
+ok   guardToolUse > builder never writes protected files
+ok   guardToolUse > reviewer writes only in the run dir
+ok   guardToolUse > bash: git push, gh and --no-verify are denied
+ok   guardToolUse > bash: the one gh command allowed reads an issue of the run's repo, for both roles
+ok   guardToolUse > bash: writes to protected paths are denied best effort
+ok   guardToolUse > reviewer: bash writes outside the run dir and state-changing git are denied
+ok   a story of several repos > changes land in writable repos only
+ 8 pass
+ 19 filtered out
+ 0 fail
+ 72 expect() calls
+Ran 8 tests across 1 file. [22.00ms]
+exit 0

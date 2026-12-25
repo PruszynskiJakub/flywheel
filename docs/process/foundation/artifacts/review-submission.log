@@ -1,0 +1,10 @@
+bun test -t 'a review' test/agent/commands.test.ts
+ok   a review > is refused with everything that is wrong at once
+ok   a review > keeps ids over rounds, and never reuses one
+ok   a review > review.md only grows, and a finding cannot forge a heading
+ 3 pass
+ 2 filtered out
+ 0 fail
+ 14 expect() calls
+Ran 3 tests across 1 file. [22.00ms]
+exit 0

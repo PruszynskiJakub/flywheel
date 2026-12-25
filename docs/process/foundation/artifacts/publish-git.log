@@ -1,0 +1,10 @@
+bun test -t 'never overwrites|pushes the named|leaves a conflict' test/git/workspace.test.ts
+ok   mergeBase > leaves a conflict open, and repeating it keeps what was resolved
+ok   push > pushes the named commit, not whatever came after it
+ok   push > never overwrites someone else's commit: that is a refusal
+ 3 pass
+ 8 filtered out
+ 0 fail
+ 8 expect() calls
+Ran 3 tests across 1 file. [2.97s]
+exit 0

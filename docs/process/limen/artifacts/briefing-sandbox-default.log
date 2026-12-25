@@ -1,0 +1,11 @@
+✔ on macOS the sandbox is on by default, and a run reads only the read-only folders that the configuration names, never a guessed one (4.709209ms)
+✔ a run on a platform with no sandbox, or on a machine whose configuration names none, has no sandbox and says why (0.275583ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 111.3125
+exit 0

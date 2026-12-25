@@ -1,0 +1,11 @@
+✔ the larger floor pauses claims, a restart in the warning band stays paused and recovery leaves drains alone (3.8655ms)
+✔ under pressure the watch spends no attempt; a new sample before each claim stops the second start (503.085125ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 824.0645
+exit 0

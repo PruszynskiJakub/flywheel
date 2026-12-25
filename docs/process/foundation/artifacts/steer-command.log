@@ -1,0 +1,9 @@
+bun test -t 'a command starts without|closing the issue' test/intake/watch.test.ts
+ok    > closing the issue ends the story and keeps the spec
+ok    > a command starts without a label, and goes on after a stop with the changed spec
+ 2 pass
+ 5 filtered out
+ 0 fail
+ 14 expect() calls
+Ran 2 tests across 1 file. [4.52s]
+exit 0

@@ -1,0 +1,9 @@
+bun test -t 'died in|broken line' test/file-journal.test.ts
+ok    > a line the machine died in is dropped, and the next one is written over it
+ok    > a broken line in the middle is an error, never a guess
+ 2 pass
+ 1 filtered out
+ 0 fail
+ 4 expect() calls
+Ran 2 tests across 1 file. [17.00ms]
+exit 0

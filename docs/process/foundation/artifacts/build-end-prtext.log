@@ -1,0 +1,8 @@
+bun test -t 'the home PR' test/forge/github.test.ts
+ok   texts > the home PR
+ 1 pass
+ 9 filtered out
+ 0 fail
+ 8 expect() calls
+Ran 1 test across 1 file. [19.00ms]
+exit 0

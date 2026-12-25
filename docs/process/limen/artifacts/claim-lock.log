@@ -1,0 +1,12 @@
+✔ a create writes the lock of an issue that has none, and one read gives its sha and its data (156.623583ms)
+✔ a create is refused when a lock exists: the refusal holds the sha on the remote, and the lock stays (167.052292ms)
+✔ another machine takes the lock over from its last sha, and the renewal of the machine that lost it is refused (325.002292ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 763.274416
+exit 0

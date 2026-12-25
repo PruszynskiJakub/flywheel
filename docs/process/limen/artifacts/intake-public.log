@@ -1,0 +1,13 @@
+✔ only a private team can run without a pin; unknown visibility never qualifies (689.556833ms)
+✔ an unknown visibility stops even pinned tasks and a private pin excludes outside authors (126.468333ms)
+✔ a pin change or new pinned repository cannot fall back to team intake before restart (12.221583ms)
+✔ no claim for a labelled report, edit, outside assignment or incomplete history (5064.062958ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6303.644625
+exit 0

@@ -1,0 +1,12 @@
+✔ a claim is the lock of the issue with the run, the machine, the role, sawUpTo and the build, and each renew moves it to now plus the lease (775.421ms)
+✔ of two machines that take over the same expired lock from the sha that each read, one wins: the takeover names the machine that took it, and the machine whose move is refused writes no end and no comment (364.242875ms)
+✔ an expired lock is taken over with one move, a push with a lease on the expired sha, which names this machine, before the comment that ends its run died; then the lock is deleted (258.758958ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1671.00675
+exit 0
