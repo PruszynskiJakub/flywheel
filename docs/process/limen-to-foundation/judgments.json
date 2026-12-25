@@ -4119,6 +4119,78 @@
    "source": "user",
    "date": "2026-12-25",
    "note": "Came with \"Stopping a live run\"."
+  },
+  {
+   "itemId": "setup-2",
+   "status": "decided",
+   "chosen": "Keep the last good config, and say so once",
+   "source": "user",
+   "date": "2026-12-25",
+   "note": "The repo's config as well."
+  },
+  {
+   "itemId": "intake-4",
+   "status": "decided",
+   "chosen": "Refuse a public home unless its config allows it",
+   "source": "user",
+   "date": "2026-12-25",
+   "note": "`public: true` in the repo config."
+  },
+  {
+   "itemId": "claim-3",
+   "status": "decided",
+   "chosen": "Add `flywheel unlock <issue>`, and have the doctor list old locks",
+   "source": "user",
+   "date": "2026-12-25",
+   "note": ""
+  },
+  {
+   "itemId": "claim-6",
+   "status": "decided",
+   "chosen": "Start nothing new below a limit, and say so in status",
+   "source": "user",
+   "date": "2026-12-25",
+   "note": "`minFreePercent`, 5 by default."
+  },
+  {
+   "itemId": "briefing-11",
+   "status": "decided",
+   "chosen": "Off by default, with a switch per machine",
+   "source": "user",
+   "date": "2026-12-25",
+   "note": "`personal: true` in the machine config. Tried live: login, auto mode and the guard work without them."
+  },
+  {
+   "itemId": "X-ready-with-fail",
+   "status": "decided",
+   "chosen": "Refuse `ready` while a story is recorded as fail",
+   "source": "user",
+   "date": "2026-12-25",
+   "note": ""
+  },
+  {
+   "itemId": "steer-7",
+   "status": "decided",
+   "chosen": "Tell the next run about new comments, by name",
+   "source": "user",
+   "date": "2026-12-25",
+   "note": ""
+  },
+  {
+   "itemId": "steer-10",
+   "status": "decided",
+   "chosen": "Going on takes the pushed head in and has it reviewed",
+   "source": "user",
+   "date": "2026-12-25",
+   "note": "By a builder and then a reviewer, so that conflicts and checks are dealt with."
+  },
+  {
+   "itemId": "recover-2",
+   "status": "decided",
+   "chosen": "Ship a launchd file, and say in the docs how to load it",
+   "source": "user",
+   "date": "2026-12-25",
+   "note": "`flywheel service` prints it for the machine."
   }
  ]
 }
