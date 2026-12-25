@@ -210,5 +210,5 @@ model use. It starts `main` over in that repo, so it accepts only a name that en
 
 `bun test/forge/live-gitlab.ts <host> <name-test>` does the same for one MR on a GitLab, in a private project of your own.
 
-`bun test/intake/live.ts <owner/name>` is the whole thing for real: the watch, GitHub and Claude Code. It costs two
-to four agent runs, and has the same rule for the repo's name.
+`bun test/intake/live.ts <owner/name>` is the whole thing for real: the watch, GitHub and Claude Code, with a
+change asked for on the PR. It costs about four agent runs, and has the same rule for the repo's name.

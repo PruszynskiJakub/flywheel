@@ -1,9 +1,9 @@
 /**
  * Everything real: `flywheel watch` as its own process, a labelled issue on GitHub, and Claude Code as
- * builder and reviewer. It costs about two agent runs, and starts `main` over in the repo it is given:
- * `bun test/intake/live.ts <owner/name>`. The person's part, the merge, is played by this script.
+ * builder and reviewer. The person asks for one change on the PR before merging. It costs about four agent runs, and starts `main` over in the repo it is given:
+ * `bun test/intake/live.ts <owner/name>`. The person's part is played by this script.
  */
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { exec } from "../../src/exec.ts";
@@ -59,7 +59,7 @@ await git(clone, "commit", "--quiet", "--message", "spec");
 await git(clone, "push", "--quiet", "origin", `spec/${name}`);
 await git(clone, "checkout", "--quiet", "--detach");
 
-writeFileSync(join(home, "config.yaml"), `pollSeconds: 5\nexecutors:\n  sonnet: { harness: claude, model: sonnet, thinking: medium }\nrepos:\n  - { slug: ${slug}, path: ${clone} }\n`);
+writeFileSync(join(home, "config.yaml"), `pollSeconds: 5\nnotify: 'echo "$FLYWHEEL_WHAT | $FLYWHEEL_TITLE | $FLYWHEEL_TEXT | $FLYWHEEL_URL" >> ${join(home, "told")}'\nexecutors:\n  sonnet: { harness: claude, model: sonnet, thinking: medium }\nrepos:\n  - { slug: ${slug}, path: ${clone} }\n`);
 const cli = [process.execPath, resolve(import.meta.dir, "../../src/cli.ts")] as const;
 const env = { ...process.env, FLYWHEEL_HOME: home };
 const flywheel = async (...args: string[]): Promise<void> => {
@@ -73,6 +73,7 @@ try {
 	const id = `${slug}#${issue.number}`;
 	const giveUp = Date.now() + 25 * 60_000;
 	let merged = false;
+	let asked = false;
 	let shown = 0;
 	while (true) {
 		await Bun.sleep(3000);
@@ -88,11 +89,20 @@ try {
 		const pr = story.prs.get("home");
 		if (!merged && pr && "wait" in next && next.wait.for === "merge") {
 			await flywheel("status");
+			if (!asked) {
+				asked = true;
+				await api("POST", `repos/${slug}/issues/${pr.number}/comments`, { body: "Flywheel: also accept `-s` as a short form of `--shout`, and name it in the usage text." });
+				console.log("asked for a change on the PR");
+				continue;
+			}
+			if (story.wishes.length === 0) continue;
 			merged = (await exec({ argv: ["gh", "pr", "merge", String(pr.number), "--repo", slug, "--merge"] })).code === 0;
 		}
 	}
 	await flywheel("status");
 	await flywheel("logs", String(issue.number));
+	console.log("told:", existsSync(join(home, "told")) ? readFileSync(join(home, "told"), "utf8") : "nothing");
+	console.log("wishes:", JSON.stringify(fold(journalOf(home).read(id)).wishes));
 	console.log("issue:", JSON.stringify(await forge.issue(slug, issue.number)));
 	console.log("refs:", (await git(clone, "ls-remote", "origin")).replaceAll("\t", " "));
 } finally {
