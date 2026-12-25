@@ -44,7 +44,9 @@ class ForgeSim extends RunSim {
 async function start(script: string): Promise<ForgeSim> {
 	const { real, assignment } = await runSim(ONE_REPO, script, { issue: { repo: "acme/home", number: 7, url: "https://github.com/acme/home/issues/7" } });
 	roots.push(real.root);
-	return new ForgeSim(ONE_REPO, real, assignment);
+	const sim = new ForgeSim(ONE_REPO, real, assignment);
+	sim.github.issues.set(7, { title: "Login", state: "open", labels: [] });
+	return sim;
 }
 const kinds = (sim: ForgeSim): string[] => sim.github.comments.map(({ body }) => /<!-- flywheel:say:(\w+:[\w-]+)@/.exec(body)?.[1] ?? "person");
 

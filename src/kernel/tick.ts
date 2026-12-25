@@ -59,6 +59,13 @@ export interface Outage {
 	readonly probing: boolean;
 }
 
+/** Stories that have an agent, or will want one as soon as they are moved on. The others wait for people or a forge. */
+export const taking = (stories: readonly Story[], now: Millis): number =>
+	stories.filter((story) => {
+		const next = decide(story, now);
+		return "do" in next || ("wait" in next && ["run", "retry", "agents"].includes(next.wait.for));
+	}).length;
+
 /** What keeps every agent on this machine from working, if anything does: they share one login and one plan. */
 export function outage(stories: readonly Story[], now: Millis): Outage | null {
 	const runs = stories.flatMap((story) => story.runs.map((run) => ({ run, story })));
@@ -67,7 +74,7 @@ export function outage(stories: readonly Story[], now: Millis): Outage | null {
 	for (const { run } of runs) {
 		const { end } = run;
 		if (end?.how === "lost" && end.early) continue;
-		const at = end && end.how !== "lost" ? end.at : run.startedAt + ALIVE;
+		const at = end && (end.how !== "lost" || end.silent) ? end.at : run.startedAt + ALIVE;
 		if (at <= (end?.at ?? now)) proof = Math.max(proof, at);
 	}
 	// A story that is not going on would keep the trouble alive with nobody to show that it is over.

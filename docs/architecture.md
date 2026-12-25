@@ -62,8 +62,8 @@ Each step ends with something that can be shown to work.
 2. **Git.** Done: the kernel takes a story through a conflict to `main` on real repositories in a temp
    folder, and ends the same when the watch dies after any git effect. Cloning members comes with intake.
 3. **Runs.** Done: a real Claude Code builder and reviewer took a small story to `main` on a local repo. Scripted
-   agents cover refusals, findings, questions, lost runs and a hub. Resuming a real session after an answer has
-   not been tried live.
+   agents cover refusals, findings, questions, lost runs and a hub. Resuming a real session was tried by itself,
+   with the same flags, and not yet within a story.
 4. **Forge.** Done: scripted agents took a story through a real GitHub repo, with a question answered on the
    issue, a red CI run and a conflict repaired, and the merge.
 5. **Intake and CLI.** Done: `flywheel watch` took a labelled issue on a real repo to a merged PR, with real
@@ -90,7 +90,8 @@ changed itself. `finish` refuses `ready` when a protected file has changed, howe
 or when a story is recorded as `fail`.
 
 An agent that dies before it used a tool costs no retry, and holds back all others on the machine until one gets
-through ([record 11](adr/0011-agents-that-cannot-work-are-unreachable.md)).
+through ([record 11](adr/0011-agents-that-cannot-work-are-unreachable.md)). One that stops in good order but does not say how it
+went is asked once, in the same session, at no cost. After that it counts as lost.
 
 ## Secrets
 
@@ -159,6 +160,10 @@ The journal says what the dev has been told, so a restart repeats nothing. A com
   ([record 12](adr/0012-going-on-takes-in-what-others-pushed.md)).
 - `flywheel stop` ends a story's agent on the next pass, and `flywheel run` goes on with it.
 - Closing the issue ends the story, and its agent with it. The spec branch goes only once its spec is merged.
+- After the merge the issue is closed if GitHub has not done it, and the story branch goes from every repo where its PR
+  merged, unless someone has pushed to it since.
+- An issue is taken only when an agent can start on it here, so that another machine may take it. `flywheel status` says
+  when there is no room, and when a repo's config is broken.
 - An issue has one story at a time; `owner/name#42~2` is its second. A lock on origin keeps other machines away.
 - The MVP uses the same home folder, watch lock and issue locks, so the two never work side by side.
 

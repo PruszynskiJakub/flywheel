@@ -6,9 +6,9 @@ import { hook } from "./agent/guard.ts";
 import { diskText, freePercent } from "./disk.ts";
 import { exec } from "./exec.ts";
 import { gitWith } from "./git/git.ts";
-import { loadMachine } from "./intake/config.ts";
+import { loadMachine, loadRepo } from "./intake/config.ts";
 import { inbox, isOver, latest } from "./intake/intake.ts";
-import { readAll } from "./kernel/tick.ts";
+import { readAll, taking } from "./kernel/tick.ts";
 import type { Story } from "./kernel/story.ts";
 import { runDirOf } from "./run/runs.ts";
 import { launchdFile } from "./service.ts";
@@ -93,6 +93,14 @@ switch (area) {
 		else {
 			const full = existsSync(home) ? diskText(freePercent(home), loaded.ok.minFreePercent) : null;
 			if (full) console.log(`\nDISK ALMOST FULL: ${full}.`);
+			const taken = taking(stories, Date.now());
+			if (taken >= loaded.ok.cap) console.log(`\nNO ROOM: ${taken} stories need the ${loaded.ok.cap} places for agents (\`cap\`). More issues are taken when one is free.`);
+			const git = gitWith(exec, loaded.ok.bins.git);
+			for (const repo of loaded.ok.repos) {
+				// As last fetched: the same that the watch goes by.
+				const config = await loadRepo(git, repo).catch((error: Error) => ({ problems: [`${repo.slug}: ${error.message}`] }));
+				if ("problems" in config) console.log(`\nTHE CONFIG OF ${repo.slug} IS BROKEN, so nothing new starts there:\n${config.problems.join("\n")}`);
+			}
 		}
 		if (!watching(home)) console.log("\nNo watch is running: start it with `flywheel watch`.");
 		break;

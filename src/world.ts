@@ -6,7 +6,7 @@ import { homeBody, lastRound, memberBody, questionText, type Sibling, splitTitle
 import type { workspaces } from "./git/workspace.ts";
 import { withoutSecrets } from "./secrets.ts";
 import type { Effect, Observation, Pr, RepoName, Sha, StoryId } from "./kernel/fact.ts";
-import { isMerged, type Story } from "./kernel/story.ts";
+import { isMerged, pushedTo, type Story } from "./kernel/story.ts";
 import type { World } from "./kernel/tick.ts";
 import type { issueLocks } from "./intake/lock.ts";
 import type { IssueRef } from "./run/context.ts";
@@ -213,7 +213,13 @@ export function world({ assignment, runs, w, forge, pullsAt, locks, own = async 
 					if (!clone) throw new Error(`${story.id} has no home`);
 					// Its spec is on the base now. A spec that never landed is kept, and so is one that moved on.
 					if (a.spec && isMerged(story, story.home)) await w.deleteRemote(clone, a.spec.branch, a.spec.sha);
+					for (const { name, clone } of a.repos.filter((r) => isMerged(story, r.name))) {
+						const sha = pushedTo(story, name);
+						// Only as we left it: when someone has pushed since, it may hold more than was merged. And no reason to hold up the end.
+						if (sha) await w.deleteRemote(clone, a.branch, sha).catch((error: unknown) => log(`${story.id}: the branch ${a.branch} stays in ${name}: ${message(error)}`));
+					}
 					if (a.label) await forge.unlabel(a.issue.repo, a.issue.number, a.label);
+					if (isMerged(story, story.home)) await forge.close(a.issue.repo, a.issue.number);
 					// Last: from here another machine may take the issue.
 					return locks.release(clone, a.issue.number);
 				}

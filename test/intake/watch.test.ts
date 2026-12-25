@@ -40,10 +40,13 @@ test.concurrent("a label starts a story; the merge ends it and cleans up; a new 
 	expect(readFileSync(join(runsOf(it.home, "acme/home#1"), "1-builder", "claude-settings.json"), "utf8")).toContain('"autoMemoryEnabled": false');
 
 	await it.merge();
+	// As when the base is not the default branch: GitHub leaves the issue open.
+	Object.assign(it.github.issues.get(1) as object, { state: "open" });
 	await it.until(() => "over" in it.next());
 	expect(it.next()).toEqual({ over: "merged" });
 	expect(it.github.issues.get(1)?.labels).toEqual(["bug"]);
-	expect(await it.refs()).toEqual(["refs/heads/flywheel/1-login", "refs/heads/main"]);
+	expect(await it.refs()).toEqual(["refs/heads/main"]);
+	expect(it.github.issues.get(1)?.state).toBe("closed");
 	expect(await it.real.show("home", "main", `${SPEC_DIR}/spec.md`)).toBe(SPEC.trimEnd());
 	await it.pass(2);
 	expect(it.journal.stories()).toEqual(["acme/home#1"]);
@@ -405,3 +408,53 @@ test("a watch lock whose pid was given to another program holds nobody up", () =
 	utimesSync(file, old, old);
 	expect(watching(home)).toBeNull();
 });
+
+test.concurrent("a branch that someone pushed to stays after the merge", async () => {
+	const it = await start();
+	it.label();
+	await it.spec(SPEC);
+	await it.until(it.waitsFor("merge"));
+	await it.merge();
+	const mate = it.real.at("mate", "home");
+	await git(mate, "checkout", "--quiet", "-B", "late", "origin/flywheel/1-login");
+	await git(mate, "commit", "--quiet", "--allow-empty", "-m", "late");
+	await git(mate, "push", "--quiet", "origin", "late:flywheel/1-login");
+	await it.until(() => "over" in it.next());
+	expect(await it.refs()).toEqual(["refs/heads/flywheel/1-login", "refs/heads/main"]);
+}, 60_000);
+
+test.concurrent("an issue is taken only when an agent can start on it", async () => {
+	const it = await start(`case $run in *builder) while [ ! -f ${"$FLYWHEEL_RUN_DIR"}/go ]; do sleep 0.1; done; fw ask --question "Which colour?";; *) ${APPROVE};; esac`);
+	appendFileSync(join(it.home, "config.yaml"), "cap: 1\n");
+	it.label();
+	await it.spec(SPEC);
+	await it.until(it.waitsFor("run"));
+	it.label(2);
+	const mate = it.real.at("mate", "home");
+	await git(mate, "checkout", "--quiet", "-B", "spec/2-login", "origin/spec/1-login");
+	await git(mate, "mv", SPEC_DIR, ".agents/specs/2-login");
+	await git(mate, "commit", "--quiet", "-m", "spec 2");
+	await git(mate, "push", "--quiet", "origin", "spec/2-login");
+	await it.pass(3);
+	expect(it.journal.stories()).toEqual(["acme/home#1"]);
+	expect(await it.refs()).not.toContain("refs/flywheel/locks/2");
+	expect(it.logs.filter((line) => line.includes("acme/home#2: there is room for 1 agents and all of it is taken"))).toHaveLength(1);
+	// A story that waits for the dev needs no room.
+	writeFileSync(join(runsOf(it.home, "acme/home#1"), "1-builder", "go"), "");
+	await it.until(() => it.journal.stories().includes("acme/home#2"));
+	expect(it.waitsFor("answer")()).toBe(true);
+	await it.until(it.waitsFor("run", "acme/home#2"));
+	writeFileSync(join(runsOf(it.home, "acme/home#2"), "1-builder", "go"), "");
+}, 60_000);
+
+test.concurrent("`flywheel status` says that a repo's config is broken", async () => {
+	const it = await start();
+	const status = async (): Promise<string> => new Response(Bun.spawn([process.execPath, join(import.meta.dir, "../../src/cli.ts"), "status"], { env: { ...process.env, FLYWHEEL_HOME: it.home }, stdout: "pipe" }).stdout).text();
+	await it.pass();
+	expect(await status()).not.toContain("BROKEN");
+	await it.real.mateCommits("home", ".agents/flywheel.yaml", "chekcs: []\n");
+	await it.pass();
+	const text = await status();
+	expect(text).toContain("THE CONFIG OF acme/home IS BROKEN, so nothing new starts there:");
+	expect(text).toContain("chekcs");
+}, 60_000);

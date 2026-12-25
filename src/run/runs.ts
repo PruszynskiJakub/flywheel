@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import type { Workspace, workspaces } from "../git/workspace.ts";
 import type { Effect, Millis, Observation, RepoName, Role, RunEnd, RunId, StoryId } from "../kernel/fact.ts";
 import { isMerged, lastRun, type Story } from "../kernel/story.ts";
-import { answerMessage, firstMessage, PROOF_FILE, proofOf, type Remark, systemPrompt } from "./briefing.ts";
+import { answerMessage, firstMessage, PROOF_FILE, proofOf, type Remark, remindMessage, systemPrompt } from "./briefing.ts";
 import { claude, type Executor, PACKAGE, shellJoin } from "./claude.ts";
 import { earlierRounds, type Finding, openAfter } from "../agent/review.ts";
 import { BUILTIN_PROTECTED, ENV_RUN_DIR, type Evidence, evidenceBook, type IssueRef, ownFiles, readJson, RUN, type RunContext, type RunRepo, type UserStory, writeJson } from "./context.ts";
@@ -68,16 +68,15 @@ export function agentEnv(runDir: string, ports: Assignment["ports"], from: Reado
 	return { ...env, [ENV_RUN_DIR]: runDir, FLYWHEEL_BIN: join(runDir, RUN.bin), FLYWHEEL_PORT_BASE: String(ports.from) };
 }
 
-/** The last words of a process that ended without a result, such as a login that expired. */
-function lastWords(runDir: string): string {
+/** The last words of a process that ended without a result, such as a login that expired. `inOrder`: nothing went wrong, it just stopped. */
+function lastWords(runDir: string): { readonly words: string; readonly inOrder: boolean } {
 	const log = join(runDir, RUN.log);
-	if (!existsSync(log)) return "";
-	const last = readFileSync(log, "utf8").trimEnd().split("\n").at(-1) ?? "";
+	const last = existsSync(log) ? (readFileSync(log, "utf8").trimEnd().split("\n").at(-1) ?? "") : "";
 	try {
-		const { result } = JSON.parse(last) as { result?: unknown };
-		return typeof result === "string" ? `: ${result.slice(0, 500)}` : "";
+		const { type, result, is_error } = JSON.parse(last) as { type?: unknown; result?: unknown; is_error?: unknown };
+		return { words: typeof result === "string" ? `: ${result.slice(0, 500)}` : "", inOrder: type === "result" && is_error === false };
 	} catch {
-		return last ? `: ${last.slice(0, 500)}` : "";
+		return { words: last ? `: ${last.slice(0, 500)}` : "", inOrder: false };
 	}
 }
 
@@ -152,10 +151,12 @@ export function runs({ home, assignment, w, now, self = [process.execPath, join(
 				const text = await w.baseFile(ws, repo, path.join("/"));
 				if (text !== null) rules[at] = text;
 			}
-			const question = story.runs.find((run) => run.id === effect.resumes);
+			const before = story.runs.find((run) => run.id === effect.resumes);
 			const message =
-				asked && question?.end?.how === "asked"
-					? answerMessage(question.end.question, question.answer ?? "", remarks)
+				asked && before?.end?.how === "asked"
+					? answerMessage(before.end.question, before.answer ?? "", remarks)
+					: asked
+					? remindMessage(effect.role)
 					: firstMessage({ ctx, cause: effect.cause, story, heads: await w.heads(ws), merges, theirs, remarks, rules: Object.keys(rules), order: a.order, ports: a.ports });
 			const system = systemPrompt(effect.role);
 			const { argv, files } = claude(ctx, a.executors[effect.role], system, asked !== null);
@@ -204,10 +205,10 @@ export function runs({ home, assignment, w, now, self = [process.execPath, join(
 			// Not started yet: its effect is still pending.
 			if (!agent.wasStarted(runDir)) return [];
 			const result = (): RunEnd | null => readJson<RunEnd>(join(runDir, RUN.end));
-			const ended = async (lost: string, early = false): Promise<Observation[]> => {
+			const ended = async (lost: string, more: { early?: true; silent?: true } = {}): Promise<Observation[]> => {
 				await agent.end(runDir);
 				// It may have finished while we were looking.
-				return [{ type: "ended", run: run.id, end: result() ?? { how: "lost", why: lost, ...(early ? { early } : {}) } }];
+				return [{ type: "ended", run: run.id, end: result() ?? { how: "lost", why: lost, ...more } }];
 			};
 			if (result()) {
 				// Let it say its last words: they hold what the run cost, and a session that asked is resumed later.
@@ -216,7 +217,10 @@ export function runs({ home, assignment, w, now, self = [process.execPath, join(
 			}
 			const ctx = readJson<RunContext>(join(runDir, RUN.context));
 			if (!ctx) return ended("its folder has no run.json");
-			if (!(await agent.isAlive(runDir))) return ended(`it stopped without finishing${lastWords(runDir)}`, !existsSync(join(runDir, RUN.activity)));
+			if (!(await agent.isAlive(runDir))) {
+				const { words, inOrder } = lastWords(runDir);
+				return ended(`it stopped without finishing${words}`, inOrder ? { silent: true } : existsSync(join(runDir, RUN.activity)) ? {} : { early: true });
+			}
 			if (now() > ctx.deadline) return ended("it ran out of time");
 			const activity = join(runDir, RUN.activity);
 			const lastSign = Math.max(ctx.startedAt, existsSync(activity) ? statSync(activity).mtimeMs : 0);

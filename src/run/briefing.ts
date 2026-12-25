@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { prFile } from "../agent/finish.ts";
 import { earlierRounds, type Finding, openAfter } from "../agent/review.ts";
 import type { Cause, Limits, RepoName, Role } from "../kernel/fact.ts";
-import { isMerged, type Run, type Story } from "../kernel/story.ts";
+import { isMerged, pushedTo, type Run, type Story } from "../kernel/story.ts";
 import { evidenceBook, homeOf, RUN, type RunContext, short, showHeads, specFile } from "./context.ts";
 
 /** A comment that asks for nothing by its form. */
@@ -122,7 +122,7 @@ function situation(input: BriefingInput): string[] {
 	}
 	if (cause.why === "pushed") {
 		for (const repo of cause.repos) {
-			const ours = [...story.done.keys()].findLast((key) => key.startsWith(`push:${repo}:`))?.split(":").at(-1);
+			const ours = pushedTo(story, repo);
 			if (ours) out.push(`- The dev's own commits in ${code(`${repo}/`)}: ${code(`git log -p ${short(ours)}..origin/${ctx.branch}`)}`);
 		}
 	}
@@ -276,6 +276,10 @@ export function firstMessage(input: BriefingInput): string {
 
 /** All that a resumed session is told. */
 export const answerMessage = (question: string, answer: string, remarks: readonly Remark[] = []): string => `The dev answered your question.\n\nQ: ${question}\n\nA: ${answer}\n\n${remarks.length > 0 ? `${remarked(remarks).join("\n")}\n\n` : ""}Carry on from where you stopped, with this answer. This is a new run with its own time limit.\n`;
+
+/** All that a session is told that stopped without saying how it went. */
+export const remindMessage = (role: Role): string =>
+	`You stopped without telling how it went, so nothing you did counts yet. ${role === "builder" ? "If the work is done, call `$FLYWHEEL_BIN agent finish`. If something is left, do it first. When you need the dev, use `$FLYWHEEL_BIN agent ask`; what you only write in a message reaches nobody." : "Submit your review with `$FLYWHEEL_BIN agent review`; what you only write in a message reaches nobody."} This is a new run with its own time limit, and there is no second reminder.\n`;
 
 /** What a reviewer gets as proof.json. */
 export const proofOf = (ctx: RunContext): string => `${JSON.stringify([...evidenceBook(ctx).values()], null, "\t")}\n`;

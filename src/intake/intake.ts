@@ -9,7 +9,7 @@ import type { Git } from "../git/git.ts";
 import { decide } from "../kernel/decide.ts";
 import type { Fact, Millis, RepoPlan, StoryId, Work } from "../kernel/fact.ts";
 import { fold, type Story } from "../kernel/story.ts";
-import type { Journal } from "../kernel/tick.ts";
+import { type Journal, outage, readAll, taking } from "../kernel/tick.ts";
 import { readJson, writeJson } from "../run/context.ts";
 import { HOME, type Home, loadRepo, type MachineConfig, type RepoConfig } from "./config.ts";
 import type { issueLocks } from "./lock.ts";
@@ -123,6 +123,16 @@ export async function intake(deps: IntakeDeps): Promise<ReadonlyMap<Slug, RepoCo
 		return slot;
 	};
 
+	/** Issues that are being taken right now. */
+	let claiming = 0;
+	/** Why another issue would only wait here, where another machine might have room. */
+	const noRoom = (): string | null => {
+		const { stories } = readAll(journal);
+		if (outage(stories, now())) return "agents cannot work on this machine now, so it is not taken yet";
+		const taken = taking(stories, now()) + claiming;
+		return taken >= machine.cap ? `there is room for ${machine.cap} agents and all of it is taken, so it is not taken yet` : null;
+	};
+
 	async function reject(repo: Slug, issue: number, problems: readonly string[], sha: string | null, text = rejectedText(problems)): Promise<void> {
 		const mark = `<!-- flywheel:spec:${createHash("sha256").update(JSON.stringify([sha, problems])).digest("hex").slice(0, 12)} -->`;
 		log(`${repo}#${issue} cannot start: ${problems.join(" ")}`);
@@ -155,17 +165,30 @@ export async function intake(deps: IntakeDeps): Promise<ReadonlyMap<Slug, RepoCo
 		if (deps.full !== null) throw new Error(deps.full);
 		const { sha, spec } = await specOf(git, home.path, number, config);
 		if ("problems" in spec) return reject(home.slug, number, spec.problems, sha);
+		const why = noRoom();
+		if (why !== null) throw new Error(why);
+		// Counted before anything is waited for: other repos look for room at the same time.
+		claiming++;
+		try {
+			await claim(home, config, issue, spec.ok, times);
+		} finally {
+			claiming--;
+		}
+	}
+
+	async function claim(home: Home, config: RepoConfig, issue: Issue, spec: Spec, times: number): Promise<void> {
+		const { number } = issue;
 		if (!(await locks.take(home.path, number))) return log(`${home.slug}#${number} is worked on by another machine; if that one is gone, \`flywheel unlock ${home.slug} ${number}\` frees it`);
 		const time = times + 1;
 		const id = idOf(home.slug, number, time);
 		const work: Work = {
 			issue: { repo: home.slug, number, url: issue.url },
 			title: issue.title,
-			branch: `flywheel/${spec.ok.spec.branch.slice(SPEC_BRANCH.length)}${time === 1 ? "" : `-${time}`}`,
-			spec: spec.ok.spec,
+			branch: `flywheel/${spec.spec.branch.slice(SPEC_BRANCH.length)}${time === 1 ? "" : `-${time}`}`,
+			spec: spec.spec,
 			slot: freeSlot(),
 		};
-		append(id, { type: "opened", story: id, home: HOME, repos: spec.ok.repos, limits: config.limits, work });
+		append(id, { type: "opened", story: id, home: HOME, repos: spec.repos, limits: config.limits, work });
 		log(`${id} opened: ${issue.title}`);
 	}
 

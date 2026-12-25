@@ -150,6 +150,11 @@ export function github(api: Api) {
 			if ((await issue(repo, number))?.labels.includes(label)) await api("DELETE", `repos/${repo}/issues/${number}/labels/${encodeURIComponent(label)}`);
 		},
 
+		/** GitHub does it by itself only after a merge into the default branch. */
+		async close(repo: Slug, number: number): Promise<void> {
+			if ((await issue(repo, number))?.open) await api("PATCH", `repos/${repo}/issues/${number}`, { state: "closed", state_reason: "completed" });
+		},
+
 		/** Posts a comment unless one with this mark is there already. */
 		async say(repo: Slug, issue: number, mark: string, text: string): Promise<void> {
 			if ((await comments(repo, issue)).some((comment) => comment.body.includes(mark))) return;
