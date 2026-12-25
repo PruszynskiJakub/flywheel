@@ -4215,6 +4215,46 @@
    "source": "user",
    "date": "2026-12-25",
    "note": "Came with the launchd file."
+  },
+  {
+   "itemId": "setup-4",
+   "status": "decided",
+   "chosen": "Pause as now, and show it in `flywheel status`",
+   "source": "user",
+   "date": "2026-12-25",
+   "note": ""
+  },
+  {
+   "itemId": "claim-4",
+   "status": "decided",
+   "chosen": "Claim only when a run can start",
+   "source": "user",
+   "date": "2026-12-25",
+   "note": "`flywheel status` says when there is no room."
+  },
+  {
+   "itemId": "build-end-10",
+   "status": "decided",
+   "chosen": "Resume the session once with \"call finish\"",
+   "source": "user",
+   "date": "2026-12-25",
+   "note": "Only when it stopped in good order."
+  },
+  {
+   "itemId": "merge-4",
+   "status": "decided",
+   "chosen": "Delete the story branch when it holds only what was merged",
+   "source": "user",
+   "date": "2026-12-25",
+   "note": ""
+  },
+  {
+   "itemId": "merge-7",
+   "status": "decided",
+   "chosen": "Close it when it is still open after the merge",
+   "source": "user",
+   "date": "2026-12-25",
+   "note": ""
   }
  ]
 }
