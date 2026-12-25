@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
-import { rmSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { HUB, ONE_REPO } from "../sim.ts";
 import { APPROVE, BUILD, git, type RunSim, runSim, SPEC_DIR } from "./fixture.ts";
 
@@ -178,6 +178,21 @@ test.concurrent("a finished agent that lingers is ended, and what it said counts
 	const sim = await start(ONE_REPO, `case $run in *builder) ${BUILD}; sleep 300 & echo $! > "$FLYWHEEL_RUN_DIR/server"; sleep 300;; *) ${APPROVE};; esac`);
 	await sim.until(sim.over);
 	expect(alive(sim.read("1-builder", "server").trim())).toBe(false);
+}, 60_000);
+
+test.concurrent("a server that an agent detached is ended; a program of the dev's in the same folder is not", async () => {
+	// Its own process group, as with `setsid` or a tool's daemon.
+	const detached = `bun -e 'const p = Bun.spawn(["bun", "-e", "process.on(\\"SIGTERM\\", () => {}); setTimeout(() => {}, 60000)"], { detached: true, stdio: ["ignore", "ignore", "ignore"] }); p.unref(); console.log(p.pid)' > "$FLYWHEEL_RUN_DIR/server"`;
+	const sim = await start(ONE_REPO, `case $run in *builder) ${detached}; ${BUILD}; sleep 2;; *) sleep 3; ${APPROVE};; esac`);
+	await sim.until(() => sim.story.runs.length > 0 && existsSync(sim.real.ws.dir));
+	const mine = Bun.spawn(["bun", "-e", "setTimeout(() => {}, 60000)"], { cwd: sim.real.ws.dir, stdio: ["ignore", "ignore", "ignore"] });
+	await sim.until(() => sim.story.runs[0]?.end !== null);
+	const server = sim.read("1-builder", "server").trim();
+	expect(server).toMatch(/^\d+$/);
+	expect(alive(server)).toBe(false);
+	expect(alive(String(mine.pid))).toBe(true);
+	mine.kill();
+	await sim.until(sim.over);
 }, 60_000);
 
 test.concurrent("an agent that finished gets time for its last words", async () => {

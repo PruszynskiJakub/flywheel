@@ -8,7 +8,8 @@ import { exec } from "./exec.ts";
 import { gitWith } from "./git/git.ts";
 import { loadMachine } from "./intake/config.ts";
 import { inbox, isOver, latest } from "./intake/intake.ts";
-import { fold } from "./kernel/story.ts";
+import { readAll } from "./kernel/tick.ts";
+import type { Story } from "./kernel/story.ts";
 import { runDirOf } from "./run/runs.ts";
 import { launchdFile } from "./service.ts";
 import { day, doctor, doctorText } from "./view/doctor.ts";
@@ -45,6 +46,15 @@ function target(args: readonly string[]): { readonly repo: string; readonly issu
 	return repo ? { repo: repo.slug, issue, path: repo.path } : fail(`Name one of the repos in the machine config: ${repos.map((r) => r.slug).join(", ") || "there are none"}`);
 }
 
+/** The issue's latest story. */
+function storyOf(repo: string, issue: number): Story | null {
+	try {
+		return latest(journalOf(home), repo, issue).story;
+	} catch (error) {
+		return fail(`The story of ${repo}#${issue} cannot be read: ${error instanceof Error ? error.message : String(error)}`);
+	}
+}
+
 const [area, ...args] = process.argv.slice(2);
 switch (area) {
 	case "watch": {
@@ -55,7 +65,7 @@ switch (area) {
 	}
 	case "run": {
 		const { repo, issue } = target(args);
-		const { story } = latest(journalOf(home), repo, issue);
+		const story = storyOf(repo, issue);
 		const open = story !== null && !isOver(story, Date.now());
 		if (open && !story.stop) fail(`Already under way.\n${statusText([story], Date.now())}\n\nTo ask for a change, write a comment that starts with \`Flywheel:\` on the issue or the PR.`);
 		inbox(home).ask(repo, issue);
@@ -64,7 +74,7 @@ switch (area) {
 	}
 	case "stop": {
 		const { repo, issue } = target(args);
-		const { story } = latest(journalOf(home), repo, issue);
+		const story = storyOf(repo, issue);
 		if (!story || isOver(story, Date.now())) fail(`${repo}#${issue} has no story under way: there is nothing to stop.`);
 		if (story?.stop) fail(`It has stopped already.\n${statusText([story], Date.now())}`);
 		inbox(home).ask(repo, issue, "stop");
@@ -73,8 +83,9 @@ switch (area) {
 	}
 	case "status": {
 		const journal = journalOf(home);
-		const stories = journal.stories().map((id) => fold(journal.read(id)));
-		console.log(statusText(stories, Date.now()));
+		const { stories, broken } = readAll(journal);
+		if (stories.length > 0 || broken.length === 0) console.log(statusText(stories, Date.now()));
+		if (broken.length > 0) console.log(`${stories.length > 0 ? "\n" : ""}CANNOT BE READ, so nothing happens with it until you repair the file:\n${broken.map(({ id, why }) => `${id}\n    ${why}`).join("\n")}`);
 		const trouble = outageText(stories, Date.now());
 		if (trouble) console.log(`\n${trouble}`);
 		const loaded = loadMachine(home);
@@ -88,13 +99,13 @@ switch (area) {
 	}
 	case "logs": {
 		const { repo, issue } = target(args);
-		const { story } = latest(journalOf(home), repo, issue);
+		const story = storyOf(repo, issue);
 		console.log(story ? logsText(story, Date.now(), (run) => runDirOf(home, story.id, run.id)) : `${repo}#${issue} has no story.`);
 		break;
 	}
 	case "unlock": {
 		const { repo, issue, path } = target(args);
-		const { story } = latest(journalOf(home), repo, issue);
+		const story = storyOf(repo, issue);
 		if (story && !isOver(story, Date.now())) fail(`This machine works on ${repo}#${issue}. To drop the work, close the issue; to pause it, use \`flywheel stop\`.`);
 		const held = await locksSeenBy(home, gitWith(exec)).breakOpen(path, issue).catch((error: Error) => fail(error.message));
 		console.log(held ? `${repo}#${issue} is free. ${held.mine ? "This" : "Another"} machine had held it since ${day(held.at)}. Work that it did not push is only there.` : `Nobody holds ${repo}#${issue}.`);

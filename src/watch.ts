@@ -13,8 +13,8 @@ import { HOME, type Home, loadMachine, type MachineConfig, type RepoConfig, role
 import { inbox, intake, isOver, repoOfStory } from "./intake/intake.ts";
 import { issueLocks } from "./intake/lock.ts";
 import type { Millis, StoryId } from "./kernel/fact.ts";
-import { fold, type Story } from "./kernel/story.ts";
-import { type Journal, outage, tick, type World } from "./kernel/tick.ts";
+import { fold } from "./kernel/story.ts";
+import { type Journal, outage, readAll, tick, type World } from "./kernel/tick.ts";
 import { type Assignment, folderOf, runs, runsOf } from "./run/runs.ts";
 import { type News, notify, waitsForDev } from "./notify.ts";
 import { ownSecrets } from "./secrets.ts";
@@ -119,14 +119,8 @@ export function passes({ home, exec, now, log, self, free = freePercent }: Watch
 			failures.delete(key);
 			record();
 		};
-		const stories: Story[] = [];
-		for (const id of journal.stories()) {
-			try {
-				stories.push(fold(journal.read(id)));
-			} catch {
-				// Told where the story is moved on.
-			}
-		}
+		// A broken one is told where the stories are moved on.
+		const { stories } = readAll(journal);
 		for (const story of stories) {
 			const news = waitsForDev(story, now());
 			if (news && !story.told.has(news.about)) await send(`${story.id} ${news.about}`, `${story.id} ${story.work?.title ?? ""}`.trim(), news, () => journal.append(story.id, { type: "told", about: news.about, at: now() }));
@@ -169,10 +163,9 @@ export function passes({ home, exec, now, log, self, free = freePercent }: Watch
 			};
 			await tick({ journal, world: heard, now, cap: machine.cap, log: tell });
 			if (machine.notify !== null) await tellDev(machine.notify, tell);
-			for (const id of journal.stories()) {
-				const facts = journal.read(id);
+			for (const story of readAll(journal).stories) {
 				// The journal stays: it is small, and it is the only record of how the work went.
-				if (now() - (facts.at(-1)?.at ?? 0) > machine.retentionDays * DAY && isOver(fold(facts), now())) rmSync(runsOf(home, id), { recursive: true, force: true });
+				if (now() - (journal.read(story.id).at(-1)?.at ?? 0) > machine.retentionDays * DAY && isOver(story, now())) rmSync(runsOf(home, story.id), { recursive: true, force: true });
 			}
 			return { pollSeconds: machine.pollSeconds };
 		} catch (error) {

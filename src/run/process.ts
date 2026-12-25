@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { exec } from "../exec.ts";
 import { shellJoin, shellQuote } from "./claude.ts";
-import { RUN } from "./context.ts";
+import { ENV_RUN_DIR, RUN } from "./context.ts";
 
 /**
  * The script that becomes the agent. Making the `started` folder is what decides who runs: a second
@@ -45,9 +45,44 @@ async function look(runDir: string): Promise<{ readonly pid: number; readonly wh
 
 export const isAlive = async (runDir: string): Promise<boolean> => wasStarted(runDir) && (await look(runDir)).whose === "ours";
 
+/**
+ * What still runs of this run outside the agent's group, as a server that was detached. All that an agent starts has
+ * the run's folder in its environment, and nothing else has: a shell of the dev's in the same folder is not touched.
+ * macOS hides the environment of its own tools, such as `sleep`, so those are not found.
+ */
+async function strays(runDir: string): Promise<number[]> {
+	const { stdout } = await exec({ argv: ["ps", process.platform === "darwin" ? "-axEww" : "axeww", "-o", "pid=,command="] });
+	const mark = ` ${ENV_RUN_DIR}=${runDir}`;
+	return stdout.split("\n").flatMap((line) => {
+		const pid = Number.parseInt(line, 10);
+		return pid > 1 && pid !== process.pid && `${line} `.includes(`${mark} `) ? [pid] : [];
+	});
+}
+
+async function endStrays(runDir: string): Promise<void> {
+	for (let i = 0; i < 30; i++) {
+		// Looked up again each time, so that no number is used after it was given away.
+		const left = await strays(runDir);
+		if (left.length === 0) return;
+		for (const pid of left) {
+			try {
+				if (i === 0 || i === 29) process.kill(pid, i === 0 ? "SIGTERM" : "SIGKILL");
+			} catch {
+				// Gone already.
+			}
+		}
+		await sleep(100);
+	}
+}
+
 /** Ends the agent and whatever it left running, such as a dev server. */
 export async function end(runDir: string): Promise<void> {
 	if (!wasStarted(runDir)) return;
+	await endGroup(runDir);
+	await endStrays(runDir);
+}
+
+async function endGroup(runDir: string): Promise<void> {
 	const { pid, whose } = await look(runDir);
 	// While anything of the group lives, its number is not given away. If the number is someone else's, the group is gone.
 	if (whose === "another's" || !Number.isInteger(pid) || pid <= 1) return;

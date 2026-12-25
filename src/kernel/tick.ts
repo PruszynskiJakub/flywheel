@@ -10,6 +10,20 @@ export interface Journal {
 	append(story: StoryId, fact: Recorded): void;
 }
 
+/** Every story that can be read, and the ones that cannot: one damaged journal must not hide the rest. */
+export function readAll(journal: Journal): { readonly stories: readonly Story[]; readonly broken: readonly { readonly id: StoryId; readonly why: string }[] } {
+	const stories: Story[] = [];
+	const broken: { id: StoryId; why: string }[] = [];
+	for (const id of journal.stories()) {
+		try {
+			stories.push(fold(journal.read(id)));
+		} catch (error) {
+			broken.push({ id, why: message(error) });
+		}
+	}
+	return { stories, broken };
+}
+
 /** Everything outside: agents, git, trackers and forges. */
 export interface World {
 	/** What can be seen now. A forge that cannot be reached is a `seen` fact saying so, not an error. */
