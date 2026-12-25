@@ -135,6 +135,10 @@ describe("guardToolUse", () => {
 		expect(kind(bash("git checkout HEAD~1 -- .agents/specs/1-x/spec.md"))).toBe("deny");
 		expect(kind(bash("git checkout HEAD~1 .agents/specs/1-x/spec.md"))).toBe("deny");
 		expect(kind(bash("git restore --source HEAD~2 .claude"))).toBe("deny");
+		// A command that goes on in the next line is one command.
+		expect(kind(bash("rm \\\n  AGENTS.md"))).toBe("deny");
+		expect(kind(bash("echo x > \\\nAGENTS.md"))).toBe("deny");
+		expect(kind(bash("sed -i '' -e 's/a/b/' \\\n -e 's/c/d/' notes.md"))).toBe("allow");
 		// Taking such a change back is what `finish` asks for.
 		expect(kind(bash("git checkout origin/main -- AGENTS.md .claude/settings.json"))).toBe("allow");
 		expect(kind(bash("git -C /w/slot-1 checkout origin/main -- AGENTS.md"))).toBe("allow");
