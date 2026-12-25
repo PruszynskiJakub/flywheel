@@ -1,0 +1,11 @@
+✔ doctor --inbox is explicit, reads each configured repository twice and never starts a writer (15.047125ms)
+✔ a confirmed answer leaves only the independent question; a read-only comment is not an answer (6.588083ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 241.877625
+exit 0

@@ -1,0 +1,10 @@
+bun test -t 'question, answer|that stops says why|closing the PR' test/forge/story.test.ts
+ok    > a story that stops says why on the issue
+ok    > closing the PR ends the story
+ok    > question, answer, red CI, repair, conflict, repair, merge
+ 3 pass
+ 2 filtered out
+ 0 fail
+ 16 expect() calls
+Ran 3 tests across 1 file. [6.59s]
+exit 0

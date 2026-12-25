@@ -1,0 +1,11 @@
+bun test -t 'a repo's config needs only the roles|a repo's config says what is wrong|the reviewer is another executor|a home with members waits' test/intake/config.test.ts
+ok   a repo&apos;s config > needs only the roles
+ok   a repo&apos;s config > says what is wrong
+ok   a repo&apos;s config > a home with members waits for no CI unless it says so
+ok   a repo&apos;s config > the reviewer is another executor when there is one
+ 4 pass
+ 11 filtered out
+ 0 fail
+ 16 expect() calls
+Ran 4 tests across 1 file. [23.00ms]
+exit 0

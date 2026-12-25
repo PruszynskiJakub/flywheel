@@ -1,0 +1,14 @@
+✔ a late stop or owner hold prevents merge and branch deletion even on a fast track (16.92425ms)
+✔ an ordinary merge needs no successful check: no checks, skipped and neutral are allowed (5.44ms)
+✔ a pull request whose issue is closed is not merged, so an issue that was closed as not planned never lands after the close (2.643875ms)
+✔ a merge call that fails records its head, the count of its tries and the time of the next try: 1, 3 and then 10 minutes after the failure, the steps of retryBackoffMs; the wait holds for that head only, and a new head clears the record (3.945333ms)
+✔ a merge that works clears the record of its failures, and a failed delete of the branch is not an error (2.729625ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 186.629166
+exit 0

@@ -1,0 +1,10 @@
+bun test -t 'what CI adds up to|a comment is posted once|the home PR' test/forge/github.test.ts
+ok    > what CI adds up to
+ok    > a comment is posted once, and one too long for GitHub is cut
+ok   texts > the home PR
+ 3 pass
+ 7 filtered out
+ 0 fail
+ 25 expect() calls
+Ran 3 tests across 1 file. [21.00ms]
+exit 0

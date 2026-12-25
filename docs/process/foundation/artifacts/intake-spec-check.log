@@ -1,0 +1,13 @@
+bun test -t 'the spec check' test/intake/config.test.ts
+ok   the spec check > a good one gives its stories
+ok   the spec check > says everything that is missing
+ok   the spec check > a home with members says what the story does with each repo
+ok   the spec check > and is told what is wrong with that
+ok   the spec check > empty unknowns come in many forms; a heading in a code block is no section
+ok   the spec check > stories join their lines, and a list inside one is not a story
+ 6 pass
+ 9 filtered out
+ 0 fail
+ 24 expect() calls
+Ran 6 tests across 1 file. [25.00ms]
+exit 0

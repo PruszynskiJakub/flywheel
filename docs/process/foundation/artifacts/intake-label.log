@@ -1,0 +1,8 @@
+bun test -t 'a label starts a story' test/intake/watch.test.ts
+ok    > a label starts a story; the merge ends it and cleans up; a new label starts another
+ 1 pass
+ 6 filtered out
+ 0 fail
+ 14 expect() calls
+Ran 1 test across 1 file. [5.96s]
+exit 0

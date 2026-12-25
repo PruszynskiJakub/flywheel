@@ -1,0 +1,8 @@
+bun test -t 'an issue that another machine holds' test/intake/watch.test.ts
+ok    > an issue that another machine holds is left alone
+ 1 pass
+ 6 filtered out
+ 0 fail
+ 6 expect() calls
+Ran 1 test across 1 file. [2.08s]
+exit 0

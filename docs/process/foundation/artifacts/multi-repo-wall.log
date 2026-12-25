@@ -1,0 +1,9 @@
+bun test -t 'nothing that names|what a text' test/wall.test.ts
+ok    > what a text gives away
+ok    > nothing that names the home is pushed to a member, from any commit
+ 2 pass
+ 1 filtered out
+ 0 fail
+ 32 expect() calls
+Ran 2 tests across 1 file. [1.85s]
+exit 0

@@ -1,0 +1,8 @@
+bun test -t 'ready-fast skips review' test/kernel.test.ts
+ok   review > ready-fast skips review on a first pass only
+ 1 pass
+ 26 filtered out
+ 0 fail
+ 1 expect() calls
+Ran 1 test across 1 file. [16.00ms]
+exit 0

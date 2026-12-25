@@ -1,0 +1,4051 @@
+{
+ "kind": "report",
+ "generatedAt": "2026-12-25",
+ "alignment": [
+  {
+   "areaId": "setup",
+   "baseline": "s1",
+   "target": "s1",
+   "itemId": "setup-5"
+  },
+  {
+   "areaId": "setup",
+   "baseline": "s2",
+   "target": null,
+   "itemId": "setup-6"
+  },
+  {
+   "areaId": "setup",
+   "baseline": null,
+   "target": "s2",
+   "itemId": "setup-1"
+  },
+  {
+   "areaId": "setup",
+   "baseline": "s3",
+   "target": "s3",
+   "itemId": "setup-3"
+  },
+  {
+   "areaId": "setup",
+   "baseline": null,
+   "target": "s4",
+   "itemId": "setup-3"
+  },
+  {
+   "areaId": "setup",
+   "baseline": "s4",
+   "target": null,
+   "itemId": "setup-4"
+  },
+  {
+   "areaId": "setup",
+   "baseline": "s5",
+   "target": null,
+   "itemId": "setup-3"
+  },
+  {
+   "areaId": "setup",
+   "baseline": "s6",
+   "target": "s5",
+   "itemId": "setup-8"
+  },
+  {
+   "areaId": "setup",
+   "baseline": "s7",
+   "target": "s6",
+   "itemId": "setup-2"
+  },
+  {
+   "areaId": "setup",
+   "baseline": null,
+   "target": "s7",
+   "itemId": "setup-9"
+  },
+  {
+   "areaId": "setup",
+   "baseline": "s8",
+   "target": null,
+   "itemId": "setup-10"
+  },
+  {
+   "areaId": "intake",
+   "baseline": "s1",
+   "target": "s1",
+   "itemId": "intake-3"
+  },
+  {
+   "areaId": "intake",
+   "baseline": "s2",
+   "target": "s2",
+   "itemId": "intake-1"
+  },
+  {
+   "areaId": "intake",
+   "baseline": null,
+   "target": "s2",
+   "itemId": "intake-2"
+  },
+  {
+   "areaId": "intake",
+   "baseline": "s3",
+   "target": "s3",
+   "itemId": "intake-5"
+  },
+  {
+   "areaId": "intake",
+   "baseline": "s4",
+   "target": null,
+   "itemId": "intake-4"
+  },
+  {
+   "areaId": "intake",
+   "baseline": null,
+   "target": "s4",
+   "itemId": "intake-5"
+  },
+  {
+   "areaId": "intake",
+   "baseline": "s5",
+   "target": null,
+   "itemId": "intake-8"
+  },
+  {
+   "areaId": "intake",
+   "baseline": null,
+   "target": "s5",
+   "itemId": "intake-3"
+  },
+  {
+   "areaId": "intake",
+   "baseline": "s6",
+   "target": null,
+   "itemId": "intake-7"
+  },
+  {
+   "areaId": "intake",
+   "baseline": "s7",
+   "target": "s6",
+   "itemId": "intake-6"
+  },
+  {
+   "areaId": "intake",
+   "baseline": null,
+   "target": "s7",
+   "itemId": "intake-9"
+  },
+  {
+   "areaId": "claim",
+   "baseline": null,
+   "target": "s1",
+   "itemId": "intake-3"
+  },
+  {
+   "areaId": "claim",
+   "baseline": "s1",
+   "target": "s5",
+   "itemId": "claim-4"
+  },
+  {
+   "areaId": "claim",
+   "baseline": "s2",
+   "target": null,
+   "itemId": "claim-4"
+  },
+  {
+   "areaId": "claim",
+   "baseline": "s3",
+   "target": "s2",
+   "itemId": "claim-1"
+  },
+  {
+   "areaId": "claim",
+   "baseline": "s4",
+   "target": "s3",
+   "itemId": "claim-2"
+  },
+  {
+   "areaId": "claim",
+   "baseline": null,
+   "target": "s4",
+   "itemId": "claim-7"
+  },
+  {
+   "areaId": "claim",
+   "baseline": "s5",
+   "target": "s6",
+   "itemId": "claim-8"
+  },
+  {
+   "areaId": "claim",
+   "baseline": "s6",
+   "target": null,
+   "itemId": "claim-3"
+  },
+  {
+   "areaId": "claim",
+   "baseline": "s7",
+   "target": "s7",
+   "itemId": "claim-8"
+  },
+  {
+   "areaId": "claim",
+   "baseline": "s8",
+   "target": null,
+   "itemId": "claim-3"
+  },
+  {
+   "areaId": "briefing",
+   "baseline": "s3",
+   "target": "s1",
+   "itemId": "briefing-2"
+  },
+  {
+   "areaId": "briefing",
+   "baseline": null,
+   "target": "s2",
+   "itemId": "briefing-1"
+  },
+  {
+   "areaId": "briefing",
+   "baseline": null,
+   "target": "s3",
+   "itemId": "briefing-2"
+  },
+  {
+   "areaId": "briefing",
+   "baseline": null,
+   "target": "s4",
+   "itemId": "briefing-3"
+  },
+  {
+   "areaId": "briefing",
+   "baseline": "s1",
+   "target": null,
+   "itemId": "briefing-6"
+  },
+  {
+   "areaId": "briefing",
+   "baseline": "s2",
+   "target": null,
+   "itemId": "briefing-12"
+  },
+  {
+   "areaId": "briefing",
+   "baseline": "s4",
+   "target": null,
+   "itemId": "briefing-11"
+  },
+  {
+   "areaId": "briefing",
+   "baseline": "s5",
+   "target": "s5",
+   "itemId": "briefing-1"
+  },
+  {
+   "areaId": "briefing",
+   "baseline": "s6",
+   "target": "s6",
+   "itemId": "briefing-11"
+  },
+  {
+   "areaId": "briefing",
+   "baseline": "s7",
+   "target": "s7",
+   "itemId": "briefing-7"
+  },
+  {
+   "areaId": "briefing",
+   "baseline": null,
+   "target": "s8",
+   "itemId": "briefing-9"
+  },
+  {
+   "areaId": "briefing",
+   "baseline": "s8",
+   "target": null,
+   "itemId": "steer-7"
+  },
+  {
+   "areaId": "build-end",
+   "baseline": null,
+   "target": "s1",
+   "itemId": "build-end-2"
+  },
+  {
+   "areaId": "build-end",
+   "baseline": "s1",
+   "target": "s2",
+   "itemId": "build-end-1"
+  },
+  {
+   "areaId": "build-end",
+   "baseline": "s2",
+   "target": "s3",
+   "itemId": "build-end-3"
+  },
+  {
+   "areaId": "build-end",
+   "baseline": null,
+   "target": "s4",
+   "itemId": "build-end-4"
+  },
+  {
+   "areaId": "build-end",
+   "baseline": "s3",
+   "target": null,
+   "itemId": "build-end-10"
+  },
+  {
+   "areaId": "build-end",
+   "baseline": "s4",
+   "target": "s5",
+   "itemId": "build-end-11"
+  },
+  {
+   "areaId": "build-end",
+   "baseline": "s5",
+   "target": null,
+   "itemId": "publish-1"
+  },
+  {
+   "areaId": "build-end",
+   "baseline": "s6",
+   "target": "s7",
+   "itemId": "build-end-5"
+  },
+  {
+   "areaId": "build-end",
+   "baseline": "s7",
+   "target": "s6",
+   "itemId": "build-end-8"
+  },
+  {
+   "areaId": "build-end",
+   "baseline": "s8",
+   "target": null,
+   "itemId": "build-end-4"
+  },
+  {
+   "areaId": "build-end",
+   "baseline": null,
+   "target": "s8",
+   "itemId": "build-end-7"
+  },
+  {
+   "areaId": "review",
+   "baseline": "s1",
+   "target": null,
+   "itemId": "review-7"
+  },
+  {
+   "areaId": "review",
+   "baseline": "s2",
+   "target": "s1",
+   "itemId": "review-1"
+  },
+  {
+   "areaId": "review",
+   "baseline": "s3",
+   "target": "s7",
+   "itemId": "review-6"
+  },
+  {
+   "areaId": "review",
+   "baseline": "s4",
+   "target": "s2",
+   "itemId": "briefing-4"
+  },
+  {
+   "areaId": "review",
+   "baseline": null,
+   "target": "s3",
+   "itemId": "review-5"
+  },
+  {
+   "areaId": "review",
+   "baseline": null,
+   "target": "s4",
+   "itemId": "review-10"
+  },
+  {
+   "areaId": "review",
+   "baseline": "s5",
+   "target": "s6",
+   "itemId": "review-2"
+  },
+  {
+   "areaId": "review",
+   "baseline": "s6",
+   "target": "s5",
+   "itemId": "review-2"
+  },
+  {
+   "areaId": "review",
+   "baseline": "s7",
+   "target": "s8",
+   "itemId": "review-3"
+  },
+  {
+   "areaId": "review",
+   "baseline": "s8",
+   "target": "s9",
+   "itemId": "review-9"
+  },
+  {
+   "areaId": "publish",
+   "baseline": "s1",
+   "target": null,
+   "itemId": "publish-1"
+  },
+  {
+   "areaId": "publish",
+   "baseline": "s2",
+   "target": "s1",
+   "itemId": "publish-12"
+  },
+  {
+   "areaId": "publish",
+   "baseline": null,
+   "target": "s2",
+   "itemId": "publish-9"
+  },
+  {
+   "areaId": "publish",
+   "baseline": "s3",
+   "target": "s3",
+   "itemId": "publish-2"
+  },
+  {
+   "areaId": "publish",
+   "baseline": "s4",
+   "target": null,
+   "itemId": "publish-11"
+  },
+  {
+   "areaId": "publish",
+   "baseline": "s5",
+   "target": "s4",
+   "itemId": "publish-4"
+  },
+  {
+   "areaId": "publish",
+   "baseline": "s6",
+   "target": "s5",
+   "itemId": "publish-6"
+  },
+  {
+   "areaId": "publish",
+   "baseline": "s7",
+   "target": "s6",
+   "itemId": "publish-5"
+  },
+  {
+   "areaId": "publish",
+   "baseline": null,
+   "target": "s7",
+   "itemId": "publish-3"
+  },
+  {
+   "areaId": "publish",
+   "baseline": "s8",
+   "target": "s8",
+   "itemId": "publish-13"
+  },
+  {
+   "areaId": "merge",
+   "baseline": "s1",
+   "target": null,
+   "itemId": "merge-2"
+  },
+  {
+   "areaId": "merge",
+   "baseline": "s2",
+   "target": "s1",
+   "itemId": "merge-1"
+  },
+  {
+   "areaId": "merge",
+   "baseline": "s3",
+   "target": null,
+   "itemId": "merge-3"
+  },
+  {
+   "areaId": "merge",
+   "baseline": null,
+   "target": "s2",
+   "itemId": "merge-4"
+  },
+  {
+   "areaId": "merge",
+   "baseline": "s4",
+   "target": null,
+   "itemId": "merge-2"
+  },
+  {
+   "areaId": "merge",
+   "baseline": "s5",
+   "target": "s3",
+   "itemId": "merge-2"
+  },
+  {
+   "areaId": "merge",
+   "baseline": null,
+   "target": "s4",
+   "itemId": "merge-5"
+  },
+  {
+   "areaId": "merge",
+   "baseline": "s6",
+   "target": "s6",
+   "itemId": "merge-7"
+  },
+  {
+   "areaId": "merge",
+   "baseline": "s7",
+   "target": "s5",
+   "itemId": "merge-4"
+  },
+  {
+   "areaId": "multi-repo",
+   "baseline": "s1",
+   "target": "s2",
+   "itemId": "multi-repo-7"
+  },
+  {
+   "areaId": "multi-repo",
+   "baseline": null,
+   "target": "s1",
+   "itemId": "multi-repo-1"
+  },
+  {
+   "areaId": "multi-repo",
+   "baseline": "s2",
+   "target": null,
+   "itemId": "multi-repo-8"
+  },
+  {
+   "areaId": "multi-repo",
+   "baseline": "s3",
+   "target": null,
+   "itemId": "multi-repo-2"
+  },
+  {
+   "areaId": "multi-repo",
+   "baseline": "s4",
+   "target": "s3",
+   "itemId": "multi-repo-1"
+  },
+  {
+   "areaId": "multi-repo",
+   "baseline": null,
+   "target": "s4",
+   "itemId": "multi-repo-4"
+  },
+  {
+   "areaId": "multi-repo",
+   "baseline": null,
+   "target": "s5",
+   "itemId": "multi-repo-3"
+  },
+  {
+   "areaId": "multi-repo",
+   "baseline": "s5",
+   "target": "s6",
+   "itemId": "multi-repo-3"
+  },
+  {
+   "areaId": "multi-repo",
+   "baseline": null,
+   "target": "s7",
+   "itemId": "multi-repo-6"
+  },
+  {
+   "areaId": "multi-repo",
+   "baseline": null,
+   "target": "s8",
+   "itemId": "multi-repo-3"
+  },
+  {
+   "areaId": "steer",
+   "baseline": "s1",
+   "target": "s1",
+   "itemId": "steer-1"
+  },
+  {
+   "areaId": "steer",
+   "baseline": "s2",
+   "target": "s2",
+   "itemId": "steer-9"
+  },
+  {
+   "areaId": "steer",
+   "baseline": "s3",
+   "target": "s4",
+   "itemId": "steer-8"
+  },
+  {
+   "areaId": "steer",
+   "baseline": "s4",
+   "target": "s3",
+   "itemId": "steer-7"
+  },
+  {
+   "areaId": "steer",
+   "baseline": "s5",
+   "target": null,
+   "itemId": "steer-9"
+  },
+  {
+   "areaId": "steer",
+   "baseline": "s6",
+   "target": "s5",
+   "itemId": "steer-1"
+  },
+  {
+   "areaId": "steer",
+   "baseline": null,
+   "target": "s6",
+   "itemId": "steer-6"
+  },
+  {
+   "areaId": "steer",
+   "baseline": "s7",
+   "target": "s7",
+   "itemId": "steer-4"
+  },
+  {
+   "areaId": "recover",
+   "baseline": null,
+   "target": "s1",
+   "itemId": "recover-1"
+  },
+  {
+   "areaId": "recover",
+   "baseline": "s1",
+   "target": "s2",
+   "itemId": "recover-2"
+  },
+  {
+   "areaId": "recover",
+   "baseline": null,
+   "target": "s3",
+   "itemId": "recover-1"
+  },
+  {
+   "areaId": "recover",
+   "baseline": null,
+   "target": "s4",
+   "itemId": "recover-7"
+  },
+  {
+   "areaId": "recover",
+   "baseline": null,
+   "target": "s5",
+   "itemId": "recover-8"
+  },
+  {
+   "areaId": "recover",
+   "baseline": "s2",
+   "target": "s6",
+   "itemId": "recover-3"
+  },
+  {
+   "areaId": "recover",
+   "baseline": "s3",
+   "target": null,
+   "itemId": "recover-5"
+  },
+  {
+   "areaId": "recover",
+   "baseline": "s4",
+   "target": null,
+   "itemId": "recover-10"
+  },
+  {
+   "areaId": "recover",
+   "baseline": "s5",
+   "target": null,
+   "itemId": "recover-4"
+  },
+  {
+   "areaId": "recover",
+   "baseline": "s6",
+   "target": "s7",
+   "itemId": "recover-4"
+  },
+  {
+   "areaId": "recover",
+   "baseline": "s7",
+   "target": null,
+   "itemId": "recover-11"
+  },
+  {
+   "areaId": "see",
+   "baseline": "s1",
+   "target": "s1",
+   "itemId": "see-5"
+  },
+  {
+   "areaId": "see",
+   "baseline": "s2",
+   "target": "s2",
+   "itemId": "see-1"
+  },
+  {
+   "areaId": "see",
+   "baseline": "s3",
+   "target": "s3",
+   "itemId": "see-5"
+  },
+  {
+   "areaId": "see",
+   "baseline": "s4",
+   "target": null,
+   "itemId": "see-3"
+  },
+  {
+   "areaId": "see",
+   "baseline": "s5",
+   "target": null,
+   "itemId": "see-4"
+  },
+  {
+   "areaId": "see",
+   "baseline": "s6",
+   "target": "s4",
+   "itemId": "see-3"
+  },
+  {
+   "areaId": "see",
+   "baseline": null,
+   "target": "s5",
+   "itemId": "see-2"
+  },
+  {
+   "areaId": "see",
+   "baseline": null,
+   "target": "s6",
+   "itemId": "see-10"
+  },
+  {
+   "areaId": "see",
+   "baseline": "s7",
+   "target": null,
+   "itemId": "see-9"
+  }
+ ],
+ "items": [
+  {
+   "id": "setup-1",
+   "areaId": "setup",
+   "title": "A machine with no config",
+   "verdict": "deviate",
+   "baselineBehaviour": "setup::setup-1",
+   "targetBehaviour": "setup::setup-1",
+   "baselineRuleIds": [
+    "L-setup-1",
+    "L-setup-2"
+   ],
+   "targetRuleIds": [
+    "F-setup-1",
+    "F-setup-2"
+   ],
+   "stance": "does-not-fit",
+   "basis": "inferred",
+   "impact": "Limen writes the first config itself; here the dev writes it by hand from an example. Only a first-time user notices.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-setup-2, F-setup-2",
+    "lowConfidence": false
+   }
+  },
+  {
+   "id": "setup-2",
+   "areaId": "setup",
+   "title": "A typo in the machine config while work runs",
+   "verdict": "deviate",
+   "baselineBehaviour": "setup::setup-2",
+   "targetBehaviour": "setup::setup-2",
+   "baselineRuleIds": [
+    "L-setup-3",
+    "L-setup-4"
+   ],
+   "targetRuleIds": [
+    "F-setup-3",
+    "F-setup-4"
+   ],
+   "stance": "worth-mirroring",
+   "basis": "unexplained",
+   "impact": "Limen keeps the last good config. Here everything on the machine halts, and running agents lose their time limits until the typo is fixed. Only the watch log says so.",
+   "risk": {
+    "level": "medium",
+    "evidence": "L-setup-4, F-setup-4",
+    "lowConfidence": false
+   },
+   "options": [
+    {
+     "label": "Keep the last good config, and say so once",
+     "tradeoff": "A few lines in the watch; work and time limits go on.",
+     "recommended": true
+    },
+    {
+     "label": "Halt, but still enforce time limits",
+     "tradeoff": "Agents cannot run away, but all work waits."
+    },
+    {
+     "label": "Leave it",
+     "tradeoff": "A typo stops every project until somebody reads the log."
+    }
+   ]
+  },
+  {
+   "id": "setup-3",
+   "areaId": "setup",
+   "title": "Connecting a repo",
+   "verdict": "deviate",
+   "baselineBehaviour": "setup::setup-3",
+   "targetBehaviour": "setup::setup-3",
+   "baselineRuleIds": [
+    "L-setup-6",
+    "L-setup-7",
+    "L-setup-8"
+   ],
+   "targetRuleIds": [
+    "F-setup-5",
+    "F-setup-2"
+   ],
+   "stance": "worth-mirroring",
+   "basis": "decided",
+   "impact": "Limen opens a setup pull request and makes the labels. Here the dev commits the config and makes the label by hand.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-setup-7, F-setup-2",
+    "lowConfidence": false
+   },
+   "source": "docs/architecture.md, Build order 5: `repo add` with its setup PR is planned, not there yet"
+  },
+  {
+   "id": "setup-4",
+   "areaId": "setup",
+   "title": "A broken repo config on the default branch",
+   "verdict": "deviate",
+   "baselineBehaviour": "setup::setup-4",
+   "targetBehaviour": "setup::setup-4",
+   "baselineRuleIds": [
+    "L-setup-9"
+   ],
+   "targetRuleIds": [
+    "F-setup-6",
+    "F-setup-7"
+   ],
+   "stance": "does-not-fit",
+   "basis": "unexplained",
+   "impact": "Limen goes on with default rules and only lets the owner merge. Here work in that repo pauses, and nothing on the issue or in status says why.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-setup-9, F-setup-6",
+    "lowConfidence": false
+   },
+   "options": [
+    {
+     "label": "Pause as now, and show it in `flywheel status`",
+     "tradeoff": "Safe, and the dev finds the reason where they look.",
+     "recommended": true
+    },
+    {
+     "label": "Go on with the last good config",
+     "tradeoff": "Work continues under rules that somebody just changed."
+    },
+    {
+     "label": "Leave it",
+     "tradeoff": "The reason stays in the watch log only."
+    }
+   ]
+  },
+  {
+   "id": "setup-5",
+   "areaId": "setup",
+   "title": "Under whose name the system writes",
+   "verdict": "deviate",
+   "baselineBehaviour": "setup::setup-5",
+   "targetBehaviour": "setup::setup-5",
+   "baselineRuleIds": [
+    "L-setup-12",
+    "L-setup-13"
+   ],
+   "targetRuleIds": [
+    "F-setup-8"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "Limen writes as two GitHub Apps of its own. Here everything is written as the dev. In a client repo that is wanted. The price: GitHub does not notify you of your own comments, and you cannot approve your own PR.",
+   "risk": {
+    "level": "medium",
+    "evidence": "L-setup-12, F-setup-8, F-see-7",
+    "lowConfidence": false
+   },
+   "source": "docs/architecture.md, On GitHub: Flywheel posts as the dev"
+  },
+  {
+   "id": "setup-6",
+   "areaId": "setup",
+   "title": "A login that is missing or refused",
+   "verdict": "deviate",
+   "baselineBehaviour": "setup::setup-6",
+   "targetBehaviour": "setup::setup-6",
+   "baselineRuleIds": [
+    "L-setup-12",
+    "L-setup-14",
+    "L-setup-15"
+   ],
+   "targetRuleIds": [
+    "F-setup-9",
+    "F-setup-10",
+    "F-setup-11"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "Limen does not start or skips the repo. Here the step waits and is tried again without cost.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-setup-12, L-setup-14, F-setup-9",
+    "lowConfidence": false
+   },
+   "source": "ADR 4: unreachable, which includes an expired login, waits as long as it takes"
+  },
+  {
+   "id": "setup-7",
+   "areaId": "setup",
+   "title": "Choosing model and engine",
+   "verdict": "deviate",
+   "baselineBehaviour": "setup::setup-7",
+   "targetBehaviour": "setup::setup-7",
+   "baselineRuleIds": [
+    "L-setup-16",
+    "L-setup-5"
+   ],
+   "targetRuleIds": [
+    "F-setup-12",
+    "F-setup-13"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "Limen has one model per machine, on Pi. Here each repo names executors per role, and the reviewer runs on another one than the builder.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-setup-16, F-setup-12",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, Executors and runners"
+  },
+  {
+   "id": "setup-8",
+   "areaId": "setup",
+   "title": "Asking whether everything is set up",
+   "verdict": "deviate",
+   "baselineBehaviour": "setup::setup-8",
+   "targetBehaviour": "setup::setup-8",
+   "baselineRuleIds": [
+    "L-setup-17"
+   ],
+   "targetRuleIds": [
+    "F-setup-14",
+    "F-setup-15"
+   ],
+   "stance": "worth-mirroring",
+   "basis": "unexplained",
+   "impact": "Neither tries the model by default, but Limen can on request. Here an expired Claude login looks fine in the doctor, and then costs every story its retries.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-setup-17, F-setup-15",
+    "lowConfidence": false
+   },
+   "options": [
+    {
+     "label": "Add a flag that makes one tiny model call per executor",
+     "tradeoff": "Finds a dead login before the night; costs a few tokens.",
+     "recommended": true
+    },
+    {
+     "label": "Leave it",
+     "tradeoff": "The first lost run tells."
+    }
+   ]
+  },
+  {
+   "id": "setup-9",
+   "areaId": "setup",
+   "title": "Changing a repo's config while work goes on",
+   "verdict": "deviate",
+   "baselineBehaviour": "setup::setup-9",
+   "targetBehaviour": "setup::setup-9",
+   "baselineRuleIds": [
+    "L-setup-10",
+    "L-setup-11"
+   ],
+   "targetRuleIds": [
+    "F-setup-16",
+    "F-setup-17"
+   ],
+   "stance": "does-not-fit",
+   "basis": "inferred",
+   "impact": "Models, checks and time limits count from the next run on both sides. Here retry and review budgets stay as they were when the story opened.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-setup-10, F-setup-17",
+    "lowConfidence": false
+   }
+  },
+  {
+   "id": "setup-10",
+   "areaId": "setup",
+   "title": "Updating the system itself",
+   "verdict": "dropped",
+   "baselineBehaviour": "setup::setup-10",
+   "baselineRuleIds": [
+    "L-setup-18"
+   ],
+   "targetRuleIds": [
+    "F-setup-18"
+   ],
+   "stance": "worth-mirroring",
+   "basis": "unexplained",
+   "impact": "Limen has an update command that goes back by itself when the new version does not hold. Here you update the source folder: the running watch keeps old code while agents already get new prompts and commands.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-setup-18, F-setup-18",
+    "lowConfidence": false
+   },
+   "options": [
+    {
+     "label": "Let the watch notice new source and say \"restart me\"",
+     "tradeoff": "Small, and ends the silent mix of versions.",
+     "recommended": true
+    },
+    {
+     "label": "Build an update command with a way back",
+     "tradeoff": "Right once others use Flywheel; early for one dev."
+    },
+    {
+     "label": "Leave it",
+     "tradeoff": "Works if you remember to restart."
+    }
+   ]
+  },
+  {
+   "id": "setup-11",
+   "areaId": "setup",
+   "title": "Changing the machine config while the watch runs",
+   "verdict": "deviate",
+   "baselineBehaviour": "setup::setup-11",
+   "baselineRuleIds": [
+    "L-setup-4",
+    "L-setup-5"
+   ],
+   "targetRuleIds": [
+    "F-setup-16"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "Limen needs a restart for most fields. Here everything counts from the next pass.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-setup-5, F-setup-16",
+    "lowConfidence": false
+   },
+   "source": "docs/architecture.md, From issue to story: configs are read again on every pass"
+  },
+  {
+   "id": "setup-11b",
+   "areaId": "setup",
+   "title": "A repo with no checks listed",
+   "verdict": "new",
+   "targetBehaviour": "setup::setup-11",
+   "baselineRuleIds": [],
+   "targetRuleIds": [
+    "F-setup-14"
+   ],
+   "stance": "does-not-fit",
+   "basis": "inferred",
+   "impact": "The doctor calls it wrong, because a builder could then finish with broken code. Limen has no list of checks to look at.",
+   "risk": {
+    "level": "low",
+    "evidence": "F-setup-14",
+    "lowConfidence": false
+   }
+  },
+  {
+   "id": "intake-1",
+   "areaId": "intake",
+   "title": "Handing over a ready issue with a label",
+   "verdict": "mirror",
+   "baselineBehaviour": "intake::intake-1",
+   "targetBehaviour": "intake::intake-1",
+   "baselineRuleIds": [
+    "L-intake-1"
+   ],
+   "targetRuleIds": [
+    "F-intake-1"
+   ]
+  },
+  {
+   "id": "intake-2",
+   "areaId": "intake",
+   "title": "Handing over an issue by command",
+   "verdict": "new",
+   "targetBehaviour": "intake::intake-2",
+   "baselineRuleIds": [],
+   "targetRuleIds": [
+    "F-intake-2",
+    "F-intake-3"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "`flywheel run 42` works without a label.",
+   "risk": {
+    "level": "low",
+    "evidence": "F-intake-2",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, Trigger"
+  },
+  {
+   "id": "intake-3",
+   "areaId": "intake",
+   "title": "An issue whose task is not good enough",
+   "verdict": "deviate",
+   "baselineBehaviour": "intake::intake-3",
+   "targetBehaviour": "intake::intake-3",
+   "baselineRuleIds": [
+    "L-intake-6"
+   ],
+   "targetRuleIds": [
+    "F-intake-5",
+    "F-intake-6",
+    "F-intake-7"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "Limen starts on any text, even an empty one. Here nothing starts until a written spec passes a check, and one comment lists all that is wrong. It costs the writing, and saves whole builds of a misread issue.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-intake-6, F-intake-5, F-intake-6",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, Spec"
+  },
+  {
+   "id": "intake-4",
+   "areaId": "intake",
+   "title": "Text by strangers",
+   "verdict": "deviate",
+   "baselineBehaviour": "intake::intake-4",
+   "targetBehaviour": "intake::intake-4",
+   "baselineRuleIds": [
+    "L-intake-7",
+    "L-intake-8",
+    "L-intake-9",
+    "L-intake-10"
+   ],
+   "targetRuleIds": [
+    "F-intake-8",
+    "F-intake-9",
+    "F-briefing-2",
+    "F-briefing-19"
+   ],
+   "stance": "worth-mirroring",
+   "basis": "unexplained",
+   "impact": "Neither lets a stranger start work. But Limen does not serve public repos unless their owner is pinned, and filters comments. Here the agent reads the issue with all its comments itself. On a public repo a stranger's comment is then read by an agent that can reach your logins.",
+   "risk": {
+    "level": "medium",
+    "evidence": "L-intake-8, L-intake-10, F-briefing-2, F-briefing-19",
+    "lowConfidence": false
+   },
+   "options": [
+    {
+     "label": "Refuse a public home unless its config allows it",
+     "tradeoff": "One API field; closes the hole where it matters.",
+     "recommended": true
+    },
+    {
+     "label": "Give agents only the comments of trusted people",
+     "tradeoff": "Also covers private repos with many members; the agent loses `gh issue view`."
+    },
+    {
+     "label": "Leave it",
+     "tradeoff": "Fine while every home is private."
+    }
+   ]
+  },
+  {
+   "id": "intake-5",
+   "areaId": "intake",
+   "title": "An issue that is closed",
+   "verdict": "mirror",
+   "baselineBehaviour": "intake::intake-5",
+   "targetBehaviour": "intake::intake-5",
+   "baselineRuleIds": [
+    "L-intake-11"
+   ],
+   "targetRuleIds": [
+    "F-intake-10"
+   ]
+  },
+  {
+   "id": "intake-6",
+   "areaId": "intake",
+   "title": "Choosing the machine or model per issue",
+   "verdict": "dropped",
+   "baselineBehaviour": "intake::intake-6",
+   "baselineRuleIds": [
+    "L-intake-2",
+    "L-intake-3"
+   ],
+   "targetRuleIds": [
+    "F-intake-11"
+   ],
+   "stance": "does-not-fit",
+   "basis": "inferred",
+   "impact": "Limen's label names the machine. Here the repo config decides for all issues. You notice only with two machines or a one-off hard issue.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-intake-2, F-intake-11",
+    "lowConfidence": false
+   }
+  },
+  {
+   "id": "intake-7",
+   "areaId": "intake",
+   "title": "Asking for or waiving a review at hand-over",
+   "verdict": "dropped",
+   "baselineBehaviour": "intake::intake-7",
+   "baselineRuleIds": [
+    "L-intake-15",
+    "L-intake-16"
+   ],
+   "targetRuleIds": [
+    "F-intake-12"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "Limen has `review` and `fast` labels. Here every story is reviewed, unless the builder shows on its first pass that the change is tiny.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-intake-15, L-intake-16, F-intake-12",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, Ready-fast and nothing-to-do"
+  },
+  {
+   "id": "intake-8",
+   "areaId": "intake",
+   "title": "A comment on an issue nobody works on",
+   "verdict": "deviate",
+   "baselineBehaviour": "intake::intake-8",
+   "targetBehaviour": "intake::intake-8",
+   "baselineRuleIds": [
+    "L-intake-12",
+    "L-intake-13",
+    "L-intake-14"
+   ],
+   "targetRuleIds": [
+    "F-intake-9"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "In Limen any comment by a writer on a labelled issue starts a run, even a question to a colleague. Here comments start nothing.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-intake-12, F-intake-9",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, Trigger: a run starts by command or by label"
+  },
+  {
+   "id": "intake-9",
+   "areaId": "intake",
+   "title": "Handing over an issue a second time",
+   "verdict": "deviate",
+   "baselineBehaviour": "intake::intake-9",
+   "targetBehaviour": "intake::intake-9",
+   "baselineRuleIds": [
+    "L-intake-17",
+    "L-intake-18"
+   ],
+   "targetRuleIds": [
+    "F-intake-13",
+    "F-intake-14",
+    "F-merge-15"
+   ],
+   "stance": "does-not-fit",
+   "basis": "inferred",
+   "impact": "Here the label starts a second story on its own branch. In Limen the label does nothing the second time; a comment does it.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-intake-17, F-intake-13",
+    "lowConfidence": false
+   }
+  },
+  {
+   "id": "intake-10",
+   "areaId": "intake",
+   "title": "Labels that contradict each other",
+   "verdict": "dropped",
+   "baselineBehaviour": "intake::intake-10",
+   "baselineRuleIds": [
+    "L-intake-4"
+   ],
+   "targetRuleIds": [
+    "F-intake-1"
+   ],
+   "stance": "does-not-fit",
+   "basis": "inferred",
+   "impact": "There is one label here, so nothing can contradict.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-intake-4",
+    "lowConfidence": false
+   }
+  },
+  {
+   "id": "intake-10b",
+   "areaId": "intake",
+   "title": "A spec changed after hand-over",
+   "verdict": "new",
+   "targetBehaviour": "intake::intake-10",
+   "baselineRuleIds": [],
+   "targetRuleIds": [
+    "F-intake-15"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "The spec counts as it was when the story opened, until the story stops and you go on. A push in between is ignored without a word.",
+   "risk": {
+    "level": "low",
+    "evidence": "F-intake-15",
+    "lowConfidence": false
+   },
+   "source": "docs/architecture.md, From issue to story"
+  },
+  {
+   "id": "intake-11",
+   "areaId": "intake",
+   "title": "Taking the label off while work goes on",
+   "verdict": "new",
+   "targetBehaviour": "intake::intake-11",
+   "baselineRuleIds": [],
+   "targetRuleIds": [
+    "F-intake-16"
+   ],
+   "stance": "does-not-fit",
+   "basis": "inferred",
+   "impact": "Nothing happens, which may surprise: it looks like a way to stop. See \"Stopping a live run\".",
+   "risk": {
+    "level": "low",
+    "evidence": "F-intake-16",
+    "lowConfidence": false
+   }
+  },
+  {
+   "id": "claim-1",
+   "areaId": "claim",
+   "title": "Claiming an issue with a Git ref",
+   "verdict": "mirror",
+   "baselineBehaviour": "claim::claim-1",
+   "targetBehaviour": "claim::claim-1",
+   "baselineRuleIds": [
+    "L-claim-1",
+    "L-claim-2",
+    "L-claim-3"
+   ],
+   "targetRuleIds": [
+    "F-claim-1",
+    "F-claim-2"
+   ]
+  },
+  {
+   "id": "claim-2",
+   "areaId": "claim",
+   "title": "An issue another machine works on",
+   "verdict": "mirror",
+   "baselineBehaviour": "claim::claim-2",
+   "targetBehaviour": "claim::claim-2",
+   "baselineRuleIds": [
+    "L-claim-4",
+    "L-claim-5"
+   ],
+   "targetRuleIds": [
+    "F-claim-3"
+   ]
+  },
+  {
+   "id": "claim-3",
+   "areaId": "claim",
+   "title": "The machine that holds an issue is gone",
+   "verdict": "deviate",
+   "baselineBehaviour": "claim::claim-3",
+   "targetBehaviour": "claim::claim-3",
+   "baselineRuleIds": [
+    "L-claim-6",
+    "L-claim-7"
+   ],
+   "targetRuleIds": [
+    "F-claim-4",
+    "F-claim-5",
+    "F-recover-20"
+   ],
+   "stance": "worth-mirroring",
+   "basis": "unexplained",
+   "impact": "Limen's claim runs out after 5 minutes and any machine takes over. Here the lock never runs out, and its owner is a random name. You would have to find and delete a hidden Git ref by hand.",
+   "risk": {
+    "level": "medium",
+    "evidence": "L-claim-6, F-claim-4, F-claim-2",
+    "lowConfidence": false
+   },
+   "options": [
+    {
+     "label": "Add `flywheel unlock <issue>`, and have the doctor list old locks",
+     "tradeoff": "Simple and safe; a person decides that the machine is really gone.",
+     "recommended": true
+    },
+    {
+     "label": "Give locks an end that the watch renews",
+     "tradeoff": "Hands-off, but another machine cannot continue: the journal and unpushed work are on the first."
+    },
+    {
+     "label": "Leave it",
+     "tradeoff": "Rare with one machine; painful when it happens."
+    }
+   ]
+  },
+  {
+   "id": "claim-4",
+   "areaId": "claim",
+   "title": "More work than room",
+   "verdict": "deviate",
+   "baselineBehaviour": "claim::claim-4",
+   "targetBehaviour": "claim::claim-4",
+   "baselineRuleIds": [
+    "L-claim-8",
+    "L-claim-9",
+    "L-claim-10",
+    "L-claim-11"
+   ],
+   "targetRuleIds": [
+    "F-claim-6",
+    "F-claim-7",
+    "F-claim-8",
+    "F-claim-9"
+   ],
+   "stance": "worth-mirroring",
+   "basis": "unexplained",
+   "impact": "Both queue and take the oldest first. The cap is 6 here and 2 there, which is decided. Not decided: here an issue is claimed also when there is no room, so a second idle machine cannot take it.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-claim-10, F-claim-8",
+    "lowConfidence": false
+   },
+   "options": [
+    {
+     "label": "Claim only when a run can start",
+     "tradeoff": "A second machine helps at once; one check before the lock.",
+     "recommended": true
+    },
+    {
+     "label": "Leave it",
+     "tradeoff": "No difference with one machine."
+    }
+   ]
+  },
+  {
+   "id": "claim-5",
+   "areaId": "claim",
+   "title": "Starting a second watch",
+   "verdict": "deviate",
+   "baselineBehaviour": "claim::claim-5",
+   "targetBehaviour": "claim::claim-5",
+   "baselineRuleIds": [
+    "L-claim-12"
+   ],
+   "targetRuleIds": [
+    "F-claim-10",
+    "F-claim-11"
+   ],
+   "stance": "worth-mirroring",
+   "basis": "unexplained",
+   "impact": "Both refuse. Here only the process number is compared, so after a crash another program with that number keeps the watch from starting. The start time is already compared for agents.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-claim-12, F-claim-11",
+    "lowConfidence": false
+   },
+   "options": [
+    {
+     "label": "Compare the start time too",
+     "tradeoff": "The code for it exists already.",
+     "recommended": true
+    },
+    {
+     "label": "Leave it",
+     "tradeoff": "Rare; the way out is to delete `watch.lock`."
+    }
+   ]
+  },
+  {
+   "id": "claim-6",
+   "areaId": "claim",
+   "title": "The disk runs full",
+   "verdict": "dropped",
+   "baselineBehaviour": "claim::claim-6",
+   "baselineRuleIds": [
+    "L-claim-13",
+    "L-claim-14",
+    "L-recover-20"
+   ],
+   "targetRuleIds": [
+    "F-claim-12"
+   ],
+   "stance": "worth-mirroring",
+   "basis": "unexplained",
+   "impact": "Limen starts nothing new when 5 percent of the disk or less is free. Here up to 6 agents build at once, each story with its own worktrees, and nobody looks. A full disk breaks builds, and possibly the journal of stories under way.",
+   "risk": {
+    "level": "medium",
+    "evidence": "L-claim-13, F-claim-12",
+    "lowConfidence": false
+   },
+   "options": [
+    {
+     "label": "Start nothing new below a limit, and say so in status",
+     "tradeoff": "About 20 lines; work under way goes on.",
+     "recommended": true
+    },
+    {
+     "label": "Only warn in the doctor",
+     "tradeoff": "Nobody runs the doctor at night."
+    },
+    {
+     "label": "Leave it",
+     "tradeoff": "A full disk is found by failing builds."
+    }
+   ]
+  },
+  {
+   "id": "claim-7",
+   "areaId": "claim",
+   "title": "Sharing the machine with other runs",
+   "verdict": "deviate",
+   "baselineBehaviour": "claim::claim-7",
+   "targetBehaviour": "claim::claim-7",
+   "baselineRuleIds": [
+    "L-claim-15",
+    "L-claim-16"
+   ],
+   "targetRuleIds": [
+    "F-claim-13",
+    "F-claim-14",
+    "F-claim-15"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "Here each story has its own block of 10 ports, which Limen lacks. In Limen each run has its own home folder, which is missing here.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-claim-15, L-claim-16, F-claim-13, F-claim-15",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, Guardrails: each worktree gets its own ports"
+  },
+  {
+   "id": "claim-8",
+   "areaId": "claim",
+   "title": "Giving a claim back",
+   "verdict": "deviate",
+   "baselineBehaviour": "claim::claim-8",
+   "targetBehaviour": "claim::claim-8",
+   "baselineRuleIds": [
+    "L-claim-17",
+    "L-claim-18"
+   ],
+   "targetRuleIds": [
+    "F-claim-16",
+    "F-claim-17"
+   ],
+   "stance": "does-not-fit",
+   "basis": "inferred",
+   "impact": "Limen claims per run, Flywheel per story. A story's state is on one machine here, so it could not move between runs anyway.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-claim-17, F-claim-16",
+    "lowConfidence": false
+   }
+  },
+  {
+   "id": "claim-9",
+   "areaId": "claim",
+   "title": "Stopping the watch while agents work",
+   "verdict": "mirror",
+   "baselineBehaviour": "claim::claim-9",
+   "baselineRuleIds": [
+    "L-claim-18"
+   ],
+   "targetRuleIds": [
+    "F-steer-5",
+    "F-recover-4"
+   ]
+  },
+  {
+   "id": "briefing-1",
+   "areaId": "briefing",
+   "title": "What a builder starts with",
+   "verdict": "deviate",
+   "baselineBehaviour": "briefing::briefing-1",
+   "targetBehaviour": "briefing::briefing-1",
+   "baselineRuleIds": [
+    "L-briefing-1",
+    "L-briefing-2",
+    "L-briefing-4",
+    "L-briefing-5",
+    "L-briefing-6"
+   ],
+   "targetRuleIds": [
+    "F-briefing-1",
+    "F-briefing-2",
+    "F-briefing-3"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "Limen pastes the task into the first message; here it names the files and the agent reads them.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-briefing-4, F-briefing-2",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, Briefing: first message, by reference"
+  },
+  {
+   "id": "briefing-2",
+   "areaId": "briefing",
+   "title": "Continuing or repairing earlier work",
+   "verdict": "deviate",
+   "baselineBehaviour": "briefing::briefing-2",
+   "targetBehaviour": "briefing::briefing-2",
+   "baselineRuleIds": [
+    "L-briefing-6",
+    "L-briefing-7",
+    "L-briefing-8",
+    "L-briefing-5"
+   ],
+   "targetRuleIds": [
+    "F-briefing-4",
+    "F-briefing-5",
+    "F-briefing-6",
+    "F-briefing-3",
+    "F-briefing-9"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "Here the next run works in the same folder and also finds work that was not committed. In a repair, code has already merged the base. In Limen the agent starts from a fresh clone and merges itself.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-briefing-6, L-briefing-8, F-briefing-4, F-briefing-6",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, PR: code merges the base into the branch, then a fresh builder resolves what is left"
+  },
+  {
+   "id": "briefing-3",
+   "areaId": "briefing",
+   "title": "Going on after an answer",
+   "verdict": "deviate",
+   "baselineBehaviour": "briefing::briefing-3",
+   "targetBehaviour": "briefing::briefing-3",
+   "baselineRuleIds": [
+    "L-briefing-9",
+    "L-briefing-6"
+   ],
+   "targetRuleIds": [
+    "F-briefing-7"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "Here the same session goes on and still knows all it knew. Limen starts anew, with question and answer in the message.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-briefing-9, F-briefing-7",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, Briefing rules: a session is resumed only after an answer"
+  },
+  {
+   "id": "briefing-4",
+   "areaId": "briefing",
+   "title": "Starting a review with a fresh pair of eyes",
+   "verdict": "mirror",
+   "baselineBehaviour": "briefing::briefing-4",
+   "targetBehaviour": "briefing::briefing-4",
+   "baselineRuleIds": [
+    "L-briefing-1",
+    "L-briefing-11",
+    "L-briefing-4"
+   ],
+   "targetRuleIds": [
+    "F-briefing-1",
+    "F-briefing-2",
+    "F-briefing-8"
+   ]
+  },
+  {
+   "id": "briefing-5",
+   "areaId": "briefing",
+   "title": "Reviewing again, and converging after two rejections",
+   "verdict": "mirror",
+   "baselineBehaviour": "briefing::briefing-5",
+   "targetBehaviour": "briefing::briefing-5",
+   "baselineRuleIds": [
+    "L-briefing-11",
+    "L-briefing-12"
+   ],
+   "targetRuleIds": [
+    "F-briefing-8",
+    "F-briefing-5",
+    "F-briefing-9"
+   ]
+  },
+  {
+   "id": "briefing-6",
+   "areaId": "briefing",
+   "title": "Whose rules the agents follow",
+   "verdict": "deviate",
+   "baselineBehaviour": "briefing::briefing-6",
+   "targetBehaviour": "briefing::briefing-6",
+   "baselineRuleIds": [
+    "L-briefing-2",
+    "L-briefing-3",
+    "L-briefing-1",
+    "L-briefing-20"
+   ],
+   "targetRuleIds": [
+    "F-briefing-10",
+    "F-briefing-11",
+    "F-briefing-12"
+   ],
+   "stance": "worth-mirroring",
+   "basis": "unexplained",
+   "impact": "Limen reads the rules from the default branch, so a change cannot rewrite the rules it is judged by. Here they are read from the story branch. The guard refuses plain edits of rule files, but not one made by a script, and `finish` does not look. The reviewer would then judge by the changed rules.",
+   "risk": {
+    "level": "high",
+    "evidence": "L-briefing-2, F-briefing-10, F-briefing-12",
+    "lowConfidence": false
+   },
+   "options": [
+    {
+     "label": "Have `finish` refuse work that changed a protected file, and read rules from the base",
+     "tradeoff": "Closes the gap where code already checks everything else.",
+     "recommended": true
+    },
+    {
+     "label": "Only the check in `finish`",
+     "tradeoff": "Smaller; a story meant to change the rules then needs a way round."
+    },
+    {
+     "label": "Leave it",
+     "tradeoff": "You may still see the change in the PR."
+    }
+   ]
+  },
+  {
+   "id": "briefing-7",
+   "areaId": "briefing",
+   "title": "Writing outside the workspace",
+   "verdict": "deviate",
+   "baselineBehaviour": "briefing::briefing-7",
+   "targetBehaviour": "briefing::briefing-7",
+   "baselineRuleIds": [
+    "L-briefing-13",
+    "L-briefing-14",
+    "L-briefing-15",
+    "L-briefing-16"
+   ],
+   "targetRuleIds": [
+    "F-briefing-11",
+    "F-briefing-13",
+    "F-briefing-14",
+    "F-briefing-15",
+    "F-briefing-12"
+   ],
+   "stance": "worth-mirroring",
+   "basis": "decided",
+   "impact": "Limen closes the agent in with the operating system. Here a guard reads each command, and a builder's script can still write anywhere you can. Known and written down as a later step.",
+   "risk": {
+    "level": "high",
+    "evidence": "L-briefing-14, F-briefing-14",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, Guardrails: hooks first, designed so an OS sandbox can replace it later; docs/architecture.md, the guard is a rule, not a sandbox"
+  },
+  {
+   "id": "briefing-8",
+   "areaId": "briefing",
+   "title": "Reaching the network: open on both sides",
+   "verdict": "mirror",
+   "baselineBehaviour": "briefing::briefing-8",
+   "targetBehaviour": "briefing::briefing-8",
+   "baselineRuleIds": [
+    "L-briefing-17"
+   ],
+   "targetRuleIds": [
+    "F-briefing-16"
+   ]
+  },
+  {
+   "id": "briefing-9",
+   "areaId": "briefing",
+   "title": "Finding the machine's credentials",
+   "verdict": "deviate",
+   "baselineBehaviour": "briefing::briefing-9",
+   "targetBehaviour": "briefing::briefing-9",
+   "baselineRuleIds": [
+    "L-briefing-18",
+    "L-briefing-16"
+   ],
+   "targetRuleIds": [
+    "F-briefing-17",
+    "F-briefing-18",
+    "F-briefing-19"
+   ],
+   "stance": "worth-mirroring",
+   "basis": "decided",
+   "impact": "Both take tokens out of the environment. Limen also hides your home folder. Here stored logins for GitHub, GitLab and SSH can be read by the agent, on an open network.",
+   "risk": {
+    "level": "high",
+    "evidence": "L-briefing-18, F-briefing-19",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, Guardrails: the machine's `gh` login still exists, so with hooks only this is a rule, not something enforced"
+  },
+  {
+   "id": "briefing-10",
+   "areaId": "briefing",
+   "title": "Pushing or commenting by itself",
+   "verdict": "deviate",
+   "baselineBehaviour": "briefing::briefing-10",
+   "targetBehaviour": "briefing::briefing-10",
+   "baselineRuleIds": [
+    "L-briefing-19",
+    "L-briefing-18"
+   ],
+   "targetRuleIds": [
+    "F-briefing-20",
+    "F-briefing-19"
+   ],
+   "stance": "worth-mirroring",
+   "basis": "decided",
+   "impact": "On both sides only code pushes. In Limen the agent has no login to do it with; here the command is refused, and a script could get round that.",
+   "risk": {
+    "level": "medium",
+    "evidence": "L-briefing-19, F-briefing-20",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, Guardrails"
+  },
+  {
+   "id": "briefing-11",
+   "areaId": "briefing",
+   "title": "Your own skills, plugins and memory in a run",
+   "verdict": "deviate",
+   "baselineBehaviour": "briefing::briefing-11",
+   "targetBehaviour": "briefing::briefing-11",
+   "baselineRuleIds": [
+    "L-briefing-21",
+    "L-briefing-22"
+   ],
+   "targetRuleIds": [
+    "F-briefing-22",
+    "F-briefing-21"
+   ],
+   "stance": "worth-mirroring",
+   "basis": "unexplained",
+   "impact": "Limen switches them off. Here every run loads your personal Claude settings, skills and memory. Results then depend on whose machine it is, runs cost more tokens, and a personal rule can work against the project. Your vision lists this as an open question.",
+   "risk": {
+    "level": "medium",
+    "evidence": "L-briefing-21, F-briefing-22",
+    "lowConfidence": true
+   },
+   "options": [
+    {
+     "label": "Off by default, with a switch per machine",
+     "tradeoff": "Same result on every machine. Whether checks or logins rely on your settings has to be tried live.",
+     "recommended": true
+    },
+    {
+     "label": "Per repo, in its config",
+     "tradeoff": "Flexible; one more thing to set."
+    },
+    {
+     "label": "Leave it on",
+     "tradeoff": "You keep your own helpers, and the differences."
+    }
+   ]
+  },
+  {
+   "id": "briefing-12",
+   "areaId": "briefing",
+   "title": "Keeping what one run learned",
+   "verdict": "deviate",
+   "baselineBehaviour": "briefing::briefing-12",
+   "targetBehaviour": "briefing::briefing-12",
+   "baselineRuleIds": [
+    "L-briefing-7",
+    "L-briefing-23",
+    "L-briefing-24",
+    "L-briefing-22"
+   ],
+   "targetRuleIds": [
+    "F-briefing-23",
+    "F-briefing-6",
+    "F-briefing-2"
+   ],
+   "stance": "worth-mirroring",
+   "basis": "decided",
+   "impact": "Both hand the last report to the next run. Limen can also attach approved knowledge pages. The learning loop is planned here.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-briefing-7, L-briefing-22, F-briefing-23",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, MVP, Later: the learning loop"
+  },
+  {
+   "id": "build-end-1",
+   "areaId": "build-end",
+   "title": "Finishing as ready",
+   "verdict": "deviate",
+   "baselineBehaviour": "build-end::build-end-1",
+   "targetBehaviour": "build-end::build-end-1",
+   "baselineRuleIds": [
+    "L-build-end-1",
+    "L-build-end-4",
+    "L-build-end-7",
+    "L-build-end-9",
+    "L-build-end-10"
+   ],
+   "targetRuleIds": [
+    "F-build-end-1",
+    "F-build-end-3",
+    "F-build-end-5",
+    "F-build-end-9",
+    "F-build-end-10",
+    "F-build-end-11"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "In Limen the PR opens and its checks judge the work. Here checks and proof come first, then a reviewer, and only then is anything pushed.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-build-end-7, F-build-end-3, F-build-end-11",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, Principles: evidence before PR; Agent commands"
+  },
+  {
+   "id": "build-end-2",
+   "areaId": "build-end",
+   "title": "Finishing without proof",
+   "verdict": "deviate",
+   "baselineBehaviour": "build-end::build-end-2",
+   "targetBehaviour": "build-end::build-end-2",
+   "baselineRuleIds": [
+    "L-build-end-5",
+    "L-build-end-4"
+   ],
+   "targetRuleIds": [
+    "F-build-end-5",
+    "F-build-end-6",
+    "F-build-end-7",
+    "F-build-end-8"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "Limen asks for none. Here `finish` is refused until each user story has a verdict with a file behind it.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-build-end-5, F-build-end-5",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, Evidence"
+  },
+  {
+   "id": "X-ready-with-fail",
+   "areaId": "build-end",
+   "title": "Finishing as ready with a story that failed",
+   "verdict": "new",
+   "baselineRuleIds": [
+    "L-build-end-5"
+   ],
+   "targetRuleIds": [
+    "F-build-end-7"
+   ],
+   "stance": "does-not-fit",
+   "basis": "unexplained",
+   "impact": "A builder may record \"fail\" for a story and still finish as ready. Nothing in code stops it. The reviewer may object, and the PR shows an unticked box.",
+   "risk": {
+    "level": "medium",
+    "evidence": "F-build-end-7",
+    "lowConfidence": false
+   },
+   "options": [
+    {
+     "label": "Refuse `ready` while a story is recorded as fail",
+     "tradeoff": "\"Person\" and \"unverified\" stay allowed; a real fail means blocked or continue.",
+     "recommended": true
+    },
+    {
+     "label": "Make it a blocking finding by itself",
+     "tradeoff": "Same effect one run later."
+    },
+    {
+     "label": "Leave it to reviewer and dev",
+     "tradeoff": "Relies on somebody noticing."
+    }
+   ]
+  },
+  {
+   "id": "build-end-3",
+   "areaId": "build-end",
+   "title": "Finishing with uncommitted changes",
+   "verdict": "deviate",
+   "baselineBehaviour": "build-end::build-end-3",
+   "targetBehaviour": "build-end::build-end-3",
+   "baselineRuleIds": [
+    "L-build-end-2",
+    "L-build-end-3"
+   ],
+   "targetRuleIds": [
+    "F-build-end-2",
+    "F-build-end-8"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "Both refuse for ready and continue. Here also for blocked and nothing-to-do.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-build-end-3, F-build-end-2",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, Agent commands: code refuses it while the git tree is dirty"
+  },
+  {
+   "id": "build-end-4",
+   "areaId": "build-end",
+   "title": "Finishing while the checks fail",
+   "verdict": "deviate",
+   "baselineBehaviour": "build-end::build-end-4",
+   "targetBehaviour": "build-end::build-end-4",
+   "baselineRuleIds": [
+    "L-build-end-5",
+    "L-build-end-6"
+   ],
+   "targetRuleIds": [
+    "F-build-end-3",
+    "F-build-end-4",
+    "F-build-end-8"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "Here `finish` runs the checks and refuses. Limen finds out on the PR and starts a repair.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-build-end-6, F-build-end-3",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, Agent commands"
+  },
+  {
+   "id": "build-end-5",
+   "areaId": "build-end",
+   "title": "Ready without review",
+   "verdict": "deviate",
+   "baselineBehaviour": "build-end::build-end-5",
+   "targetBehaviour": "build-end::build-end-5",
+   "baselineRuleIds": [
+    "L-build-end-12",
+    "L-build-end-8"
+   ],
+   "targetRuleIds": [
+    "F-build-end-12",
+    "F-build-end-13"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "In Limen such work can merge by itself. Here it only skips the review, on a first pass, and the PR says so.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-build-end-12, F-build-end-12, F-build-end-13",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, Ready-fast and nothing-to-do"
+  },
+  {
+   "id": "build-end-6",
+   "areaId": "build-end",
+   "title": "Handing unfinished work to a next run",
+   "verdict": "deviate",
+   "baselineBehaviour": "build-end::build-end-6",
+   "targetBehaviour": "build-end::build-end-6",
+   "baselineRuleIds": [
+    "L-build-end-2",
+    "L-build-end-13",
+    "L-build-end-14",
+    "L-build-end-15"
+   ],
+   "targetRuleIds": [
+    "F-build-end-14",
+    "F-build-end-9",
+    "F-build-end-2"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "The same idea with other limits: 3 times here, 8 runs of any kind in Limen.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-build-end-15, F-build-end-14",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, Continue"
+  },
+  {
+   "id": "build-end-7",
+   "areaId": "build-end",
+   "title": "Being blocked",
+   "verdict": "mirror",
+   "baselineBehaviour": "build-end::build-end-7",
+   "targetBehaviour": "build-end::build-end-7",
+   "baselineRuleIds": [
+    "L-build-end-16",
+    "L-build-end-17",
+    "L-build-end-3"
+   ],
+   "targetRuleIds": [
+    "F-build-end-15",
+    "F-build-end-2",
+    "F-build-end-10"
+   ]
+  },
+  {
+   "id": "build-end-8",
+   "areaId": "build-end",
+   "title": "Asking the dev",
+   "verdict": "deviate",
+   "baselineBehaviour": "build-end::build-end-8",
+   "targetBehaviour": "build-end::build-end-8",
+   "baselineRuleIds": [
+    "L-build-end-18",
+    "L-build-end-16",
+    "L-build-end-17"
+   ],
+   "targetRuleIds": [
+    "F-build-end-16",
+    "F-build-end-17",
+    "F-build-end-18"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "Limen has no question: the builder ends as blocked. Here `ask` pauses the run, and the answer goes on in the same session at no cost.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-build-end-18, F-build-end-16",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, Agent commands: ask"
+  },
+  {
+   "id": "build-end-9",
+   "areaId": "build-end",
+   "title": "Finding nothing to change",
+   "verdict": "mirror",
+   "baselineBehaviour": "build-end::build-end-9",
+   "targetBehaviour": "build-end::build-end-9",
+   "baselineRuleIds": [
+    "L-build-end-16",
+    "L-build-end-17",
+    "L-build-end-3"
+   ],
+   "targetRuleIds": [
+    "F-build-end-15",
+    "F-build-end-2"
+   ]
+  },
+  {
+   "id": "build-end-10",
+   "areaId": "build-end",
+   "title": "Stopping without telling the outcome",
+   "verdict": "deviate",
+   "baselineBehaviour": "build-end::build-end-10",
+   "targetBehaviour": "build-end::build-end-10",
+   "baselineRuleIds": [
+    "L-build-end-19",
+    "L-build-end-20"
+   ],
+   "targetRuleIds": [
+    "F-build-end-19",
+    "F-build-end-20"
+   ],
+   "stance": "worth-mirroring",
+   "basis": "unexplained",
+   "impact": "Limen reminds the agent once, and only then counts the run as dead. Here the run is lost at once, and a new one starts from the beginning, paid from 2 retries.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-build-end-19, F-build-end-19",
+    "lowConfidence": false
+   },
+   "options": [
+    {
+     "label": "Resume the session once with \"call finish\"",
+     "tradeoff": "Resuming exists already for answers; it may save a whole run.",
+     "recommended": true
+    },
+    {
+     "label": "Leave it",
+     "tradeoff": "It has not happened in the live runs so far."
+    }
+   ]
+  },
+  {
+   "id": "build-end-11",
+   "areaId": "build-end",
+   "title": "The text of the PR",
+   "verdict": "deviate",
+   "baselineBehaviour": "build-end::build-end-11",
+   "targetBehaviour": "build-end::build-end-11",
+   "baselineRuleIds": [
+    "L-build-end-7",
+    "L-build-end-9",
+    "L-build-end-10",
+    "L-build-end-11"
+   ],
+   "targetRuleIds": [
+    "F-build-end-21",
+    "F-build-end-22"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "In Limen it is a fixed sentence, with the report in a comment. Here the builder writes it to a form, and code adds the proof.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-build-end-7, F-build-end-21",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, PR"
+  },
+  {
+   "id": "review-1",
+   "areaId": "review",
+   "title": "Whether work is reviewed",
+   "verdict": "deviate",
+   "baselineBehaviour": "review::review-1",
+   "targetBehaviour": "review::review-1",
+   "baselineRuleIds": [
+    "L-review-1",
+    "L-review-2",
+    "L-review-3",
+    "L-review-4"
+   ],
+   "targetRuleIds": [
+    "F-review-1",
+    "F-review-2",
+    "F-review-3"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "In Limen review is off unless a label or rule asks. Here it is the normal case.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-review-1, F-review-1",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, Evidence: an independent reviewer checks the exact head commit"
+  },
+  {
+   "id": "review-2",
+   "areaId": "review",
+   "title": "Who says \"approved\"",
+   "verdict": "deviate",
+   "baselineBehaviour": "review::review-2",
+   "targetBehaviour": "review::review-2",
+   "baselineRuleIds": [
+    "L-review-5",
+    "L-review-6"
+   ],
+   "targetRuleIds": [
+    "F-review-4",
+    "F-review-3",
+    "F-review-16"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "In Limen the reviewer decides and posts a real GitHub review. Here code works it out from the findings and writes it to a file and the issue.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-review-5, F-review-4",
+    "lowConfidence": false
+   },
+   "source": "ADR 7: the reviewer gives findings, never a verdict"
+  },
+  {
+   "id": "review-3",
+   "areaId": "review",
+   "title": "A finding that blocks goes back to a builder",
+   "verdict": "mirror",
+   "baselineBehaviour": "review::review-3",
+   "targetBehaviour": "review::review-3",
+   "baselineRuleIds": [
+    "L-review-5",
+    "L-review-6",
+    "L-review-7"
+   ],
+   "targetRuleIds": [
+    "F-review-5",
+    "F-review-4",
+    "F-review-6",
+    "F-review-16"
+   ]
+  },
+  {
+   "id": "review-4",
+   "areaId": "review",
+   "title": "A finding that does not block",
+   "verdict": "mirror",
+   "baselineBehaviour": "review::review-4",
+   "targetBehaviour": "review::review-4",
+   "baselineRuleIds": [
+    "L-review-8",
+    "L-review-5"
+   ],
+   "targetRuleIds": [
+    "F-review-7",
+    "F-review-5"
+   ]
+  },
+  {
+   "id": "review-5",
+   "areaId": "review",
+   "title": "Earlier findings in a later round",
+   "verdict": "deviate",
+   "baselineBehaviour": "review::review-5",
+   "targetBehaviour": "review::review-5",
+   "baselineRuleIds": [
+    "L-review-9",
+    "L-review-14"
+   ],
+   "targetRuleIds": [
+    "F-review-8"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "Here each finding keeps an id and must get a status. In Limen they are free text.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-review-9, F-review-8",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, Review"
+  },
+  {
+   "id": "review-6",
+   "areaId": "review",
+   "title": "Rounds that do not end",
+   "verdict": "deviate",
+   "baselineBehaviour": "review::review-6",
+   "targetBehaviour": "review::review-6",
+   "baselineRuleIds": [
+    "L-review-10",
+    "L-review-11",
+    "L-review-9"
+   ],
+   "targetRuleIds": [
+    "F-review-9",
+    "F-review-10"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "Limen asks the owner at the third rejection. Here it stops after 5 rounds, or when one finding stays open for 3.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-review-10, F-review-9, F-review-10",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, Review"
+  },
+  {
+   "id": "review-7",
+   "areaId": "review",
+   "title": "An approval when the head has moved",
+   "verdict": "deviate",
+   "baselineBehaviour": "review::review-7",
+   "targetBehaviour": "review::review-7",
+   "baselineRuleIds": [
+    "L-review-14",
+    "L-review-17"
+   ],
+   "targetRuleIds": [
+    "F-review-11",
+    "F-review-12",
+    "F-review-13"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "It never carries over on either side. Limen reviews the new head; here the story stops, because someone else has pushed.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-review-14, F-review-13",
+    "lowConfidence": false
+   },
+   "source": "ADR 6: a PR that stays at some other head stops the story"
+  },
+  {
+   "id": "review-8",
+   "areaId": "review",
+   "title": "A builder that disagrees",
+   "verdict": "deviate",
+   "baselineBehaviour": "review::review-8",
+   "targetBehaviour": "review::review-8",
+   "baselineRuleIds": [
+    "L-review-12",
+    "L-review-13"
+   ],
+   "targetRuleIds": [
+    "F-review-14",
+    "F-review-9",
+    "F-review-8"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "Here a reviewer looks again and can withdraw the finding. In Limen the owner is asked.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-review-12, F-review-14",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, Review: a finding can be withdrawn, with a reason"
+  },
+  {
+   "id": "review-9",
+   "areaId": "review",
+   "title": "You ask for changes on a finished PR",
+   "verdict": "deviate",
+   "baselineBehaviour": "review::review-9",
+   "targetBehaviour": "review::review-9",
+   "baselineRuleIds": [
+    "L-review-15",
+    "L-review-16",
+    "L-review-17",
+    "L-review-18"
+   ],
+   "targetRuleIds": [
+    "F-review-15",
+    "F-steer-7",
+    "F-steer-16"
+   ],
+   "stance": "worth-mirroring",
+   "basis": "unexplained",
+   "impact": "In Limen your \"request changes\" starts a builder. Here nobody reads it. Comments are ignored too, and `flywheel run` says \"Already under way\". Once a PR is ready you can only merge it, close it, or fix it by hand, and a fix by hand stops the story.",
+   "risk": {
+    "level": "high",
+    "evidence": "L-review-16, F-review-15, F-steer-7, F-steer-16",
+    "lowConfidence": false
+   },
+   "options": [
+    {
+     "label": "Your \"request changes\" on the PR starts a builder, with your comments as findings",
+     "tradeoff": "Fits the review ledger. You may not be able to do this on your own PR, so it needs a second way, such as a marked comment.",
+     "recommended": true
+    },
+    {
+     "label": "`flywheel run <issue> --note \"…\"` sends it back",
+     "tradeoff": "Easy to build, but only from the machine."
+    },
+    {
+     "label": "Leave it",
+     "tradeoff": "Every wish after \"ready\" is work by hand."
+    }
+   ]
+  },
+  {
+   "id": "review-10",
+   "areaId": "review",
+   "title": "A reviewer without a usable result",
+   "verdict": "deviate",
+   "baselineBehaviour": "review::review-10",
+   "targetBehaviour": "review::review-10",
+   "baselineRuleIds": [
+    "L-review-19",
+    "L-review-20"
+   ],
+   "targetRuleIds": [
+    "F-review-17",
+    "F-review-18"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "Here a bad submission is refused at once and can be sent again. In Limen the owner is asked.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-review-20, F-review-17",
+    "lowConfidence": false
+   },
+   "source": "ADR 7: a run ends in one of four ways"
+  },
+  {
+   "id": "publish-1",
+   "areaId": "publish",
+   "title": "Pushing while a run still goes",
+   "verdict": "dropped",
+   "baselineBehaviour": "publish::publish-1",
+   "baselineRuleIds": [
+    "L-publish-1",
+    "L-publish-2",
+    "L-publish-3"
+   ],
+   "targetRuleIds": [
+    "F-publish-1"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "Limen pushes every minute. Here unreviewed work never leaves the machine, so if the machine is lost, so is the work since the last push.",
+   "risk": {
+    "level": "medium",
+    "evidence": "L-publish-1, F-publish-1",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, PR: after review passes, code pushes"
+  },
+  {
+   "id": "publish-2",
+   "areaId": "publish",
+   "title": "Opening the PR",
+   "verdict": "deviate",
+   "baselineBehaviour": "publish::publish-2",
+   "targetBehaviour": "publish::publish-2",
+   "baselineRuleIds": [
+    "L-publish-4",
+    "L-publish-5"
+   ],
+   "targetRuleIds": [
+    "F-publish-1",
+    "F-publish-2",
+    "F-publish-3",
+    "F-publish-4"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "A draft here, a normal PR in Limen.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-publish-5, F-publish-3",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, PR"
+  },
+  {
+   "id": "publish-3",
+   "areaId": "publish",
+   "title": "Telling that a PR is ready",
+   "verdict": "new",
+   "targetBehaviour": "publish::publish-3",
+   "baselineRuleIds": [],
+   "targetRuleIds": [
+    "F-publish-5"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "Taking off the draft is the signal. Limen gives none.",
+   "risk": {
+    "level": "low",
+    "evidence": "F-publish-5",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, PR: CI green, code marks the PR ready"
+  },
+  {
+   "id": "publish-4",
+   "areaId": "publish",
+   "title": "CI that takes long",
+   "verdict": "deviate",
+   "baselineBehaviour": "publish::publish-4",
+   "targetBehaviour": "publish::publish-4",
+   "baselineRuleIds": [
+    "L-publish-9",
+    "L-publish-10"
+   ],
+   "targetRuleIds": [
+    "F-publish-6",
+    "F-publish-7"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "Limen waits for ever. Here the story stops after 60 minutes.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-publish-9, F-publish-7",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, Guardrails: limits, the CI wait"
+  },
+  {
+   "id": "publish-5",
+   "areaId": "publish",
+   "title": "CI fails",
+   "verdict": "deviate",
+   "baselineBehaviour": "publish::publish-5",
+   "targetBehaviour": "publish::publish-5",
+   "baselineRuleIds": [
+    "L-publish-8",
+    "L-publish-12",
+    "L-publish-13",
+    "L-publish-14"
+   ],
+   "targetRuleIds": [
+    "F-publish-9",
+    "F-publish-10",
+    "F-publish-11"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "Both repair by themselves: here 2 tries shared with lost runs, in Limen 8 runs in all. Your vision also says that a failure the change did not cause goes to you at once. The code does not do that: it spends both tries.",
+   "risk": {
+    "level": "medium",
+    "evidence": "L-publish-13, F-publish-9, F-publish-10",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, PR; the part on failures not caused by the change is not built"
+  },
+  {
+   "id": "publish-6",
+   "areaId": "publish",
+   "title": "No CI at all",
+   "verdict": "deviate",
+   "baselineBehaviour": "publish::publish-6",
+   "targetBehaviour": "publish::publish-6",
+   "baselineRuleIds": [
+    "L-publish-10",
+    "L-publish-11"
+   ],
+   "targetRuleIds": [
+    "F-publish-8"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "In Limen no checks count as passed. Here the story stops after 10 minutes and says how to switch the wait off.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-publish-11, F-publish-8",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, Evidence: CI is green on the head commit"
+  },
+  {
+   "id": "publish-7",
+   "areaId": "publish",
+   "title": "A conflict with the base",
+   "verdict": "deviate",
+   "baselineBehaviour": "publish::publish-7",
+   "targetBehaviour": "publish::publish-7",
+   "baselineRuleIds": [
+    "L-publish-12",
+    "L-publish-13",
+    "L-publish-14"
+   ],
+   "targetRuleIds": [
+    "F-publish-9",
+    "F-publish-10",
+    "F-publish-11"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "Here code merges the base first and the builder gets the list of files. In Limen the agent merges.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-publish-14, F-publish-11",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, PR"
+  },
+  {
+   "id": "publish-8",
+   "areaId": "publish",
+   "title": "The base moves without a conflict",
+   "verdict": "mirror",
+   "baselineBehaviour": "publish::publish-8",
+   "targetBehaviour": "publish::publish-8",
+   "baselineRuleIds": [
+    "L-publish-15"
+   ],
+   "targetRuleIds": [
+    "F-publish-12"
+   ]
+  },
+  {
+   "id": "publish-9",
+   "areaId": "publish",
+   "title": "Somebody else's commits are never overwritten",
+   "verdict": "mirror",
+   "baselineBehaviour": "publish::publish-9",
+   "targetBehaviour": "publish::publish-9",
+   "baselineRuleIds": [
+    "L-publish-3",
+    "L-publish-16"
+   ],
+   "targetRuleIds": [
+    "F-publish-2",
+    "F-publish-13"
+   ]
+  },
+  {
+   "id": "publish-10",
+   "areaId": "publish",
+   "title": "A write whose answer got lost",
+   "verdict": "mirror",
+   "baselineBehaviour": "publish::publish-10",
+   "targetBehaviour": "publish::publish-10",
+   "baselineRuleIds": [
+    "L-publish-6"
+   ],
+   "targetRuleIds": [
+    "F-publish-14",
+    "F-publish-15"
+   ]
+  },
+  {
+   "id": "publish-11",
+   "areaId": "publish",
+   "title": "Comments on the issue as work goes on",
+   "verdict": "mirror",
+   "baselineBehaviour": "publish::publish-11",
+   "targetBehaviour": "publish::publish-11",
+   "baselineRuleIds": [
+    "L-publish-17"
+   ],
+   "targetRuleIds": [
+    "F-publish-16"
+   ]
+  },
+  {
+   "id": "publish-12",
+   "areaId": "publish",
+   "title": "Secrets in what is published",
+   "verdict": "dropped",
+   "baselineBehaviour": "publish::publish-12",
+   "baselineRuleIds": [
+    "L-publish-18"
+   ],
+   "targetRuleIds": [
+    "F-publish-17",
+    "F-briefing-19"
+   ],
+   "stance": "worth-mirroring",
+   "basis": "unexplained",
+   "impact": "Limen takes known secrets out of every report. Here nothing looks, in texts or in code. Agents can read your logins, and their logs and screenshots are committed as proof and pushed. One pasted token would be in the history of a repo, perhaps a client's.",
+   "risk": {
+    "level": "high",
+    "evidence": "L-publish-18, F-publish-17, F-briefing-19",
+    "lowConfidence": false
+   },
+   "options": [
+    {
+     "label": "Look for known token shapes and this machine's own tokens, where the client wall already looks",
+     "tradeoff": "One place sees every commit and PR text. It cannot see into images.",
+     "recommended": true
+    },
+    {
+     "label": "Only in comments and PR texts, as Limen does",
+     "tradeoff": "Smaller, but proof logs are the likelier leak."
+    },
+    {
+     "label": "Rely on GitHub's push protection",
+     "tradeoff": "Depends on the plan, and does not cover a client's GitLab."
+    }
+   ]
+  },
+  {
+   "id": "publish-13",
+   "areaId": "publish",
+   "title": "A write that is refused for good",
+   "verdict": "deviate",
+   "baselineBehaviour": "publish::publish-13",
+   "baselineRuleIds": [
+    "L-publish-7",
+    "L-publish-16",
+    "L-build-end-21"
+   ],
+   "targetRuleIds": [
+    "F-publish-14"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "Limen asks the owner at once and drops the claim. Here it is tried three times, then the story stops.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-publish-7, F-publish-14",
+    "lowConfidence": false
+   },
+   "source": "ADR 4: refused stops the story after three"
+  },
+  {
+   "id": "publish-13b",
+   "areaId": "publish",
+   "title": "Watching the PR after it is ready",
+   "verdict": "mirror",
+   "targetBehaviour": "publish::publish-13",
+   "baselineRuleIds": [
+    "L-publish-12"
+   ],
+   "targetRuleIds": [
+    "F-publish-18",
+    "F-publish-9"
+   ]
+  },
+  {
+   "id": "merge-1",
+   "areaId": "merge",
+   "title": "Merging the PR yourself",
+   "verdict": "deviate",
+   "baselineBehaviour": "merge::merge-1",
+   "targetBehaviour": "merge::merge-1",
+   "baselineRuleIds": [
+    "L-merge-16",
+    "L-merge-17",
+    "L-merge-2"
+   ],
+   "targetRuleIds": [
+    "F-merge-2"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "You can on both sides. Here status says READY FOR YOU TO MERGE; Limen tells nobody.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-merge-17, F-merge-2",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, Human checkpoints"
+  },
+  {
+   "id": "merge-2",
+   "areaId": "merge",
+   "title": "The system merges by itself",
+   "verdict": "dropped",
+   "baselineBehaviour": "merge::merge-2",
+   "baselineRuleIds": [
+    "L-merge-1",
+    "L-merge-3",
+    "L-merge-4",
+    "L-merge-6",
+    "L-merge-10",
+    "L-merge-11",
+    "L-merge-12"
+   ],
+   "targetRuleIds": [
+    "F-merge-1"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "Limen does by default, once the work is approved. Here never.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-merge-3, F-merge-1",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, Human checkpoints: a human always reviews and merges the PR"
+  },
+  {
+   "id": "merge-3",
+   "areaId": "merge",
+   "title": "Merges that need a person",
+   "verdict": "deviate",
+   "baselineBehaviour": "merge::merge-3",
+   "targetBehaviour": "merge::merge-3",
+   "baselineRuleIds": [
+    "L-merge-2",
+    "L-merge-5",
+    "L-merge-7",
+    "L-merge-8",
+    "L-merge-9",
+    "L-merge-18"
+   ],
+   "targetRuleIds": [
+    "F-merge-1",
+    "F-merge-3",
+    "F-merge-4"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "In Limen changes to the rules need you. Here every merge does.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-merge-8, F-merge-1",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, Human checkpoints"
+  },
+  {
+   "id": "merge-4",
+   "areaId": "merge",
+   "title": "Cleaning up after a merge",
+   "verdict": "deviate",
+   "baselineBehaviour": "merge::merge-4",
+   "targetBehaviour": "merge::merge-4",
+   "baselineRuleIds": [
+    "L-merge-13",
+    "L-merge-14"
+   ],
+   "targetRuleIds": [
+    "F-merge-5",
+    "F-merge-6",
+    "F-merge-7",
+    "F-merge-8",
+    "F-merge-9"
+   ],
+   "stance": "worth-mirroring",
+   "basis": "unexplained",
+   "impact": "Limen deletes the branch after its own merge. Here the spec branch goes, but the story branch `flywheel/…` stays in every repo, the client's too, unless the forge is set to delete it.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-merge-13, F-merge-8",
+    "lowConfidence": false
+   },
+   "options": [
+    {
+     "label": "Delete the story branch when it holds only what was merged",
+     "tradeoff": "The same careful delete is already used for the spec branch.",
+     "recommended": true
+    },
+    {
+     "label": "Leave it to the setting of each repo",
+     "tradeoff": "No code, but in a client's repo it is not your setting."
+    }
+   ]
+  },
+  {
+   "id": "merge-5",
+   "areaId": "merge",
+   "title": "Closing a PR without merging",
+   "verdict": "deviate",
+   "baselineBehaviour": "merge::merge-5",
+   "targetBehaviour": "merge::merge-5",
+   "baselineRuleIds": [
+    "L-merge-15"
+   ],
+   "targetRuleIds": [
+    "F-merge-10",
+    "F-merge-11",
+    "F-steer-20"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "Limen forgets it and leaves the issue open. Here it ends the story, or stops it when it was one of several PRs.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-merge-15, F-merge-10, F-merge-11",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, PR and In the hub pattern; ADR 5"
+  },
+  {
+   "id": "merge-6",
+   "areaId": "merge",
+   "title": "Merging before the system said ready",
+   "verdict": "mirror",
+   "baselineBehaviour": "merge::merge-6",
+   "targetBehaviour": "merge::merge-6",
+   "baselineRuleIds": [
+    "L-merge-16"
+   ],
+   "targetRuleIds": [
+    "F-merge-13"
+   ]
+  },
+  {
+   "id": "merge-7",
+   "areaId": "merge",
+   "title": "Closing the issue after the merge",
+   "verdict": "deviate",
+   "baselineBehaviour": "merge::merge-7",
+   "targetBehaviour": "merge::merge-7",
+   "baselineRuleIds": [
+    "L-merge-14"
+   ],
+   "targetRuleIds": [
+    "F-merge-14"
+   ],
+   "stance": "worth-mirroring",
+   "basis": "unexplained",
+   "impact": "Limen closes it when it is still open. Here only GitHub does, through \"Closes #n\", which works only for a merge into the default branch. With another base the issue stays open.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-merge-14, F-merge-14",
+    "lowConfidence": false
+   },
+   "options": [
+    {
+     "label": "Close it when it is still open after the merge",
+     "tradeoff": "One call, safe to repeat.",
+     "recommended": true
+    },
+    {
+     "label": "Leave it",
+     "tradeoff": "Right as long as every base is the default branch."
+    }
+   ]
+  },
+  {
+   "id": "multi-repo-1",
+   "areaId": "multi-repo",
+   "title": "One task over several repos",
+   "verdict": "new",
+   "targetBehaviour": "multi-repo::multi-repo-1",
+   "baselineRuleIds": [],
+   "targetRuleIds": [
+    "F-multi-repo-1",
+    "F-multi-repo-2",
+    "F-multi-repo-3",
+    "F-multi-repo-5",
+    "F-multi-repo-16",
+    "F-multi-repo-17"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "One issue, one builder, a PR per repo.",
+   "risk": {
+    "level": "low",
+    "evidence": "F-multi-repo-2",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, Home and members; ADR 5"
+  },
+  {
+   "id": "multi-repo-2",
+   "areaId": "multi-repo",
+   "title": "Reading another repo",
+   "verdict": "deviate",
+   "baselineBehaviour": "multi-repo::multi-repo-2",
+   "targetBehaviour": "multi-repo::multi-repo-2",
+   "baselineRuleIds": [
+    "L-multi-repo-4",
+    "L-multi-repo-5",
+    "L-multi-repo-6"
+   ],
+   "targetRuleIds": [
+    "F-multi-repo-4"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "Here the agent has the real repo to read. Limen gives approved copies of single pages.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-multi-repo-4, F-multi-repo-4",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, Home and members: reference"
+  },
+  {
+   "id": "multi-repo-3",
+   "areaId": "multi-repo",
+   "title": "Linked PRs and their order",
+   "verdict": "new",
+   "targetBehaviour": "multi-repo::multi-repo-3",
+   "baselineRuleIds": [],
+   "targetRuleIds": [
+    "F-multi-repo-5",
+    "F-multi-repo-6",
+    "F-multi-repo-7",
+    "F-multi-repo-8"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "Members link each other and the home waits for them. The order is told, not enforced, as you chose. The vision still says that the issue is done when the members have merged; the code also waits for the home PR, as ADR 5 says.",
+   "risk": {
+    "level": "low",
+    "evidence": "F-multi-repo-7, F-multi-repo-8",
+    "lowConfidence": false
+   },
+   "source": "ADR 5"
+  },
+  {
+   "id": "multi-repo-4",
+   "areaId": "multi-repo",
+   "title": "Keeping private details out of a client's repo",
+   "verdict": "deviate",
+   "baselineBehaviour": "multi-repo::multi-repo-4",
+   "targetBehaviour": "multi-repo::multi-repo-4",
+   "baselineRuleIds": [
+    "L-multi-repo-7",
+    "L-multi-repo-8"
+   ],
+   "targetRuleIds": [
+    "F-multi-repo-9",
+    "F-multi-repo-10",
+    "F-multi-repo-11",
+    "F-multi-repo-12"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "Every push and PR text to a member is checked. Limen checks nothing.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-multi-repo-8, F-multi-repo-9",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, The client wall"
+  },
+  {
+   "id": "multi-repo-5",
+   "areaId": "multi-repo",
+   "title": "A repo on GitLab",
+   "verdict": "new",
+   "targetBehaviour": "multi-repo::multi-repo-5",
+   "baselineRuleIds": [],
+   "targetRuleIds": [
+    "F-multi-repo-13",
+    "F-multi-repo-14"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "Limen is for GitHub only. Here it is built, but has not run against a real GitLab yet.",
+   "risk": {
+    "level": "medium",
+    "evidence": "F-multi-repo-13",
+    "lowConfidence": true
+   },
+   "source": "ADR 9"
+  },
+  {
+   "id": "multi-repo-6",
+   "areaId": "multi-repo",
+   "title": "Repairing one repo after its sibling merged",
+   "verdict": "new",
+   "targetBehaviour": "multi-repo::multi-repo-6",
+   "baselineRuleIds": [],
+   "targetRuleIds": [
+    "F-multi-repo-15"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "The merged one is left alone and only read.",
+   "risk": {
+    "level": "low",
+    "evidence": "F-multi-repo-15",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, In the hub pattern"
+  },
+  {
+   "id": "multi-repo-7",
+   "areaId": "multi-repo",
+   "title": "Splitting an outcome into one issue per repo",
+   "verdict": "dropped",
+   "baselineBehaviour": "multi-repo::multi-repo-7",
+   "baselineRuleIds": [
+    "L-multi-repo-10",
+    "L-multi-repo-11"
+   ],
+   "targetRuleIds": [
+    "F-multi-repo-18"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "That is Limen's way, done by hand. A story here spans the repos instead.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-multi-repo-10",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, Home and members: Limen has no answer here"
+  },
+  {
+   "id": "multi-repo-8",
+   "areaId": "multi-repo",
+   "title": "One machine for several repos",
+   "verdict": "mirror",
+   "baselineBehaviour": "multi-repo::multi-repo-8",
+   "baselineRuleIds": [
+    "L-multi-repo-2",
+    "L-multi-repo-3"
+   ],
+   "targetRuleIds": [
+    "F-claim-6",
+    "F-claim-7"
+   ]
+  },
+  {
+   "id": "steer-1",
+   "areaId": "steer",
+   "title": "The next comment is the answer",
+   "verdict": "mirror",
+   "baselineBehaviour": "steer::steer-1",
+   "targetBehaviour": "steer::steer-1",
+   "baselineRuleIds": [
+    "L-steer-1",
+    "L-steer-2"
+   ],
+   "targetRuleIds": [
+    "F-steer-1",
+    "F-steer-2"
+   ]
+  },
+  {
+   "id": "steer-2",
+   "areaId": "steer",
+   "title": "Stopping a live run",
+   "verdict": "deviate",
+   "baselineBehaviour": "steer::steer-2",
+   "targetBehaviour": "steer::steer-2",
+   "baselineRuleIds": [
+    "L-steer-5",
+    "L-steer-6",
+    "L-steer-7"
+   ],
+   "targetRuleIds": [
+    "F-steer-4",
+    "F-steer-5"
+   ],
+   "stance": "worth-mirroring",
+   "basis": "unexplained",
+   "impact": "In Limen the label `stop` ends the agent, from a phone too. Here nothing does: no command, no label, and closing the issue does not either. An agent on the wrong track works on for up to an hour, unless you find its process and kill it, and then a new one starts.",
+   "risk": {
+    "level": "high",
+    "evidence": "L-steer-5, F-steer-4, F-recover-7",
+    "lowConfidence": false
+   },
+   "options": [
+    {
+     "label": "`flywheel stop <issue>`, and closing the issue ends the agent at once",
+     "tradeoff": "One new request to the watch. Going on works as after any stop.",
+     "recommended": true
+    },
+    {
+     "label": "A `stop` label as in Limen",
+     "tradeoff": "Works from the phone; one more label to explain."
+    },
+    {
+     "label": "Leave it",
+     "tradeoff": "You can only kill processes by hand."
+    }
+   ]
+  },
+  {
+   "id": "steer-3",
+   "areaId": "steer",
+   "title": "Keeping an issue from starting",
+   "verdict": "deviate",
+   "baselineBehaviour": "steer::steer-3",
+   "targetBehaviour": "steer::steer-3",
+   "baselineRuleIds": [
+    "L-steer-8"
+   ],
+   "targetRuleIds": [
+    "F-steer-6",
+    "F-steer-4"
+   ],
+   "stance": "does-not-fit",
+   "basis": "inferred",
+   "impact": "Limen needs `stop` for this, because comments and leftovers start runs. Here a stopped story stays stopped until you say so.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-steer-8, F-steer-6",
+    "lowConfidence": false
+   }
+  },
+  {
+   "id": "steer-4",
+   "areaId": "steer",
+   "title": "Going on with stopped work",
+   "verdict": "deviate",
+   "baselineBehaviour": "steer::steer-4",
+   "targetBehaviour": "steer::steer-4",
+   "baselineRuleIds": [
+    "L-steer-9",
+    "L-steer-3"
+   ],
+   "targetRuleIds": [
+    "F-steer-7",
+    "F-steer-10"
+   ],
+   "stance": "worth-mirroring",
+   "basis": "decided",
+   "impact": "Limen goes on after a comment or when the label is taken off, from anywhere. Here you need a terminal on that machine. This sits badly with the vision's \"the home's tracker is the main surface\".",
+   "risk": {
+    "level": "medium",
+    "evidence": "L-steer-9, F-steer-7",
+    "lowConfidence": false
+   },
+   "source": "docs/architecture.md, From issue to story: `flywheel run` on a stopped story goes on with it"
+  },
+  {
+   "id": "steer-5",
+   "areaId": "steer",
+   "title": "Changing the task while an agent works",
+   "verdict": "deviate",
+   "baselineBehaviour": "steer::steer-5",
+   "targetBehaviour": "steer::steer-5",
+   "baselineRuleIds": [
+    "L-steer-10"
+   ],
+   "targetRuleIds": [
+    "F-steer-8",
+    "F-steer-9"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "Limen passes edits on to the live builder. Here a run keeps the spec it was given.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-steer-10, F-steer-8",
+    "lowConfidence": false
+   },
+   "source": "docs/architecture.md, From issue to story: the spec version is written in the journal when the story opens"
+  },
+  {
+   "id": "steer-6",
+   "areaId": "steer",
+   "title": "Changing the task after a stop",
+   "verdict": "deviate",
+   "baselineBehaviour": "steer::steer-6",
+   "targetBehaviour": "steer::steer-6",
+   "baselineRuleIds": [
+    "L-steer-11"
+   ],
+   "targetRuleIds": [
+    "F-steer-10",
+    "F-steer-11",
+    "F-steer-12",
+    "F-steer-8"
+   ],
+   "stance": "worth-mirroring",
+   "basis": "unexplained",
+   "impact": "A bug here. If the work was already approved when the story stopped, `flywheel run` takes the new spec but starts no builder. The old work is shipped, the issue closed and the new spec's branch deleted. A probe showed it.",
+   "risk": {
+    "level": "high",
+    "evidence": "F-steer-12 (observed), L-steer-11",
+    "lowConfidence": false
+   },
+   "options": [
+    {
+     "label": "A changed spec always needs a new builder run",
+     "tradeoff": "A small rule in `decide`, with a test.",
+     "recommended": true
+    },
+    {
+     "label": "Refuse a changed spec once the work is approved",
+     "tradeoff": "Clear, but you have to close and start over."
+    },
+    {
+     "label": "Leave it",
+     "tradeoff": "You would merge work for a spec you have replaced."
+    }
+   ]
+  },
+  {
+   "id": "steer-7",
+   "areaId": "steer",
+   "title": "A comment while an agent works",
+   "verdict": "deviate",
+   "baselineBehaviour": "steer::steer-7",
+   "targetBehaviour": "steer::steer-7",
+   "baselineRuleIds": [
+    "L-steer-12",
+    "L-steer-13",
+    "L-briefing-10"
+   ],
+   "targetRuleIds": [
+    "F-steer-13"
+   ],
+   "stance": "worth-mirroring",
+   "basis": "unexplained",
+   "impact": "In Limen it reaches the live builder with its next tool result. Here it reaches nobody, and nothing tells you so. A later run may see it if its agent reads the issue.",
+   "risk": {
+    "level": "medium",
+    "evidence": "L-steer-12, F-steer-13",
+    "lowConfidence": false
+   },
+   "options": [
+    {
+     "label": "Tell the next run about new comments, by name",
+     "tradeoff": "Cheap and honest; it does not help the run that is live.",
+     "recommended": true
+    },
+    {
+     "label": "Pass them to the live builder through the guard's hook",
+     "tradeoff": "The real thing; needs a live test of what the hook can say."
+    },
+    {
+     "label": "Leave it",
+     "tradeoff": "Comments only count as answers."
+    }
+   ]
+  },
+  {
+   "id": "steer-8",
+   "areaId": "steer",
+   "title": "Closing the issue while an agent works",
+   "verdict": "deviate",
+   "baselineBehaviour": "steer::steer-8",
+   "targetBehaviour": "steer::steer-8",
+   "baselineRuleIds": [
+    "L-steer-14"
+   ],
+   "targetRuleIds": [
+    "F-steer-14",
+    "F-steer-15",
+    "F-merge-12"
+   ],
+   "stance": "worth-mirroring",
+   "basis": "unexplained",
+   "impact": "Limen ends the agent at once. Here it works on until it ends by itself, which can take an hour of model use on work you have dropped.",
+   "risk": {
+    "level": "medium",
+    "evidence": "L-steer-14, F-steer-14",
+    "lowConfidence": false
+   },
+   "options": [
+    {
+     "label": "End the agent when the issue is closed",
+     "tradeoff": "Comes with \"Stopping a live run\".",
+     "recommended": true
+    },
+    {
+     "label": "Leave it",
+     "tradeoff": "Costs tokens and a place, but nothing is published."
+    }
+   ]
+  },
+  {
+   "id": "steer-9",
+   "areaId": "steer",
+   "title": "A comment while the PR waits for you",
+   "verdict": "deviate",
+   "baselineBehaviour": "steer::steer-9",
+   "targetBehaviour": "steer::steer-9",
+   "baselineRuleIds": [
+    "L-steer-15",
+    "L-steer-16"
+   ],
+   "targetRuleIds": [
+    "F-steer-16",
+    "F-steer-13"
+   ],
+   "stance": "worth-mirroring",
+   "basis": "unexplained",
+   "impact": "In Limen it starts a builder before anything is merged. Here it is not read. The same gap as \"You ask for changes on a finished PR\".",
+   "risk": {
+    "level": "high",
+    "evidence": "L-steer-15, F-steer-16",
+    "lowConfidence": false
+   },
+   "options": [
+    {
+     "label": "Solve it together with \"You ask for changes on a finished PR\"",
+     "tradeoff": "One way in for the dev's wishes, on the PR or the issue.",
+     "recommended": true
+    },
+    {
+     "label": "Any comment starts a run, as in Limen",
+     "tradeoff": "Simple, but a question to a colleague starts a builder too."
+    },
+    {
+     "label": "Leave it",
+     "tradeoff": "Comments stay without effect."
+    }
+   ]
+  },
+  {
+   "id": "steer-10",
+   "areaId": "steer",
+   "title": "You push a commit to the branch yourself",
+   "verdict": "deviate",
+   "baselineBehaviour": "steer::steer-10",
+   "targetBehaviour": "steer::steer-10",
+   "baselineRuleIds": [
+    "L-steer-17",
+    "L-steer-18"
+   ],
+   "targetRuleIds": [
+    "F-steer-17",
+    "F-steer-18",
+    "F-steer-19"
+   ],
+   "stance": "worth-mirroring",
+   "basis": "unexplained",
+   "impact": "Limen takes your commit in and has it reviewed. Here the story stops, which ADR 6 wants. What nobody decided: `flywheel run` cannot get past it and stops again 10 minutes later. The only way out is to merge or close by hand.",
+   "risk": {
+    "level": "medium",
+    "evidence": "L-steer-18, F-steer-17, F-steer-18",
+    "lowConfidence": false
+   },
+   "options": [
+    {
+     "label": "Going on takes the pushed head in and has it reviewed",
+     "tradeoff": "Your commit becomes part of the story; needs a fetch and a new fact.",
+     "recommended": true
+    },
+    {
+     "label": "Say in the stop note that only merging or closing is left",
+     "tradeoff": "A one-line fix that is at least honest."
+    },
+    {
+     "label": "Leave it",
+     "tradeoff": "The advice in the note does not work."
+    }
+   ]
+  },
+  {
+   "id": "steer-11",
+   "areaId": "steer",
+   "title": "Holding new starts on one machine",
+   "verdict": "dropped",
+   "baselineBehaviour": "steer::steer-11",
+   "baselineRuleIds": [
+    "L-steer-19"
+   ],
+   "targetRuleIds": [
+    "F-steer-5",
+    "F-recover-6"
+   ],
+   "stance": "does-not-fit",
+   "basis": "inferred",
+   "impact": "Limen has a drain file. Here you stop the watch: agents go on and nothing new starts, though time limits are off meanwhile.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-steer-19, F-steer-5",
+    "lowConfidence": false
+   }
+  },
+  {
+   "id": "recover-1",
+   "areaId": "recover",
+   "title": "A crash in the middle of a write",
+   "verdict": "mirror",
+   "baselineBehaviour": "recover::recover-1",
+   "targetBehaviour": "recover::recover-1",
+   "baselineRuleIds": [
+    "L-recover-1",
+    "L-recover-2"
+   ],
+   "targetRuleIds": [
+    "F-recover-1",
+    "F-recover-2",
+    "F-recover-3",
+    "F-claim-5"
+   ]
+  },
+  {
+   "id": "recover-2",
+   "areaId": "recover",
+   "title": "The watch itself dies",
+   "verdict": "deviate",
+   "baselineBehaviour": "recover::recover-2",
+   "targetBehaviour": "recover::recover-2",
+   "baselineRuleIds": [
+    "L-recover-3",
+    "L-recover-4",
+    "L-recover-5"
+   ],
+   "targetRuleIds": [
+    "F-recover-4",
+    "F-recover-5",
+    "F-recover-6"
+   ],
+   "stance": "worth-mirroring",
+   "basis": "unexplained",
+   "impact": "Limen comes with service files that start it again after 30 seconds. Here it stays down until you notice, and live agents have no time limit meanwhile. On the other hand, a reused process number cannot fool it here.",
+   "risk": {
+    "level": "medium",
+    "evidence": "L-recover-5, F-recover-6",
+    "lowConfidence": false
+   },
+   "options": [
+    {
+     "label": "Ship a launchd file, and say in the docs how to load it",
+     "tradeoff": "Standard macOS; also starts it after a reboot.",
+     "recommended": true
+    },
+    {
+     "label": "Leave it",
+     "tradeoff": "`flywheel status` says when no watch runs."
+    }
+   ]
+  },
+  {
+   "id": "recover-3",
+   "areaId": "recover",
+   "title": "An agent dies",
+   "verdict": "deviate",
+   "baselineBehaviour": "recover::recover-3",
+   "targetBehaviour": "recover::recover-3",
+   "baselineRuleIds": [
+    "L-recover-6"
+   ],
+   "targetRuleIds": [
+    "F-recover-7",
+    "F-recover-8"
+   ],
+   "stance": "does-not-fit",
+   "basis": "inferred",
+   "impact": "Limen pushes what there is and comments. Here the next run finds the work in the folder, and the issue hears nothing until the retries are used up.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-recover-6, F-recover-7, F-recover-8",
+    "lowConfidence": false
+   }
+  },
+  {
+   "id": "recover-4",
+   "areaId": "recover",
+   "title": "Agents die one after the other",
+   "verdict": "deviate",
+   "baselineBehaviour": "recover::recover-4",
+   "targetBehaviour": "recover::recover-4",
+   "baselineRuleIds": [
+    "L-recover-7",
+    "L-recover-8",
+    "L-recover-9"
+   ],
+   "targetRuleIds": [
+    "F-recover-9",
+    "F-recover-10"
+   ],
+   "stance": "worth-mirroring",
+   "basis": "unexplained",
+   "impact": "Limen waits 1, 3 and 10 minutes, and pauses the machine when agents fail before doing anything. Here a new one starts at once. When Claude's login expires or your subscription hits its limit, every story burns its 2 retries within moments and stops, and you have to restart each by hand.",
+   "risk": {
+    "level": "high",
+    "evidence": "L-recover-7, L-recover-9, F-recover-9, F-recover-10",
+    "lowConfidence": false
+   },
+   "options": [
+    {
+     "label": "Agents that die before their first tool call pause the machine and cost no retry",
+     "tradeoff": "Treats it like a forge that cannot be reached, which ADR 4 already does.",
+     "recommended": true
+    },
+    {
+     "label": "Only wait between tries, as Limen does",
+     "tradeoff": "Helps with short trouble, not with a limit that lasts hours."
+    },
+    {
+     "label": "Leave it",
+     "tradeoff": "One expired login stops the whole night's work."
+    }
+   ]
+  },
+  {
+   "id": "recover-5",
+   "areaId": "recover",
+   "title": "An agent that has gone silent",
+   "verdict": "mirror",
+   "baselineBehaviour": "recover::recover-5",
+   "targetBehaviour": "recover::recover-5",
+   "baselineRuleIds": [
+    "L-recover-10"
+   ],
+   "targetRuleIds": [
+    "F-recover-11"
+   ]
+  },
+  {
+   "id": "recover-6",
+   "areaId": "recover",
+   "title": "An agent past its 60 minutes",
+   "verdict": "mirror",
+   "baselineBehaviour": "recover::recover-6",
+   "targetBehaviour": "recover::recover-6",
+   "baselineRuleIds": [
+    "L-recover-11"
+   ],
+   "targetRuleIds": [
+    "F-recover-12"
+   ]
+  },
+  {
+   "id": "recover-7",
+   "areaId": "recover",
+   "title": "The network or the forge is away",
+   "verdict": "mirror",
+   "baselineBehaviour": "recover::recover-7",
+   "targetBehaviour": "recover::recover-7",
+   "baselineRuleIds": [
+    "L-recover-12"
+   ],
+   "targetRuleIds": [
+    "F-recover-13",
+    "F-recover-14"
+   ]
+  },
+  {
+   "id": "recover-8",
+   "areaId": "recover",
+   "title": "The forge refuses a write",
+   "verdict": "deviate",
+   "baselineBehaviour": "recover::recover-8",
+   "targetBehaviour": "recover::recover-8",
+   "baselineRuleIds": [
+    "L-recover-14",
+    "L-recover-15",
+    "L-recover-16"
+   ],
+   "targetRuleIds": [
+    "F-recover-15"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "Here three tries, then a stop with a comment. Limen asks at once for a push, and retries a merge for ever.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-recover-14, F-recover-15",
+    "lowConfidence": false
+   },
+   "source": "ADR 4"
+  },
+  {
+   "id": "recover-9",
+   "areaId": "recover",
+   "title": "Damaged state on the machine",
+   "verdict": "deviate",
+   "baselineBehaviour": "recover::recover-9",
+   "targetBehaviour": "recover::recover-9",
+   "baselineRuleIds": [
+    "L-recover-17",
+    "L-recover-18"
+   ],
+   "targetRuleIds": [
+    "F-recover-16",
+    "F-recover-17",
+    "F-recover-18"
+   ],
+   "stance": "worth-mirroring",
+   "basis": "unexplained",
+   "impact": "Both leave the broken one alone and go on with the rest. But here one broken journal makes `flywheel status` crash for all stories, just when you want to look. A probe showed it.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-recover-17, F-recover-17 (observed)",
+    "lowConfidence": false
+   },
+   "options": [
+    {
+     "label": "Catch it per story and show it as broken",
+     "tradeoff": "A few lines.",
+     "recommended": true
+    },
+    {
+     "label": "Leave it",
+     "tradeoff": "The error does name the file."
+    }
+   ]
+  },
+  {
+   "id": "recover-10",
+   "areaId": "recover",
+   "title": "Processes an agent left behind",
+   "verdict": "deviate",
+   "baselineBehaviour": "recover::recover-10",
+   "targetBehaviour": "recover::recover-10",
+   "baselineRuleIds": [
+    "L-recover-19"
+   ],
+   "targetRuleIds": [
+    "F-recover-19"
+   ],
+   "stance": "worth-mirroring",
+   "basis": "unexplained",
+   "impact": "Limen finds them by their working folder. Here only the agent's own process group is ended, so a server that was detached stays and holds its port. One left by the old MVP cost a builder two builds this week.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-recover-19, F-recover-19",
+    "lowConfidence": false
+   },
+   "options": [
+    {
+     "label": "Also end what still runs from the run's folder",
+     "tradeoff": "As Limen does; must not touch your own shells there.",
+     "recommended": true
+    },
+    {
+     "label": "Leave it",
+     "tradeoff": "Ports differ per story, so clashes are rare."
+    }
+   ]
+  },
+  {
+   "id": "recover-11",
+   "areaId": "recover",
+   "title": "Losing an issue to another machine",
+   "verdict": "dropped",
+   "baselineBehaviour": "recover::recover-11",
+   "baselineRuleIds": [
+    "L-recover-2",
+    "L-recover-13"
+   ],
+   "targetRuleIds": [
+    "F-claim-4"
+   ],
+   "stance": "does-not-fit",
+   "basis": "inferred",
+   "impact": "Cannot happen here, because locks never run out. See \"The machine that holds an issue is gone\".",
+   "risk": {
+    "level": "low",
+    "evidence": "L-recover-13, F-claim-4",
+    "lowConfidence": false
+   }
+  },
+  {
+   "id": "see-1",
+   "areaId": "see",
+   "title": "All work at a glance",
+   "verdict": "deviate",
+   "baselineBehaviour": "see::see-1",
+   "targetBehaviour": "see::see-1",
+   "baselineRuleIds": [
+    "L-see-1",
+    "L-see-2",
+    "L-see-3"
+   ],
+   "targetRuleIds": [
+    "F-see-1",
+    "F-see-2",
+    "F-see-3"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "`flywheel status` shows it. Limen has no such list.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-see-1, F-see-1",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, Interface"
+  },
+  {
+   "id": "see-2",
+   "areaId": "see",
+   "title": "What one agent does",
+   "verdict": "deviate",
+   "baselineBehaviour": "see::see-2",
+   "targetBehaviour": "see::see-2",
+   "baselineRuleIds": [
+    "L-see-4",
+    "L-see-5"
+   ],
+   "targetRuleIds": [
+    "F-see-4"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "`flywheel logs` shows runs and the last steps. In Limen you open a file by hand.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-see-4, F-see-4",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, Interface"
+  },
+  {
+   "id": "see-3",
+   "areaId": "see",
+   "title": "What waits for you",
+   "verdict": "mirror",
+   "baselineBehaviour": "see::see-3",
+   "targetBehaviour": "see::see-3",
+   "baselineRuleIds": [
+    "L-see-6",
+    "L-see-7"
+   ],
+   "targetRuleIds": [
+    "F-see-5"
+   ]
+  },
+  {
+   "id": "see-4",
+   "areaId": "see",
+   "title": "Being told without looking",
+   "verdict": "deviate",
+   "baselineBehaviour": "see::see-4",
+   "targetBehaviour": "see::see-4",
+   "baselineRuleIds": [
+    "L-see-8",
+    "L-see-9"
+   ],
+   "targetRuleIds": [
+    "F-see-6",
+    "F-see-7"
+   ],
+   "stance": "worth-mirroring",
+   "basis": "unexplained",
+   "impact": "Limen mentions you, so GitHub notifies you, and can call a web address. Here the comments come from your own account, and GitHub does not normally notify people of what they write themselves. A question asked at night waits until you run `flywheel status`.",
+   "risk": {
+    "level": "high",
+    "evidence": "L-see-8, L-see-9, F-see-6, F-see-7",
+    "lowConfidence": false
+   },
+   "options": [
+    {
+     "label": "A command in the machine config that is run when a story starts to wait for you",
+     "tradeoff": "You choose what it does: a Mac notification, a phone push.",
+     "recommended": true
+    },
+    {
+     "label": "Post from a second GitHub account",
+     "tradeoff": "GitHub then does the notifying; another account to look after, and client repos would see it."
+    },
+    {
+     "label": "Leave it",
+     "tradeoff": "You have to look."
+    }
+   ]
+  },
+  {
+   "id": "see-5",
+   "areaId": "see",
+   "title": "The state on the issue and the PR",
+   "verdict": "deviate",
+   "baselineBehaviour": "see::see-5",
+   "targetBehaviour": "see::see-5",
+   "baselineRuleIds": [
+    "L-see-10",
+    "L-see-11"
+   ],
+   "targetRuleIds": [
+    "F-see-8",
+    "F-see-9",
+    "F-see-10"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "Limen uses labels. Here comments, a draft PR and its text tell it.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-see-11, F-see-10",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, PR and Interface"
+  },
+  {
+   "id": "see-6",
+   "areaId": "see",
+   "title": "What runs cost",
+   "verdict": "deviate",
+   "baselineBehaviour": "see::see-6",
+   "targetBehaviour": "see::see-6",
+   "baselineRuleIds": [
+    "L-see-12"
+   ],
+   "targetRuleIds": [
+    "F-see-11"
+   ],
+   "stance": "worth-mirroring",
+   "basis": "decided",
+   "impact": "Neither shows it in the terminal. Limen can send it to Langfuse; here it stays in the raw log until tracing is built.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-see-12, F-see-11",
+    "lowConfidence": false
+   },
+   "source": "docs/architecture.md, Build order 7: tracing is a later step"
+  },
+  {
+   "id": "see-7",
+   "areaId": "see",
+   "title": "Looking back at old work",
+   "verdict": "deviate",
+   "baselineBehaviour": "see::see-7",
+   "targetBehaviour": "see::see-7",
+   "baselineRuleIds": [
+    "L-see-13",
+    "L-see-14"
+   ],
+   "targetRuleIds": [
+    "F-see-12",
+    "F-see-4"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "Here the journal keeps it for good on the machine; in Limen it is in the issue's comments.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-see-13, F-see-12",
+    "lowConfidence": false
+   },
+   "source": "ADR 2"
+  },
+  {
+   "id": "see-8",
+   "areaId": "see",
+   "title": "What hindered the agents",
+   "verdict": "deviate",
+   "baselineBehaviour": "see::see-8",
+   "targetBehaviour": "see::see-8",
+   "baselineRuleIds": [
+    "L-see-15",
+    "L-see-16"
+   ],
+   "targetRuleIds": [
+    "F-see-13"
+   ],
+   "stance": "worth-mirroring",
+   "basis": "decided",
+   "impact": "Both collect it. Limen has a script that sums it up; here nothing reads it yet, although the prompt tells agents that it helps.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-see-16, F-see-13",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, MVP, Later: the learning loop"
+  },
+  {
+   "id": "see-9",
+   "areaId": "see",
+   "title": "Sending traces to another tool",
+   "verdict": "dropped",
+   "baselineBehaviour": "see::see-9",
+   "baselineRuleIds": [
+    "L-see-17"
+   ],
+   "targetRuleIds": [],
+   "stance": "worth-mirroring",
+   "basis": "decided",
+   "impact": "Limen sends to Langfuse. Here it is the next planned step.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-see-17",
+    "lowConfidence": false
+   },
+   "source": "docs/architecture.md, Build order 7"
+  },
+  {
+   "id": "see-10",
+   "areaId": "see",
+   "title": "Removing old logs and folders",
+   "verdict": "deviate",
+   "baselineBehaviour": "see::see-10",
+   "targetBehaviour": "see::see-10",
+   "baselineRuleIds": [
+    "L-see-18",
+    "L-see-19"
+   ],
+   "targetRuleIds": [
+    "F-see-14",
+    "F-see-15",
+    "F-see-16"
+   ],
+   "stance": "does-not-fit",
+   "basis": "decided",
+   "impact": "Limen never removes anything. Here run folders go after 30 days.",
+   "risk": {
+    "level": "low",
+    "evidence": "L-see-18, F-see-14",
+    "lowConfidence": false
+   },
+   "source": "docs/vision.md, Data"
+  }
+ ],
+ "decisions": []
+}

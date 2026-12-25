@@ -1,0 +1,11 @@
+bun test -t 'builder outcomes' test/kernel.test.ts
+ok   builder outcomes > a question waits, and its answer carries on the same session without costing a retry
+ok   builder outcomes > lost runs are retried within the budget
+ok   builder outcomes > continue starts a fresh builder, up to the limit
+ok   builder outcomes > blocked stops, and going on starts a builder
+ 4 pass
+ 23 filtered out
+ 0 fail
+ 10 expect() calls
+Ran 4 tests across 1 file. [17.00ms]
+exit 0

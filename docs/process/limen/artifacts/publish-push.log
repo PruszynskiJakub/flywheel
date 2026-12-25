@@ -1,0 +1,12 @@
+✔ a run branch is pushed only when its head is not the commit that code pushed last, with no hook of the clone, and no other branch of the clone is pushed (308.374042ms)
+✔ a later run that rebased the branch of an earlier run on the new default branch publishes it, and a commit that a person then put on the branch is not overwritten: the reason holds the line of Git that rejects (658.858083ms)
+✔ a commit that another clone put on the run branch is not overwritten: the failure holds the line of Git that rejects it and no hint, and the next push tries again; a branch that is no run branch is never pushed with a lease (337.543125ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1432.292792
+exit 0

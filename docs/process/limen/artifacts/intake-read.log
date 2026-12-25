@@ -1,0 +1,12 @@
+✔ an issue with a run label is one request at its creation time, and its labels give the place, the role and needs-owner (121.712333ms)
+✔ an issue with no run label is no request, and a closed issue reads as not open (7.466625ms)
+✔ a comment from a Bot account is not an input and costs no lookup; a person with no write access is not an input, whatever the association (9.625542ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 265.892375
+exit 0

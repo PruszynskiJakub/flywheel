@@ -1,0 +1,8 @@
+bun test -t 'the cap holds' test/kernel.test.ts
+ok    > the cap holds over all stories, and work under way goes first
+ 1 pass
+ 26 filtered out
+ 0 fail
+ 4 expect() calls
+Ran 1 test across 1 file. [17.00ms]
+exit 0

@@ -1,0 +1,8 @@
+bun test -t 'refusals, a finding' test/run/runs.test.ts
+ok    > a story through refusals, a finding, a fix and a merge
+ 1 pass
+ 9 filtered out
+ 0 fail
+ 18 expect() calls
+Ran 1 test across 1 file. [3.83s]
+exit 0

@@ -1,0 +1,11 @@
+✔ the proposed limits hold three ceilings and two backoffs: a lease of 5 minutes, a stall of 15 and a run of 60, 8 runs for a request, a retry after 1, 3 and 10 minutes, and a pause of a machine of 5, 15 and 30 (0.918791ms)
+✔ one local run that ended with an error before a tool call pauses nothing; the second in a row pauses the machine for 5 minutes, and the line says so once (13.608792ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 298.619458
+exit 0

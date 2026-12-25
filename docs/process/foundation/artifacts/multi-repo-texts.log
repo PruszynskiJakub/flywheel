@@ -1,0 +1,9 @@
+bun test -t 'PRs name each other|gives the home away' test/forge/github.test.ts
+ok    > a PR text that gives the home away is not sent
+ok   texts > a hub's PRs name each other, and the home's says when it can merge
+ 2 pass
+ 8 filtered out
+ 0 fail
+ 9 expect() calls
+Ran 2 tests across 1 file. [21.00ms]
+exit 0

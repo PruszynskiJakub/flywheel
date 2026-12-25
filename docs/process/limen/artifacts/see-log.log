@@ -1,0 +1,11 @@
+✔ each line of the watch log starts with a time with its zone, and each line of a message of many lines too (2.375708ms)
+✔ a line that repeats on each tick is written one time, and one line says when it stopped and after how many ticks (0.215875ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 290.490584
+exit 0

@@ -1,0 +1,8 @@
+bun test -t 'a spec that is not ready' test/intake/watch.test.ts
+ok    > a spec that is not ready is refused once per version, and starts when it is fixed
+ 1 pass
+ 6 filtered out
+ 0 fail
+ 7 expect() calls
+Ran 1 test across 1 file. [2.43s]
+exit 0

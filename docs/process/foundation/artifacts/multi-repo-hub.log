@@ -1,0 +1,10 @@
+bun test -t '.' test/intake/hub.test.ts
+ok    > a member that cannot be cloned holds the story; other repos on a changed spec are refused
+ok    > a member on a GitLab: its MR goes there, and the VPN may be off for a while
+ok    > a hub: members first, then the home, and no word of the home in a member
+
+ 3 pass
+ 0 fail
+ 46 expect() calls
+Ran 3 tests across 1 file. [11.00s]
+exit 0

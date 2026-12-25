@@ -1,0 +1,12 @@
+✔ the read guard opens the checkout and the fixed prompt, and refuses a link that points outside, a path above, and the folder beside (6.925542ms)
+✔ the file tools read and write inside, and never through a link that points outside (6.651792ms)
+✔ the write and edit tools refuse the .git folder of the checkout, so the tools of the engine cannot set a hook or a configuration that the host then runs (3.531ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 109.985
+exit 0

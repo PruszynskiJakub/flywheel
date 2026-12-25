@@ -1,0 +1,5 @@
+stopped: no CI showed up on the home PR in 10 minutes; if this repo has none, set `ci: false` for it in the config
+runs before: builder:first reviewer:review
+spec now: CHANGED
+runs after:  builder:first reviewer:review
+changes outside: run:1-builder, say:handoff:1-builder, run:2-reviewer, say:review:2-reviewer, push:home:v1.1, open:home, say:stop:1, ready:home, release:workspace:2, release:story

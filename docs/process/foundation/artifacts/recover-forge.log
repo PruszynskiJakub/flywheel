@@ -1,0 +1,9 @@
+bun test -t 'out of reach|answer is lost' test/forge/story.test.ts
+ok    > GitHub out of reach: work goes on, waits, and picks up again
+ok    > when every write's answer is lost, nothing is done twice
+ 2 pass
+ 3 filtered out
+ 0 fail
+ 9 expect() calls
+Ran 2 tests across 1 file. [2.75s]
+exit 0

@@ -1,0 +1,11 @@
+bun test -t 'brings back commits|two histories|off its branch|not committed' test/git/prepare.test.ts
+ok   prepare > keeps work that is not committed
+ok   prepare > brings back commits that were never pushed after the folder is gone
+ok   prepare > refuses to choose between two histories
+ok   prepare > does not touch a worktree that was left off its branch
+ 4 pass
+ 4 filtered out
+ 0 fail
+ 6 expect() calls
+Ran 4 tests across 1 file. [3.27s]
+exit 0

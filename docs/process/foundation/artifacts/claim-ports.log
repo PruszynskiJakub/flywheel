@@ -1,0 +1,8 @@
+bun test -t 'two stories at once' test/intake/watch.test.ts
+ok    > two stories at once get their own ports, and one repo's trouble is told once
+ 1 pass
+ 6 filtered out
+ 0 fail
+ 3 expect() calls
+Ran 1 test across 1 file. [3.02s]
+exit 0

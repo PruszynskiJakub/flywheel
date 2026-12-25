@@ -1,0 +1,10 @@
+✔ a push that GitHub refuses for a workflow file stops the publication with the sentence that Limen cannot change workflow files by design (1285.197042ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1641.191042
+exit 0

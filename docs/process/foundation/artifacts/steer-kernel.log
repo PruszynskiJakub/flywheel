@@ -1,0 +1,10 @@
+bun test -t 'a head Flywheel did not push|a question waits|blocked stops' test/kernel.test.ts
+ok   landing > a head Flywheel did not push stops the story
+ok   builder outcomes > a question waits, and its answer carries on the same session without costing a retry
+ok   builder outcomes > blocked stops, and going on starts a builder
+ 3 pass
+ 24 filtered out
+ 0 fail
+ 7 expect() calls
+Ran 3 tests across 1 file. [18.00ms]
+exit 0

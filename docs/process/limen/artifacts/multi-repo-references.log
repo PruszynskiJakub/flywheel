@@ -1,0 +1,11 @@
+✔ only an unambiguous grant to a listed full name can reach a sandbox (14.687875ms)
+✔ byte limits apply before decoding and to the whole set, even when every digest matches (7.528167ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 140.800084
+exit 0

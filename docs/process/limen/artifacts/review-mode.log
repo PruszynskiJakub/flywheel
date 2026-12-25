@@ -1,0 +1,12 @@
+✔ review text and other users cannot narrow the first review (1.140209ms)
+✔ distinct rejected snapshots since approval select convergence, independent of order and duplicate reviews (0.17125ms)
+✔ submission time wins over ID, and an approval clears the sequence but never changes the assigned head (0.098042ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 91.0115
+exit 0

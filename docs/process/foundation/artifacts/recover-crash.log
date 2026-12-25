@@ -1,0 +1,14 @@
+bun test -t 'the outside ends the same|refused three times|refused as well|lost runs are retried|down for a day|out the CI clock' test/kernel.test.ts
+ok   the watch dies at any write > one repo: the outside ends the same, with nothing done twice
+ok   the watch dies at any write > a hub: the outside ends the same, with nothing done twice
+ok   unreachable is not refused > a forge that is down for a day pauses the story and costs nothing
+ok   unreachable is not refused > time spent unreachable does not run out the CI clock
+ok   unreachable is not refused > an effect refused three times stops the story and says why
+ok   unreachable is not refused > a story whose stop note is refused as well rests, stopped once
+ok   builder outcomes > lost runs are retried within the budget
+ 7 pass
+ 20 filtered out
+ 0 fail
+ 499 expect() calls
+Ran 7 tests across 1 file. [114.00ms]
+exit 0

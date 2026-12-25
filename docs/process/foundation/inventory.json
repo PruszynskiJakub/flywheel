@@ -1,0 +1,5415 @@
+{
+ "kind": "inventory",
+ "role": "target",
+ "system": "Flywheel foundation",
+ "version": "unversioned @5fb799e",
+ "commit": "5fb799e73087c1667a10d5db326d92dc0dcd12a0",
+ "crawledAt": "2026-12-25",
+ "areas": [
+  {
+   "id": "setup",
+   "name": "Setting up a machine and a repo",
+   "state": "crawled",
+   "framing": "A machine is set up with one YAML file that names its executors and repos, plus the dev's own logins. A repo is connected by committing one YAML file to it.",
+   "flow": {
+    "steps": [
+     {
+      "id": "s1",
+      "label": "Sign in to the tools",
+      "kind": "outside",
+      "note": "`git`, `gh` and `claude`, and `glab` for repos on a GitLab. All as the dev."
+     },
+     {
+      "id": "s2",
+      "label": "Write the machine config",
+      "kind": "outside",
+      "note": "`~/.flywheel/config.yaml`: executors (a model and a thinking level) and repos (name and local clone)."
+     },
+     {
+      "id": "s3",
+      "label": "Commit the repo config",
+      "kind": "outside",
+      "note": "`.agents/flywheel.yaml` on the base branch: which executors build and review, the checks, the label."
+     },
+     {
+      "id": "s4",
+      "label": "Create the label",
+      "kind": "outside",
+      "note": "`flywheel` by default. Nothing creates it."
+     },
+     {
+      "id": "s5",
+      "label": "Ask the doctor",
+      "kind": "step",
+      "note": "`flywheel doctor` says what is ok, worth noting or wrong."
+     },
+     {
+      "id": "s6",
+      "label": "Start the watch",
+      "kind": "step",
+      "note": "`flywheel watch`, or one pass with `--once`."
+     },
+     {
+      "id": "s7",
+      "label": "Read the configs",
+      "kind": "step",
+      "note": "Both are read again on every pass, about every 30 seconds."
+     }
+    ]
+   },
+   "axes": [
+    {
+     "name": "what",
+     "values": [
+      "machine",
+      "repo",
+      "identity",
+      "agent engine",
+      "own update"
+     ]
+    },
+    {
+     "name": "state",
+     "values": [
+      "missing",
+      "valid",
+      "invalid"
+     ]
+    }
+   ],
+   "behaviours": [
+    {
+     "id": "setup-1",
+     "story": "As a dev, I set up a machine that has no config yet",
+     "cell": {
+      "what": "machine",
+      "state": "missing"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-setup-1",
+      "F-setup-2"
+     ]
+    },
+    {
+     "id": "setup-2",
+     "story": "As a dev, I have a broken machine config",
+     "cell": {
+      "what": "machine",
+      "state": "invalid"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-setup-3",
+      "F-setup-4"
+     ]
+    },
+    {
+     "id": "setup-3",
+     "story": "As a dev, I connect a repo that has no config for it",
+     "cell": {
+      "what": "repo",
+      "state": "missing"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-setup-5",
+      "F-setup-2"
+     ]
+    },
+    {
+     "id": "setup-4",
+     "story": "As a dev, I have a broken repo config on the default branch",
+     "cell": {
+      "what": "repo",
+      "state": "invalid"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-setup-6",
+      "F-setup-7"
+     ]
+    },
+    {
+     "id": "setup-5",
+     "story": "As a dev, I choose under whose name the system writes to the forge",
+     "cell": {
+      "what": "identity",
+      "state": "valid"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-setup-8"
+     ]
+    },
+    {
+     "id": "setup-6",
+     "story": "As a dev, I have a login or credential that is missing or refused",
+     "cell": {
+      "what": "identity",
+      "state": "missing"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-setup-9",
+      "F-setup-10",
+      "F-setup-11"
+     ]
+    },
+    {
+     "id": "setup-7",
+     "story": "As a dev, I choose the model and engine that agents run on",
+     "cell": {
+      "what": "agent engine",
+      "state": "valid"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-setup-12",
+      "F-setup-13"
+     ]
+    },
+    {
+     "id": "setup-8",
+     "story": "As a dev, I ask whether everything is set up right",
+     "cell": {
+      "what": "machine",
+      "state": "valid"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-setup-14",
+      "F-setup-15"
+     ]
+    },
+    {
+     "id": "setup-9",
+     "story": "As a dev, I change a repo's config while work is under way",
+     "cell": {
+      "what": "repo",
+      "state": "valid"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-setup-16",
+      "F-setup-17"
+     ]
+    },
+    {
+     "id": "setup-10",
+     "story": "As a dev, I update the system itself",
+     "cell": {
+      "what": "own update",
+      "state": "valid"
+     },
+     "status": "not-applicable",
+     "ruleIds": [
+      "F-setup-18"
+     ],
+     "note": "no such feature: searched src/cli.ts and package.json; the dev updates the source folder by hand"
+    },
+    {
+     "id": "setup-11",
+     "story": "As a dev, I list a repo with an empty list of checks",
+     "cell": {
+      "what": "repo",
+      "state": "invalid"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-setup-14"
+     ],
+     "extra": true
+    }
+   ],
+   "keepInMind": "Problems with a config are told in the watch log and by the doctor, never on an issue. The system acts as the dev, so the dev cannot approve its pull requests on GitHub (see merge). A story keeps some settings from the day it opened. The machine config is shared with the earlier version of the system, and keys that are out of use are let through."
+  },
+  {
+   "id": "intake",
+   "name": "Handing over an issue",
+   "state": "crawled",
+   "framing": "The dev pushes a spec on its own branch and labels the issue, or names it in a command. Code checks the spec before any agent starts.",
+   "flow": {
+    "steps": [
+     {
+      "id": "s1",
+      "label": "Write the spec",
+      "kind": "outside",
+      "note": "`.agents/specs/<issue>-<slug>/spec.md`, pushed on the branch `spec/<issue>-<slug>`."
+     },
+     {
+      "id": "s2",
+      "label": "Ask for the work",
+      "kind": "outside",
+      "note": "The label `flywheel` on the issue, or `flywheel run [<owner/name>] <issue>`."
+     },
+     {
+      "id": "s3",
+      "label": "The watch finds the request",
+      "kind": "step",
+      "note": "Every 30 seconds by default: labelled open issues and waiting commands."
+     },
+     {
+      "id": "s4",
+      "label": "Is the issue open?",
+      "kind": "decision",
+      "note": "A closed issue is left alone."
+     },
+     {
+      "id": "s5",
+      "label": "Is the spec ready?",
+      "kind": "decision",
+      "note": "One branch, all sections there, numbered user stories, no open unknowns. If not, the issue says what is wrong."
+     },
+     {
+      "id": "s6",
+      "label": "Take the issue's lock",
+      "kind": "step",
+      "note": "See the claim area."
+     },
+     {
+      "id": "s7",
+      "label": "Open the story",
+      "kind": "step",
+      "note": "The spec is fixed at its commit, and the branch is `flywheel/<issue>-<slug>`."
+     }
+    ]
+   },
+   "axes": [
+    {
+     "name": "trigger",
+     "values": [
+      "label",
+      "command",
+      "comment",
+      "none"
+     ]
+    },
+    {
+     "name": "task",
+     "values": [
+      "ready",
+      "incomplete",
+      "closed"
+     ]
+    },
+    {
+     "name": "author",
+     "values": [
+      "trusted",
+      "other"
+     ]
+    }
+   ],
+   "behaviours": [
+    {
+     "id": "intake-1",
+     "story": "As a dev, I hand over a ready issue with a label",
+     "cell": {
+      "trigger": "label",
+      "task": "ready",
+      "author": "trusted"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-intake-1",
+      "F-intake-4"
+     ]
+    },
+    {
+     "id": "intake-2",
+     "story": "As a dev, I hand over an issue by command",
+     "cell": {
+      "trigger": "command",
+      "task": "ready",
+      "author": "trusted"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-intake-2",
+      "F-intake-3"
+     ]
+    },
+    {
+     "id": "intake-3",
+     "story": "As a dev, I hand over an issue whose task is not written well enough",
+     "cell": {
+      "trigger": "label",
+      "task": "incomplete",
+      "author": "trusted"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-intake-5",
+      "F-intake-6",
+      "F-intake-7"
+     ]
+    },
+    {
+     "id": "intake-4",
+     "story": "As a stranger, I get my issue or comment picked up",
+     "cell": {
+      "trigger": "label",
+      "task": "ready",
+      "author": "other"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-intake-8",
+      "F-intake-9"
+     ]
+    },
+    {
+     "id": "intake-5",
+     "story": "As a dev, I hand over an issue that is closed",
+     "cell": {
+      "trigger": "command",
+      "task": "closed",
+      "author": "trusted"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-intake-10"
+     ]
+    },
+    {
+     "id": "intake-6",
+     "story": "As a dev, I choose which machine or model does the work",
+     "cell": {
+      "trigger": "label",
+      "task": "ready"
+     },
+     "status": "not-applicable",
+     "ruleIds": [
+      "F-intake-11"
+     ],
+     "note": "no such feature: searched src/intake and src/forge/github.ts; the repo config and the lock decide"
+    },
+    {
+     "id": "intake-7",
+     "story": "As a dev, I ask for a review or for no review at hand-over",
+     "cell": {
+      "trigger": "label",
+      "task": "ready"
+     },
+     "status": "not-applicable",
+     "ruleIds": [
+      "F-intake-12"
+     ],
+     "note": "no such feature: searched src/intake and src/kernel; the builder decides on ready-fast"
+    },
+    {
+     "id": "intake-8",
+     "story": "As a dev, I write a comment on an issue nobody works on",
+     "cell": {
+      "trigger": "comment",
+      "task": "ready",
+      "author": "trusted"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-intake-9"
+     ]
+    },
+    {
+     "id": "intake-9",
+     "story": "As a dev, I hand over an issue again after its work was merged or dropped",
+     "cell": {
+      "trigger": "label",
+      "task": "ready"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-intake-13",
+      "F-intake-14",
+      "F-merge-15"
+     ]
+    },
+    {
+     "id": "intake-10",
+     "story": "As a dev, I change the spec after I handed it over",
+     "cell": {
+      "trigger": "none",
+      "task": "ready",
+      "author": "trusted"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-intake-15"
+     ],
+     "extra": true
+    },
+    {
+     "id": "intake-11",
+     "story": "As a dev, I take the label off while work is under way",
+     "cell": {
+      "trigger": "label",
+      "task": "ready",
+      "author": "trusted"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-intake-16"
+     ],
+     "extra": true
+    }
+   ],
+   "keepInMind": "The dev must push the spec branch before the label has any effect. In a repo with members, the spec also needs a `Repos` section (see multi-repo). A merge closes the issue, so to hand it over again it has to be opened again first. A closed issue that still has a story ends that story (see steer)."
+  },
+  {
+   "id": "claim",
+   "name": "Claiming an issue and sharing the machine",
+   "state": "crawled",
+   "framing": "One lock per issue, on the repo's origin, keeps other machines away for as long as the story is open. On the machine, a cap limits how many agents run at once.",
+   "flow": {
+    "steps": [
+     {
+      "id": "s1",
+      "label": "Has the spec passed?",
+      "kind": "decision",
+      "note": "Only then is the lock asked for."
+     },
+     {
+      "id": "s2",
+      "label": "Take the lock",
+      "kind": "step",
+      "note": "A record under `refs/flywheel/locks/<issue>` on origin; it can only be created, never moved."
+     },
+     {
+      "id": "s3",
+      "label": "Is it held by another machine?",
+      "kind": "decision",
+      "note": "Then the issue is left alone and tried again on each pass."
+     },
+     {
+      "id": "s4",
+      "label": "Open the story and pick a slot",
+      "kind": "step",
+      "note": "The lowest free number; it decides the ports."
+     },
+     {
+      "id": "s5",
+      "label": "Is there room for an agent?",
+      "kind": "decision",
+      "note": "6 agents at once by default, over all repos. Work under way goes first, then the oldest story."
+     },
+     {
+      "id": "s6",
+      "label": "Run agents, one after the other",
+      "kind": "step",
+      "note": "The lock stays through runs, questions, stops and waiting for a merge."
+     },
+     {
+      "id": "s7",
+      "label": "Give the lock back",
+      "kind": "step",
+      "note": "Last of all, when the home's pull request is merged or closed, or the issue is closed."
+     }
+    ]
+   },
+   "axes": [
+    {
+     "name": "machines",
+     "values": [
+      "one",
+      "two"
+     ]
+    },
+    {
+     "name": "holder",
+     "values": [
+      "none",
+      "alive",
+      "dead"
+     ]
+    },
+    {
+     "name": "room",
+     "values": [
+      "free",
+      "full"
+     ]
+    }
+   ],
+   "behaviours": [
+    {
+     "id": "claim-1",
+     "story": "As a machine, I claim an issue nobody holds",
+     "cell": {
+      "machines": "one",
+      "holder": "none",
+      "room": "free"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-claim-1",
+      "F-claim-2"
+     ]
+    },
+    {
+     "id": "claim-2",
+     "story": "As a machine, I see an issue that another live machine holds",
+     "cell": {
+      "machines": "two",
+      "holder": "alive",
+      "room": "free"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-claim-3"
+     ]
+    },
+    {
+     "id": "claim-3",
+     "story": "As a machine, I find a claim whose machine is dead",
+     "cell": {
+      "machines": "two",
+      "holder": "dead",
+      "room": "free"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-claim-4",
+      "F-claim-5",
+      "F-recover-20"
+     ]
+    },
+    {
+     "id": "claim-4",
+     "story": "As a machine, I have more work than room",
+     "cell": {
+      "machines": "one",
+      "holder": "none",
+      "room": "full"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-claim-6",
+      "F-claim-7",
+      "F-claim-8",
+      "F-claim-9"
+     ]
+    },
+    {
+     "id": "claim-5",
+     "story": "As a dev, I start a second watch on the same machine",
+     "cell": {
+      "machines": "one",
+      "holder": "alive"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-claim-10",
+      "F-claim-11"
+     ]
+    },
+    {
+     "id": "claim-6",
+     "story": "As a machine, I run low on disk or memory before a start",
+     "cell": {
+      "machines": "one",
+      "room": "full"
+     },
+     "status": "not-applicable",
+     "ruleIds": [
+      "F-claim-12"
+     ],
+     "note": "no such feature: searched src for freemem, statfs, loadavg and df"
+    },
+    {
+     "id": "claim-7",
+     "story": "As an agent, I share ports, caches and tools with other runs on the machine",
+     "cell": {
+      "machines": "one",
+      "holder": "alive",
+      "room": "free"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-claim-13",
+      "F-claim-14",
+      "F-claim-15"
+     ]
+    },
+    {
+     "id": "claim-8",
+     "story": "As a machine, I give a claim back when the work is over",
+     "cell": {
+      "machines": "one",
+      "holder": "alive"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-claim-16",
+      "F-claim-17"
+     ]
+    }
+   ],
+   "keepInMind": "The claim is per story and can last for weeks while a pull request waits. Work lives on the machine that holds the claim: the journal and the unpushed commits are there only (see recover). The lock and the watch's lock file have the same names as in the earlier version of the system, so the two never work side by side."
+  },
+  {
+   "id": "briefing",
+   "name": "What an agent is given and may do",
+   "state": "crawled",
+   "framing": "An agent gets a fixed role prompt and a first message that points at the material: the issue, the spec, the rule files, the handoff and the review. A guard reads each tool call before it runs and refuses what is not allowed; it is a rule, not a sandbox.",
+   "flow": {
+    "steps": [
+     {
+      "id": "s1",
+      "label": "Prepare the story's folder",
+      "kind": "step",
+      "note": "One worktree per repo, on the story branch; earlier work stays"
+     },
+     {
+      "id": "s2",
+      "label": "Bring in the spec",
+      "kind": "step",
+      "note": "The version that was checked is committed to the branch"
+     },
+     {
+      "id": "s3",
+      "label": "Is this a repair?",
+      "kind": "decision",
+      "note": "If so, code merges the base branch first"
+     },
+     {
+      "id": "s4",
+      "label": "Is this an answer?",
+      "kind": "decision",
+      "note": "If so, the same session goes on with only the answer"
+     },
+     {
+      "id": "s5",
+      "label": "Write the first message",
+      "kind": "step",
+      "note": "Why this run, what to read, history, limits, and what to do now"
+     },
+     {
+      "id": "s6",
+      "label": "Start Claude Code",
+      "kind": "step",
+      "note": "Without tokens in its environment, and with the guard as a hook"
+     },
+     {
+      "id": "s7",
+      "label": "Each tool call passes the guard",
+      "kind": "decision",
+      "note": "Allowed, or refused with what to do instead"
+     },
+     {
+      "id": "s8",
+      "label": "The agent works",
+      "kind": "outside",
+      "note": "On the machine itself, with an open network"
+     }
+    ]
+   },
+   "axes": [
+    {
+     "name": "role",
+     "values": [
+      "builder",
+      "reviewer"
+     ]
+    },
+    {
+     "name": "input",
+     "values": [
+      "first run",
+      "repair or continue",
+      "after an answer"
+     ]
+    },
+    {
+     "name": "boundary",
+     "values": [
+      "files",
+      "network",
+      "credentials",
+      "git and forge"
+     ]
+    }
+   ],
+   "behaviours": [
+    {
+     "id": "briefing-1",
+     "story": "As a builder, I start on a fresh issue",
+     "cell": {
+      "role": "builder",
+      "input": "first run"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-briefing-1",
+      "F-briefing-2",
+      "F-briefing-3"
+     ]
+    },
+    {
+     "id": "briefing-2",
+     "story": "As a builder, I continue earlier work or repair it",
+     "cell": {
+      "role": "builder",
+      "input": "repair or continue"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-briefing-4",
+      "F-briefing-5",
+      "F-briefing-6",
+      "F-briefing-3",
+      "F-briefing-9"
+     ]
+    },
+    {
+     "id": "briefing-3",
+     "story": "As a builder, I go on after the dev answered",
+     "cell": {
+      "role": "builder",
+      "input": "after an answer"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-briefing-7"
+     ]
+    },
+    {
+     "id": "briefing-4",
+     "story": "As a reviewer, I start a review",
+     "cell": {
+      "role": "reviewer",
+      "input": "first run"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-briefing-1",
+      "F-briefing-2",
+      "F-briefing-8"
+     ]
+    },
+    {
+     "id": "briefing-5",
+     "story": "As a reviewer, I review again after a fix",
+     "cell": {
+      "role": "reviewer",
+      "input": "repair or continue"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-briefing-8",
+      "F-briefing-5",
+      "F-briefing-9"
+     ]
+    },
+    {
+     "id": "briefing-6",
+     "story": "As an agent, I get the repo's own rules, and cannot be misled by a change to them",
+     "cell": {
+      "input": "first run",
+      "boundary": "files"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-briefing-10",
+      "F-briefing-11",
+      "F-briefing-12"
+     ]
+    },
+    {
+     "id": "briefing-7",
+     "story": "As an agent, I try to write outside my workspace or to protected files",
+     "cell": {
+      "boundary": "files"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-briefing-11",
+      "F-briefing-13",
+      "F-briefing-14",
+      "F-briefing-15",
+      "F-briefing-12"
+     ]
+    },
+    {
+     "id": "briefing-8",
+     "story": "As an agent, I try to reach the network",
+     "cell": {
+      "boundary": "network"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-briefing-16"
+     ]
+    },
+    {
+     "id": "briefing-9",
+     "story": "As an agent, I look for the machine's credentials",
+     "cell": {
+      "boundary": "credentials"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-briefing-17",
+      "F-briefing-18",
+      "F-briefing-19"
+     ]
+    },
+    {
+     "id": "briefing-10",
+     "story": "As an agent, I try to push, comment or merge myself",
+     "cell": {
+      "boundary": "git and forge"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-briefing-20",
+      "F-briefing-19"
+     ]
+    },
+    {
+     "id": "briefing-11",
+     "story": "As an agent, I use the dev's own skills, plugins and memory",
+     "cell": {
+      "boundary": "files",
+      "input": "first run"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-briefing-22",
+      "F-briefing-21"
+     ]
+    },
+    {
+     "id": "briefing-12",
+     "story": "As an agent, I keep knowledge from one run for later ones",
+     "cell": {
+      "input": "repair or continue"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-briefing-23",
+      "F-briefing-6",
+      "F-briefing-2"
+     ]
+    }
+   ],
+   "keepInMind": "The guard judges what a command says it will do, so a script can do what a plain command may not. The proof that is handed on is recorded in build-end, and open findings come from review. The dev's own login on the machine stays usable by programs that the agent starts."
+  },
+  {
+   "id": "build-end",
+   "name": "How a builder's run ends",
+   "state": "crawled",
+   "framing": "A builder ends with a command that code checks. Work that calls itself ready must be committed, pass the repo's checks, have a verdict with evidence for each user story and carry a description for the PR.",
+   "flow": {
+    "steps": [
+     {
+      "id": "s1",
+      "label": "The builder records proof",
+      "kind": "step",
+      "note": "One verdict per user story, with files"
+     },
+     {
+      "id": "s2",
+      "label": "The builder calls finish",
+      "kind": "step",
+      "note": "Outcome, summary and next action"
+     },
+     {
+      "id": "s3",
+      "label": "Is everything committed?",
+      "kind": "decision",
+      "note": "Asked for each outcome"
+     },
+     {
+      "id": "s4",
+      "label": "For ready: do checks, proof and PR text hold?",
+      "kind": "decision",
+      "note": "All problems are listed at once, and the run goes on"
+     },
+     {
+      "id": "s5",
+      "label": "Write and commit the handoff",
+      "kind": "step",
+      "note": "Code writes handoffs.md"
+     },
+     {
+      "id": "s6",
+      "label": "Tell the issue",
+      "kind": "step",
+      "note": "The handoff is posted as a comment"
+     },
+     {
+      "id": "s7",
+      "label": "What was the outcome?",
+      "kind": "decision",
+      "note": "Ready goes to review, continue to a new builder, the others stop the story"
+     },
+     {
+      "id": "s8",
+      "label": "The dev reads and says to go on",
+      "kind": "outside",
+      "note": "For a stopped story or a question"
+     }
+    ]
+   },
+   "axes": [
+    {
+     "name": "outcome",
+     "values": [
+      "ready",
+      "ready without review",
+      "continue",
+      "blocked",
+      "question",
+      "nothing to do",
+      "none"
+     ]
+    },
+    {
+     "name": "tree",
+     "values": [
+      "clean",
+      "dirty"
+     ]
+    },
+    {
+     "name": "proof",
+     "values": [
+      "given",
+      "missing"
+     ]
+    }
+   ],
+   "behaviours": [
+    {
+     "id": "build-end-1",
+     "story": "As a builder, I finish as ready with clean work and proof",
+     "cell": {
+      "outcome": "ready",
+      "tree": "clean",
+      "proof": "given"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-build-end-1",
+      "F-build-end-3",
+      "F-build-end-5",
+      "F-build-end-9",
+      "F-build-end-10",
+      "F-build-end-11"
+     ]
+    },
+    {
+     "id": "build-end-2",
+     "story": "As a builder, I finish as ready without proof",
+     "cell": {
+      "outcome": "ready",
+      "tree": "clean",
+      "proof": "missing"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-build-end-5",
+      "F-build-end-6",
+      "F-build-end-7",
+      "F-build-end-8"
+     ]
+    },
+    {
+     "id": "build-end-3",
+     "story": "As a builder, I finish with uncommitted changes",
+     "cell": {
+      "outcome": "ready",
+      "tree": "dirty"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-build-end-2",
+      "F-build-end-8"
+     ]
+    },
+    {
+     "id": "build-end-4",
+     "story": "As a builder, I finish while the repo's checks fail",
+     "cell": {
+      "outcome": "ready",
+      "proof": "missing"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-build-end-3",
+      "F-build-end-4",
+      "F-build-end-8"
+     ]
+    },
+    {
+     "id": "build-end-5",
+     "story": "As a builder, I finish as ready without review",
+     "cell": {
+      "outcome": "ready without review",
+      "tree": "clean"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-build-end-12",
+      "F-build-end-13"
+     ]
+    },
+    {
+     "id": "build-end-6",
+     "story": "As a builder, I hand over unfinished work to a next run",
+     "cell": {
+      "outcome": "continue",
+      "tree": "clean"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-build-end-14",
+      "F-build-end-9",
+      "F-build-end-2"
+     ]
+    },
+    {
+     "id": "build-end-7",
+     "story": "As a builder, I am blocked",
+     "cell": {
+      "outcome": "blocked"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-build-end-15",
+      "F-build-end-2",
+      "F-build-end-10"
+     ]
+    },
+    {
+     "id": "build-end-8",
+     "story": "As a builder, I ask the dev a question",
+     "cell": {
+      "outcome": "question"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-build-end-16",
+      "F-build-end-17",
+      "F-build-end-18"
+     ]
+    },
+    {
+     "id": "build-end-9",
+     "story": "As a builder, I find that there is nothing to change",
+     "cell": {
+      "outcome": "nothing to do"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-build-end-15",
+      "F-build-end-2"
+     ]
+    },
+    {
+     "id": "build-end-10",
+     "story": "As a builder, I stop without telling the outcome",
+     "cell": {
+      "outcome": "none"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-build-end-19",
+      "F-build-end-20"
+     ]
+    },
+    {
+     "id": "build-end-11",
+     "story": "As a builder, I write the text of the PR",
+     "cell": {
+      "outcome": "ready",
+      "proof": "given"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-build-end-21",
+      "F-build-end-22"
+     ]
+    }
+   ],
+   "keepInMind": "A verdict need not be a pass: fail, person and unverified are accepted when they are recorded. Nothing is pushed before the review is over, so until then the work is only on the machine that ran it."
+  },
+  {
+   "id": "review",
+   "name": "Reviewing the work",
+   "state": "crawled",
+   "framing": "Every change is reviewed on the machine before it is pushed, except a first-pass ready-fast. The reviewer records findings with a severity, and code derives the verdict from the blocking ones that are open.",
+   "flow": {
+    "steps": [
+     {
+      "id": "s1",
+      "label": "Is a review needed?",
+      "kind": "decision",
+      "note": "Always after ready; not after a first-pass ready-fast"
+     },
+     {
+      "id": "s2",
+      "label": "Start a reviewer",
+      "kind": "step",
+      "note": "On the commits as they stand on the machine"
+     },
+     {
+      "id": "s3",
+      "label": "The reviewer submits findings",
+      "kind": "step",
+      "note": "And a status for each finding that was open"
+     },
+     {
+      "id": "s4",
+      "label": "Is the submission complete?",
+      "kind": "decision",
+      "note": "If not, all problems are listed and it can submit again"
+     },
+     {
+      "id": "s5",
+      "label": "Record the round",
+      "kind": "step",
+      "note": "review.md on the branch and a comment on the issue"
+     },
+     {
+      "id": "s6",
+      "label": "Is a blocking finding open?",
+      "kind": "decision",
+      "note": "Code decides; the reviewer gives no verdict"
+     },
+     {
+      "id": "s7",
+      "label": "Is the review stuck?",
+      "kind": "decision",
+      "note": "Same finding 3 rounds, or 5 rounds in all, stops the story"
+     },
+     {
+      "id": "s8",
+      "label": "Go on",
+      "kind": "step",
+      "note": "To the PR, or to a builder that gets the findings"
+     },
+     {
+      "id": "s9",
+      "label": "A person reads the PR",
+      "kind": "outside",
+      "note": "Merges it or closes it"
+     }
+    ]
+   },
+   "axes": [
+    {
+     "name": "round",
+     "values": [
+      "none",
+      "first",
+      "later"
+     ]
+    },
+    {
+     "name": "verdict",
+     "values": [
+      "approve",
+      "blocking findings",
+      "other findings",
+      "none"
+     ]
+    },
+    {
+     "name": "head",
+     "values": [
+      "same",
+      "moved"
+     ]
+    }
+   ],
+   "behaviours": [
+    {
+     "id": "review-1",
+     "story": "As a system, I decide whether a review is needed",
+     "cell": {
+      "round": "none"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-review-1",
+      "F-review-2",
+      "F-review-3"
+     ]
+    },
+    {
+     "id": "review-2",
+     "story": "As a reviewer, I judge the work and approve it",
+     "cell": {
+      "round": "first",
+      "verdict": "approve",
+      "head": "same"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-review-4",
+      "F-review-3",
+      "F-review-16"
+     ]
+    },
+    {
+     "id": "review-3",
+     "story": "As a reviewer, I find something that blocks",
+     "cell": {
+      "round": "first",
+      "verdict": "blocking findings",
+      "head": "same"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-review-5",
+      "F-review-4",
+      "F-review-6",
+      "F-review-16"
+     ]
+    },
+    {
+     "id": "review-4",
+     "story": "As a reviewer, I find something that does not block",
+     "cell": {
+      "round": "first",
+      "verdict": "other findings",
+      "head": "same"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-review-7",
+      "F-review-5"
+     ]
+    },
+    {
+     "id": "review-5",
+     "story": "As a reviewer, I check earlier findings in a later round",
+     "cell": {
+      "round": "later",
+      "verdict": "approve"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-review-8"
+     ]
+    },
+    {
+     "id": "review-6",
+     "story": "As a system, I see the same finding or endless rounds",
+     "cell": {
+      "round": "later",
+      "verdict": "blocking findings"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-review-9",
+      "F-review-10"
+     ]
+    },
+    {
+     "id": "review-7",
+     "story": "As a system, I hold an approval for a head that has moved",
+     "cell": {
+      "verdict": "approve",
+      "head": "moved"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-review-11",
+      "F-review-12",
+      "F-review-13"
+     ]
+    },
+    {
+     "id": "review-8",
+     "story": "As a builder, I disagree with a finding",
+     "cell": {
+      "round": "later",
+      "verdict": "blocking findings"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-review-14",
+      "F-review-9",
+      "F-review-8"
+     ]
+    },
+    {
+     "id": "review-9",
+     "story": "As a person, I leave a review on the PR",
+     "cell": {
+      "round": "none",
+      "verdict": "blocking findings"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-review-15"
+     ]
+    },
+    {
+     "id": "review-10",
+     "story": "As a reviewer, I end without a usable verdict",
+     "cell": {
+      "verdict": "none"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-review-17",
+      "F-review-18"
+     ]
+    }
+   ],
+   "keepInMind": "The review is done before the PR exists, so on GitHub it is a comment on the issue and a file on the branch, not a review of the PR. The PR waits for a person to merge it. A repair counts as new work and is reviewed again."
+  },
+  {
+   "id": "publish",
+   "name": "Pushing, the PR, CI and conflicts",
+   "state": "crawled",
+   "framing": "Nothing leaves the machine until the work has been reviewed, or skipped review as a small first pass. Then code pushes, opens a draft PR, waits for CI, and lifts the draft when the PR can be merged; a blocked PR goes back to a builder within the retry budget.",
+   "flow": {
+    "steps": [
+     {
+      "id": "s1",
+      "label": "Is the work cleared?",
+      "kind": "decision",
+      "note": "No blocking findings on this exact work, or ready-fast on the first pass."
+     },
+     {
+      "id": "s2",
+      "label": "Push the cleared commit",
+      "kind": "step",
+      "note": "All repos first, never by force."
+     },
+     {
+      "id": "s3",
+      "label": "Open a draft PR",
+      "kind": "step",
+      "note": "Or update the text of the one that is open."
+     },
+     {
+      "id": "s4",
+      "label": "CI runs",
+      "kind": "outside",
+      "note": "On the pushed head."
+     },
+     {
+      "id": "s5",
+      "label": "Can it be merged?",
+      "kind": "decision",
+      "note": "Green, no conflict, not behind, and the head is the pushed one."
+     },
+     {
+      "id": "s6",
+      "label": "Repair",
+      "kind": "step",
+      "note": "One builder run for everything blocked, then review and push again."
+     },
+     {
+      "id": "s7",
+      "label": "Lift the draft",
+      "kind": "step",
+      "note": "With the final text: the sign that a person can merge."
+     },
+     {
+      "id": "s8",
+      "label": "Stop and ask",
+      "kind": "step",
+      "note": "After retries, silence or a foreign commit, with the reason on the issue."
+     }
+    ]
+   },
+   "axes": [
+    {
+     "name": "pr",
+     "values": [
+      "none",
+      "open"
+     ]
+    },
+    {
+     "name": "ci",
+     "values": [
+      "none",
+      "pending",
+      "green",
+      "red"
+     ]
+    },
+    {
+     "name": "base",
+     "values": [
+      "clean",
+      "conflict",
+      "moved"
+     ]
+    }
+   ],
+   "behaviours": [
+    {
+     "id": "publish-1",
+     "story": "As a system, I push work while a run still goes",
+     "cell": {
+      "pr": "none"
+     },
+     "status": "not-applicable",
+     "ruleIds": [
+      "F-publish-1"
+     ],
+     "note": "No such feature: work stays on the machine until it is cleared; searched src/kernel/decide.ts and src/run."
+    },
+    {
+     "id": "publish-2",
+     "story": "As a system, I open the PR for finished work",
+     "cell": {
+      "pr": "none",
+      "base": "clean"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-publish-1",
+      "F-publish-2",
+      "F-publish-3",
+      "F-publish-4"
+     ]
+    },
+    {
+     "id": "publish-3",
+     "story": "As a system, I tell when the PR is ready for a person",
+     "cell": {
+      "pr": "open",
+      "ci": "green",
+      "base": "clean"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-publish-5"
+     ]
+    },
+    {
+     "id": "publish-4",
+     "story": "As a system, I wait for CI that is still running",
+     "cell": {
+      "pr": "open",
+      "ci": "pending"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-publish-6",
+      "F-publish-7"
+     ]
+    },
+    {
+     "id": "publish-5",
+     "story": "As a system, I see CI fail",
+     "cell": {
+      "pr": "open",
+      "ci": "red"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-publish-9",
+      "F-publish-10",
+      "F-publish-11"
+     ]
+    },
+    {
+     "id": "publish-6",
+     "story": "As a system, I see no CI at all",
+     "cell": {
+      "pr": "open",
+      "ci": "none"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-publish-8"
+     ]
+    },
+    {
+     "id": "publish-7",
+     "story": "As a system, I see a conflict with the base",
+     "cell": {
+      "pr": "open",
+      "base": "conflict"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-publish-9",
+      "F-publish-10",
+      "F-publish-11"
+     ]
+    },
+    {
+     "id": "publish-8",
+     "story": "As a system, I see the base move without a conflict",
+     "cell": {
+      "pr": "open",
+      "base": "moved"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-publish-12",
+      "F-publish-9"
+     ]
+    },
+    {
+     "id": "publish-9",
+     "story": "As a system, I see commits on the branch that it did not push",
+     "cell": {
+      "pr": "open"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-publish-2",
+      "F-publish-13"
+     ]
+    },
+    {
+     "id": "publish-10",
+     "story": "As a system, I repeat a write whose answer got lost",
+     "cell": {
+      "pr": "none"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-publish-14",
+      "F-publish-15"
+     ]
+    },
+    {
+     "id": "publish-11",
+     "story": "As a system, I leave comments on the issue as work goes on",
+     "cell": {
+      "pr": "none"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-publish-16"
+     ]
+    },
+    {
+     "id": "publish-12",
+     "story": "As a system, I check what is about to be published for secrets or private details",
+     "cell": {
+      "pr": "none"
+     },
+     "status": "not-applicable",
+     "ruleIds": [
+      "F-publish-17"
+     ],
+     "note": "No such feature for secrets: searched src, prompts and skills. The check on private details between repos is in multi-repo."
+    },
+    {
+     "id": "publish-13",
+     "story": "As a system, I keep watching a PR after I said it is ready",
+     "cell": {
+      "pr": "open",
+      "base": "conflict"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-publish-18",
+      "F-publish-9"
+     ],
+     "extra": true
+    }
+   ],
+   "keepInMind": "Work that is not cleared exists only on the machine that ran it. The 60 and 10 minutes start again when the dev says to go on, and time in which the forge cannot be reached is not counted. A person who pushes to the branch stops the story. The dev's own account posts the comments, so a hidden mark tells them apart."
+  },
+  {
+   "id": "merge",
+   "name": "Merging and what comes after",
+   "state": "crawled",
+   "framing": "A person always merges; the system has no way to do it. It says when a PR can be merged, keeps the PR mergeable until then, and cleans up once it sees the merge.",
+   "flow": {
+    "steps": [
+     {
+      "id": "s1",
+      "label": "The draft is lifted",
+      "kind": "step",
+      "note": "The PR can be merged; status says READY FOR YOU TO MERGE."
+     },
+     {
+      "id": "s2",
+      "label": "Free the working folders",
+      "kind": "step",
+      "note": "Nothing is kept busy while a person decides."
+     },
+     {
+      "id": "s3",
+      "label": "A person merges or closes",
+      "kind": "outside",
+      "note": "At any moment, also before the PR is called ready."
+     },
+     {
+      "id": "s4",
+      "label": "What happened to the home PR?",
+      "kind": "decision",
+      "note": "Merged and closed both end the story."
+     },
+     {
+      "id": "s5",
+      "label": "Clean up",
+      "kind": "step",
+      "note": "Spec branch after a merge, the label, and last the lock."
+     },
+     {
+      "id": "s6",
+      "label": "GitHub closes the issue",
+      "kind": "outside",
+      "note": "Through the closing line in the PR."
+     }
+    ]
+   },
+   "axes": [
+    {
+     "name": "who",
+     "values": [
+      "person",
+      "system"
+     ]
+    },
+    {
+     "name": "state",
+     "values": [
+      "ready",
+      "not ready",
+      "merged",
+      "closed unmerged"
+     ]
+    }
+   ],
+   "behaviours": [
+    {
+     "id": "merge-1",
+     "story": "As a dev, I merge the PR",
+     "cell": {
+      "who": "person",
+      "state": "ready"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-merge-2"
+     ]
+    },
+    {
+     "id": "merge-2",
+     "story": "As a system, I merge a PR by itself",
+     "cell": {
+      "who": "system",
+      "state": "ready"
+     },
+     "status": "not-applicable",
+     "ruleIds": [
+      "F-merge-1"
+     ],
+     "note": "No such feature by design: searched the list of effects in src/kernel/fact.ts."
+    },
+    {
+     "id": "merge-3",
+     "story": "As a system, I hold back a merge that needs a person",
+     "cell": {
+      "who": "system",
+      "state": "not ready"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-merge-1",
+      "F-merge-3",
+      "F-merge-4"
+     ]
+    },
+    {
+     "id": "merge-4",
+     "story": "As a system, I clean up after a merge",
+     "cell": {
+      "who": "system",
+      "state": "merged"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-merge-5",
+      "F-merge-6",
+      "F-merge-7",
+      "F-merge-8",
+      "F-merge-9"
+     ]
+    },
+    {
+     "id": "merge-5",
+     "story": "As a dev, I close the PR without merging",
+     "cell": {
+      "who": "person",
+      "state": "closed unmerged"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-merge-10",
+      "F-merge-11",
+      "F-steer-20"
+     ]
+    },
+    {
+     "id": "merge-6",
+     "story": "As a dev, I merge although the system has not said ready",
+     "cell": {
+      "who": "person",
+      "state": "not ready"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-merge-13"
+     ]
+    },
+    {
+     "id": "merge-7",
+     "story": "As a dev, I have the issue closed by the merge",
+     "cell": {
+      "who": "person",
+      "state": "merged"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-merge-14"
+     ]
+    }
+   ],
+   "keepInMind": "Story branches pile up on origin unless GitHub is set to delete merged branches. Closing the PR and closing the issue are both final, while closing another repo's PR can be gone on from. While a PR waits it is still repaired (see publish)."
+  },
+  {
+   "id": "steer",
+   "name": "Stepping in",
+   "state": "crawled",
+   "framing": "The dev steers with a few clear acts: answer a question on the issue, run `flywheel run` after a stop, close the issue or PR, or merge. Anything else the dev does while work is under way is not read as an instruction.",
+   "flow": {
+    "steps": [
+     {
+      "id": "s1",
+      "label": "The dev acts",
+      "kind": "outside",
+      "note": "A reply, a closed issue, a merge, or the command `flywheel run <issue>`."
+     },
+     {
+      "id": "s2",
+      "label": "The watch looks, every 30 seconds by default",
+      "kind": "step",
+      "note": "It checks how the run ended, whether the issue is closed, for an answer if a question is open, and the state of the PRs."
+     },
+     {
+      "id": "s3",
+      "label": "Is an agent running?",
+      "kind": "decision",
+      "note": "If so, the story waits for that run to end, whatever the dev did."
+     },
+     {
+      "id": "s4",
+      "label": "Is the issue or the home PR closed or merged?",
+      "kind": "decision",
+      "note": "If so, the story is over. The lock, label and worktree are given back."
+     },
+     {
+      "id": "s5",
+      "label": "Is a question open?",
+      "kind": "decision",
+      "note": "The story waits for a reply on the issue, for as long as it takes."
+     },
+     {
+      "id": "s6",
+      "label": "Has the story stopped?",
+      "kind": "decision",
+      "note": "It waits until the dev runs `flywheel run`. A comment on the issue says why it stopped."
+     },
+     {
+      "id": "s7",
+      "label": "Go on",
+      "kind": "step",
+      "note": "The budgets start again, and a changed spec is read."
+     }
+    ]
+   },
+   "axes": [
+    {
+     "name": "action",
+     "values": [
+      "answer",
+      "stop",
+      "resume",
+      "edit the task",
+      "close",
+      "comment",
+      "work by hand"
+     ]
+    },
+    {
+     "name": "when",
+     "values": [
+      "a run is live",
+      "waiting",
+      "stopped"
+     ]
+    }
+   ],
+   "behaviours": [
+    {
+     "id": "steer-1",
+     "story": "As a dev, I answer an agent's question",
+     "cell": {
+      "action": "answer",
+      "when": "waiting"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-steer-1",
+      "F-steer-2",
+      "F-steer-3"
+     ]
+    },
+    {
+     "id": "steer-2",
+     "story": "As a dev, I stop a live run",
+     "cell": {
+      "action": "stop",
+      "when": "a run is live"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-steer-4",
+      "F-steer-5"
+     ]
+    },
+    {
+     "id": "steer-3",
+     "story": "As a dev, I keep an issue from starting again",
+     "cell": {
+      "action": "stop",
+      "when": "stopped"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-steer-6",
+      "F-steer-4"
+     ]
+    },
+    {
+     "id": "steer-4",
+     "story": "As a dev, I go on with stopped work",
+     "cell": {
+      "action": "resume",
+      "when": "stopped"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-steer-7",
+      "F-steer-10"
+     ]
+    },
+    {
+     "id": "steer-5",
+     "story": "As a dev, I edit the task while a run is live",
+     "cell": {
+      "action": "edit the task",
+      "when": "a run is live"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-steer-8",
+      "F-steer-9"
+     ]
+    },
+    {
+     "id": "steer-6",
+     "story": "As a dev, I edit the task while the work is stopped or waits",
+     "cell": {
+      "action": "edit the task",
+      "when": "stopped"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-steer-10",
+      "F-steer-11",
+      "F-steer-12",
+      "F-steer-8"
+     ]
+    },
+    {
+     "id": "steer-7",
+     "story": "As a dev, I comment while a run is live",
+     "cell": {
+      "action": "comment",
+      "when": "a run is live"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-steer-13"
+     ]
+    },
+    {
+     "id": "steer-8",
+     "story": "As a dev, I close the issue while work is under way",
+     "cell": {
+      "action": "close",
+      "when": "a run is live"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-steer-14",
+      "F-steer-15",
+      "F-merge-12"
+     ]
+    },
+    {
+     "id": "steer-9",
+     "story": "As a dev, I comment while the PR waits for me",
+     "cell": {
+      "action": "comment",
+      "when": "waiting"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-steer-16",
+      "F-steer-13"
+     ]
+    },
+    {
+     "id": "steer-10",
+     "story": "As a dev, I push my own commits to the branch",
+     "cell": {
+      "action": "work by hand",
+      "when": "waiting"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-steer-17",
+      "F-steer-18",
+      "F-steer-19"
+     ]
+    }
+   ],
+   "keepInMind": "To give feedback on a finished PR there is no way inside the story: the dev merges it, fixes it by hand, or closes it and starts a new story. To kill a live run the dev has to end its process by hand; the story then counts it as lost and tries again. Ties to: intake (label and spec check), recover (what makes a story stop), landing (who merges)."
+  },
+  {
+   "id": "recover",
+   "name": "When something breaks",
+   "state": "crawled",
+   "framing": "Each story has a journal on this machine, and it is the only state. Every step outside is written down before and after it is done, and is safe to repeat. A restart is just the next pass.",
+   "flow": {
+    "steps": [
+     {
+      "id": "s1",
+      "label": "Write down what is about to be done",
+      "kind": "step",
+      "note": "The journal is flushed to disk before the step outside starts."
+     },
+     {
+      "id": "s2",
+      "label": "Do it",
+      "kind": "step",
+      "note": "A run, a push, a comment or a PR. Each first looks whether it is done already."
+     },
+     {
+      "id": "s3",
+      "label": "Did it work?",
+      "kind": "decision",
+      "note": "If so, that is written down too. If the watch died before that, the step is done again."
+     },
+     {
+      "id": "s4",
+      "label": "Could the other side not be reached?",
+      "kind": "decision",
+      "note": "If so, wait 1, 2, 4, 8 and then 15 minutes between tries, without end."
+     },
+     {
+      "id": "s5",
+      "label": "Was it refused?",
+      "kind": "decision",
+      "note": "Three refusals of the same step stop the story."
+     },
+     {
+      "id": "s6",
+      "label": "Did an agent die, go silent or run out of time?",
+      "kind": "decision",
+      "note": "If so, it is ended with everything it started, and a new run takes its place at once."
+     },
+     {
+      "id": "s7",
+      "label": "Are the 2 retries used up?",
+      "kind": "decision",
+      "note": "If so, the story stops and says why on the issue."
+     }
+    ]
+   },
+   "axes": [
+    {
+     "name": "failure",
+     "values": [
+      "watch dies",
+      "agent dies",
+      "agent hangs",
+      "time limit",
+      "network down",
+      "write refused",
+      "state damaged"
+     ]
+    },
+    {
+     "name": "again",
+     "values": [
+      "once",
+      "over and over"
+     ]
+    }
+   ],
+   "behaviours": [
+    {
+     "id": "recover-1",
+     "story": "As a watch, I come back after a crash in the middle of a write",
+     "cell": {
+      "failure": "watch dies",
+      "again": "once"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-recover-1",
+      "F-recover-2",
+      "F-recover-3",
+      "F-claim-5"
+     ]
+    },
+    {
+     "id": "recover-2",
+     "story": "As a watch, I come back while agents of before still run",
+     "cell": {
+      "failure": "watch dies",
+      "again": "once"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-recover-4",
+      "F-recover-5",
+      "F-recover-6"
+     ]
+    },
+    {
+     "id": "recover-3",
+     "story": "As a system, I see an agent die",
+     "cell": {
+      "failure": "agent dies",
+      "again": "once"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-recover-7",
+      "F-recover-8"
+     ]
+    },
+    {
+     "id": "recover-4",
+     "story": "As a system, I see agents die again and again",
+     "cell": {
+      "failure": "agent dies",
+      "again": "over and over"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-recover-9",
+      "F-recover-10"
+     ]
+    },
+    {
+     "id": "recover-5",
+     "story": "As a system, I see an agent that has gone silent",
+     "cell": {
+      "failure": "agent hangs",
+      "again": "once"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-recover-11"
+     ]
+    },
+    {
+     "id": "recover-6",
+     "story": "As a system, I see an agent run past its time",
+     "cell": {
+      "failure": "time limit",
+      "again": "once"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-recover-12"
+     ]
+    },
+    {
+     "id": "recover-7",
+     "story": "As a system, I lose the network or the forge",
+     "cell": {
+      "failure": "network down",
+      "again": "once"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-recover-13",
+      "F-recover-14"
+     ]
+    },
+    {
+     "id": "recover-8",
+     "story": "As a system, I have the forge refuse a write",
+     "cell": {
+      "failure": "write refused",
+      "again": "over and over"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-recover-15"
+     ]
+    },
+    {
+     "id": "recover-9",
+     "story": "As a system, I find local state or a workspace damaged or gone",
+     "cell": {
+      "failure": "state damaged",
+      "again": "once"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-recover-16",
+      "F-recover-17",
+      "F-recover-18"
+     ]
+    },
+    {
+     "id": "recover-10",
+     "story": "As a system, I find processes an agent left behind",
+     "cell": {
+      "failure": "agent dies",
+      "again": "once"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-recover-19"
+     ]
+    }
+   ],
+   "keepInMind": "Being out of reach costs nothing; a refusal and a loss both count and can stop the story. HTTP 403 and 404 count as refusals unless GitHub's text speaks of a rate limit or SAML. The time limits work only while a watch runs. Ties to: steer (`flywheel run` after a stop), claim (the lock), see (`status` and `watch.log`)."
+  },
+  {
+   "id": "see",
+   "name": "Seeing what goes on",
+   "state": "crawled",
+   "framing": "The terminal gives the overview: `flywheel status` for all stories and `flywheel logs` for one. The issue gets a comment for each handoff, review, question and stop.",
+   "flow": {
+    "steps": [
+     {
+      "id": "s1",
+      "label": "Something happens to a story",
+      "kind": "step",
+      "note": "It is added to the story's journal on this machine."
+     },
+     {
+      "id": "s2",
+      "label": "The watch logs each step",
+      "kind": "step",
+      "note": "On the screen and in `watch.log`. The same trouble is told once while it lasts."
+     },
+     {
+      "id": "s3",
+      "label": "Should the issue know?",
+      "kind": "decision",
+      "note": "Handoffs, reviews, questions and stops become comments. Starts and lost runs do not."
+     },
+     {
+      "id": "s4",
+      "label": "The dev runs `flywheel status`",
+      "kind": "step",
+      "note": "Two lines or so per story. What needs the dev is in capitals."
+     },
+     {
+      "id": "s5",
+      "label": "The dev runs `flywheel logs <issue>`",
+      "kind": "step",
+      "note": "All runs of the story, and the last 30 lines of the newest one."
+     },
+     {
+      "id": "s6",
+      "label": "Is the story quiet for 30 days and over?",
+      "kind": "decision",
+      "note": "If so, its run folders are removed. The journal stays."
+     }
+    ]
+   },
+   "axes": [
+    {
+     "name": "what",
+     "values": [
+      "progress",
+      "a run's details",
+      "decisions waiting",
+      "cost",
+      "history",
+      "quality"
+     ]
+    },
+    {
+     "name": "where",
+     "values": [
+      "terminal",
+      "forge",
+      "elsewhere"
+     ]
+    }
+   ],
+   "behaviours": [
+    {
+     "id": "see-1",
+     "story": "As a dev, I see all work and its state",
+     "cell": {
+      "what": "progress",
+      "where": "terminal"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-see-1",
+      "F-see-2",
+      "F-see-3"
+     ]
+    },
+    {
+     "id": "see-2",
+     "story": "As a dev, I follow what one agent does",
+     "cell": {
+      "what": "a run's details",
+      "where": "terminal"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-see-4"
+     ]
+    },
+    {
+     "id": "see-3",
+     "story": "As a dev, I find what waits for me",
+     "cell": {
+      "what": "decisions waiting",
+      "where": "terminal"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-see-5"
+     ]
+    },
+    {
+     "id": "see-4",
+     "story": "As a dev, I learn of news without looking",
+     "cell": {
+      "what": "decisions waiting",
+      "where": "elsewhere"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-see-6",
+      "F-see-7"
+     ]
+    },
+    {
+     "id": "see-5",
+     "story": "As a dev, I see the state on the issue or PR",
+     "cell": {
+      "what": "progress",
+      "where": "forge"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-see-8",
+      "F-see-9",
+      "F-see-10"
+     ]
+    },
+    {
+     "id": "see-6",
+     "story": "As a dev, I see what runs cost",
+     "cell": {
+      "what": "cost"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-see-11"
+     ]
+    },
+    {
+     "id": "see-7",
+     "story": "As a dev, I look back at old work",
+     "cell": {
+      "what": "history"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-see-12",
+      "F-see-4"
+     ]
+    },
+    {
+     "id": "see-8",
+     "story": "As a dev, I learn what hindered the agents",
+     "cell": {
+      "what": "quality"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-see-13"
+     ]
+    },
+    {
+     "id": "see-9",
+     "story": "As a dev, I send traces to another tool",
+     "cell": {
+      "what": "a run's details",
+      "where": "elsewhere"
+     },
+     "status": "not-applicable",
+     "ruleIds": [],
+     "note": "no such feature: searched src for langfuse, trace, otel and export; docs/architecture.md lists tracing as a later step"
+    },
+    {
+     "id": "see-10",
+     "story": "As a dev, I have old logs and workspaces removed",
+     "cell": {
+      "what": "history",
+      "where": "terminal"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-see-14",
+      "F-see-15",
+      "F-see-16"
+     ]
+    }
+   ],
+   "keepInMind": "`status` and `logs` read only this machine's journals, so they do not show stories of another machine. `status` writes `waiting for GitHub` also when the forge is a GitLab. The variables of Langfuse are removed from the agents' environment, but nothing in Flywheel uses them. Ties to: recover (one broken journal breaks `status`), steer (what to do about a stopped story)."
+  },
+  {
+   "id": "multi-repo",
+   "name": "One outcome across several repos",
+   "state": "crawled",
+   "framing": "One issue in a home repo can change several member repos at once. One builder works in all of them, each gets its own PR where it lives, on GitHub or a GitLab, and code keeps the home's name and issue out of the members.",
+   "flow": {
+    "steps": [
+     {
+      "id": "s1",
+      "label": "The home lists its members",
+      "kind": "outside",
+      "note": "In its committed config, with address, checks and read-only ones."
+     },
+     {
+      "id": "s2",
+      "label": "The spec names the repos",
+      "kind": "step",
+      "note": "Each as changes or reads, with an optional merge order."
+     },
+     {
+      "id": "s3",
+      "label": "One builder, one folder per repo",
+      "kind": "step",
+      "note": "The same branch name everywhere."
+     },
+     {
+      "id": "s4",
+      "label": "Does a member learn of the home?",
+      "kind": "decision",
+      "note": "Checked at finish, at each push and at each PR text."
+     },
+     {
+      "id": "s5",
+      "label": "Push all, then open all PRs",
+      "kind": "step",
+      "note": "Members' PRs name each other and the merge order."
+     },
+     {
+      "id": "s6",
+      "label": "People merge the members",
+      "kind": "outside",
+      "note": "In the order they were told; nothing holds them to it."
+     },
+     {
+      "id": "s7",
+      "label": "Is a sibling now blocked?",
+      "kind": "decision",
+      "note": "One repair run; merged repos are only read."
+     },
+     {
+      "id": "s8",
+      "label": "The home's PR is marked ready",
+      "kind": "step",
+      "note": "After all members have merged; its merge ends the story."
+     }
+    ]
+   },
+   "axes": [
+    {
+     "name": "repos",
+     "values": [
+      "one",
+      "several"
+     ]
+    },
+    {
+     "name": "secrecy",
+     "values": [
+      "open",
+      "behind a wall"
+     ]
+    },
+    {
+     "name": "forge",
+     "values": [
+      "GitHub",
+      "other"
+     ]
+    }
+   ],
+   "behaviours": [
+    {
+     "id": "multi-repo-1",
+     "story": "As a dev, I give one task that changes several repos",
+     "cell": {
+      "repos": "several",
+      "secrecy": "open",
+      "forge": "GitHub"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-multi-repo-1",
+      "F-multi-repo-2",
+      "F-multi-repo-3",
+      "F-multi-repo-5",
+      "F-multi-repo-16",
+      "F-multi-repo-17"
+     ]
+    },
+    {
+     "id": "multi-repo-2",
+     "story": "As an agent, I read another repo for reference",
+     "cell": {
+      "repos": "several",
+      "secrecy": "open"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-multi-repo-4"
+     ]
+    },
+    {
+     "id": "multi-repo-3",
+     "story": "As a system, I open linked PRs and tell their order",
+     "cell": {
+      "repos": "several",
+      "secrecy": "open"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-multi-repo-5",
+      "F-multi-repo-6",
+      "F-multi-repo-7",
+      "F-multi-repo-8"
+     ]
+    },
+    {
+     "id": "multi-repo-4",
+     "story": "As a system, I keep one repo's details out of another's",
+     "cell": {
+      "repos": "several",
+      "secrecy": "behind a wall"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-multi-repo-9",
+      "F-multi-repo-10",
+      "F-multi-repo-11",
+      "F-multi-repo-12"
+     ]
+    },
+    {
+     "id": "multi-repo-5",
+     "story": "As a dev, I have a repo on another forge than GitHub",
+     "cell": {
+      "repos": "several",
+      "forge": "other"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-multi-repo-13",
+      "F-multi-repo-14"
+     ]
+    },
+    {
+     "id": "multi-repo-6",
+     "story": "As a system, I repair one repo while its sibling has merged",
+     "cell": {
+      "repos": "several"
+     },
+     "status": "covered",
+     "ruleIds": [
+      "F-multi-repo-15"
+     ]
+    },
+    {
+     "id": "multi-repo-7",
+     "story": "As a dev, I split one outcome into tasks for separate repos",
+     "cell": {
+      "repos": "several",
+      "secrecy": "open"
+     },
+     "status": "not-applicable",
+     "ruleIds": [
+      "F-multi-repo-18"
+     ],
+     "note": "No such feature: one issue covers all repos and nothing splits it; searched src for creating issues."
+    }
+   ],
+   "keepInMind": "The branch name still holds the issue's number and the spec's short name, and pictures are not checked, so the wall is not complete. The GitLab part has been run only against a stand-in, by its own docs. Comments about the work go only to the home's issue. Repairs of all repos draw on the same 2 retries (see publish)."
+  }
+ ],
+ "rules": [
+  {
+   "id": "F-setup-1",
+   "areaId": "setup",
+   "text": "With no machine config, the watch starts all the same, says what is missing with an example, and looks again every 30 seconds.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/watch.ts:103",
+    "src/watch.ts:105",
+    "src/intake/config.ts:71"
+   ]
+  },
+  {
+   "id": "F-setup-2",
+   "areaId": "setup",
+   "text": "The dev writes the config by hand. No command creates the machine config, the repo config or the label.",
+   "livesIn": "implicit",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/cli.ts:43",
+    "src/intake/config.ts:76"
+   ],
+   "searched": "commands in src/cli.ts; writes in src/view/doctor.ts; label creation in src/forge"
+  },
+  {
+   "id": "F-setup-3",
+   "areaId": "setup",
+   "text": "A broken machine config is refused with every problem at once, each with its field, including unknown keys.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/intake/config.ts:73",
+    "src/intake/shape.ts:19"
+   ],
+   "artifact": "artifacts/setup-machine-config.log"
+  },
+  {
+   "id": "F-setup-4",
+   "areaId": "setup",
+   "text": "While the machine config is broken, each pass does nothing at all: no story moves on, and time limits of running agents are not enforced.",
+   "livesIn": "implicit",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/watch.ts:103"
+   ],
+   "surprise": true,
+   "assumption": "A person sees the line in the watch log soon."
+  },
+  {
+   "id": "F-setup-5",
+   "areaId": "setup",
+   "text": "A repo is served only when `.agents/flywheel.yaml` is on its default branch and names the executors for builder and reviewer. Everything else has a default. Until then its issues are ignored, and only the watch log says why.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/intake/config.ts:232",
+    "src/intake/config.ts:167",
+    "src/intake/intake.ts:160"
+   ]
+  },
+  {
+   "id": "F-setup-6",
+   "areaId": "setup",
+   "text": "With a broken repo config, no new story starts in that repo and stories under way pause. Every problem is in the watch log; nothing is written on the issues.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/intake/intake.ts:160",
+    "src/watch.ts:39"
+   ]
+  },
+  {
+   "id": "F-setup-7",
+   "areaId": "setup",
+   "text": "The repo config counts as committed on the base branch on origin, never the dev's own copy.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/intake/config.ts:213",
+    "src/intake/config.ts:218"
+   ]
+  },
+  {
+   "id": "F-setup-8",
+   "areaId": "setup",
+   "text": "Everything on the forge is written under the dev's own `gh` or `glab` login. A hidden mark in each comment is all that tells the system's words from the dev's.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/forge/api.ts:26",
+    "src/world.ts:26"
+   ],
+   "assumption": "No branch rule asks for an approval by somebody other than the author of the pull request."
+  },
+  {
+   "id": "F-setup-9",
+   "areaId": "setup",
+   "text": "A login that is missing or refused counts as not being able to ask. The step is tried again after 1 minute, with longer waits up to 15 minutes, and never counts as a failure.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/forge/api.ts:13",
+    "src/kernel/tick.ts:58",
+    "src/kernel/decide.ts:21"
+   ]
+  },
+  {
+   "id": "F-setup-10",
+   "areaId": "setup",
+   "text": "If Claude's login has expired, the agent dies. The run is tried twice more, then the story stops with Claude's own last words as the reason.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/run/runs.ts:189",
+    "src/kernel/decide.ts:41"
+   ],
+   "artifact": "artifacts/setup-lost-login.log"
+  },
+  {
+   "id": "F-setup-11",
+   "areaId": "setup",
+   "text": "Agents do not get the GitHub and GitLab tokens from the watch's environment.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/run/runs.ts:63"
+   ],
+   "assumption": "A login that `gh` keeps on the machine is still within the agent's reach."
+  },
+  {
+   "id": "F-setup-12",
+   "areaId": "setup",
+   "text": "Each repo names executors for the builder and the reviewer, the preferred first. The machine config says what model and thinking level each one is. The reviewer gets another executor than the builder when there is one.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/intake/config.ts:238",
+    "src/intake/config.ts:240"
+   ],
+   "artifact": "artifacts/setup-repo-config.log"
+  },
+  {
+   "id": "F-setup-13",
+   "areaId": "setup",
+   "text": "Only Claude Code can run agents. An executor on Pi is accepted in the config but is never used.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/intake/config.ts:46"
+   ],
+   "artifact": "artifacts/setup-machine-config.log",
+   "surprise": true,
+   "docClaim": "docs/vision.md: supported harnesses are Claude Code and Pi."
+  },
+  {
+   "id": "F-setup-14",
+   "areaId": "setup",
+   "text": "`flywheel doctor` checks the machine config, the tools, the GitHub login, and each repo's origin, config, executors, checks, label and members. It ends with code 1 when something is wrong, and changes nothing.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/view/doctor.ts:19",
+    "src/view/doctor.ts:79",
+    "src/cli.ts:74"
+   ]
+  },
+  {
+   "id": "F-setup-15",
+   "areaId": "setup",
+   "text": "The doctor asks Claude only for its version, so an expired Claude login is not found. It also does not check that the dev may push to the home repo.",
+   "livesIn": "implicit",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/view/doctor.ts:43",
+    "src/view/doctor.ts:64"
+   ]
+  },
+  {
+   "id": "F-setup-16",
+   "areaId": "setup",
+   "text": "Both configs are read again on every pass. A changed model, check or time limit counts from the next run, with no restart.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/watch.ts:102",
+    "src/watch.ts:112"
+   ]
+  },
+  {
+   "id": "F-setup-17",
+   "areaId": "setup",
+   "text": "The budgets for retries and review rounds, the CI setting and the list of repos are fixed when a story opens. A change counts only after the story has stopped and the dev says to go on.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/intake/intake.ts:148",
+    "src/intake/intake.ts:127"
+   ]
+  },
+  {
+   "id": "F-setup-18",
+   "areaId": "setup",
+   "text": "There is no update command. The dev updates the source folder. The running watch keeps the old code until a restart, while the prompts and commands that agents use come from the new files at once.",
+   "livesIn": "implicit",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/run/runs.ts:84",
+    "src/run/briefing.ts:31",
+    "src/cli.ts:93"
+   ],
+   "surprise": true,
+   "searched": "update in src/cli.ts and package.json scripts: nothing",
+   "assumption": "The dev stops the watch before updating."
+  },
+  {
+   "id": "F-intake-1",
+   "areaId": "intake",
+   "text": "An open issue with the repo's label, `flywheel` by default, opens a story once its spec passes the check.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/intake/config.ts:175",
+    "src/forge/github.ts:99",
+    "src/intake/intake.ts:148"
+   ],
+   "artifact": "artifacts/intake-label.log"
+  },
+  {
+   "id": "F-intake-2",
+   "areaId": "intake",
+   "text": "`flywheel run [<owner/name>] <issue>` hands over an issue without a label. It leaves a request that the watch picks up on its next pass.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/cli.ts:55",
+    "src/intake/intake.ts:135"
+   ],
+   "artifact": "artifacts/intake-command.log"
+  },
+  {
+   "id": "F-intake-3",
+   "areaId": "intake",
+   "text": "The command is refused with \"Already under way\" while the issue has an open story that has not stopped. On a stopped story it means: go on.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/cli.ts:54",
+    "src/intake/intake.ts:176"
+   ]
+  },
+  {
+   "id": "F-intake-4",
+   "areaId": "intake",
+   "text": "The task is a spec file on its own branch, `spec/<issue>-<slug>`. The text of the issue is not checked, and an issue without exactly one such branch does not start.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/intake/intake.ts:75",
+    "src/intake/intake.ts:76"
+   ],
+   "artifact": "artifacts/intake-spec-refused.log"
+  },
+  {
+   "id": "F-intake-5",
+   "areaId": "intake",
+   "text": "A spec must have eight named sections, user stories numbered from 1, testing decisions that name the seams, and no open unknowns.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/intake/spec.ts:9",
+    "src/intake/spec.ts:110",
+    "src/intake/spec.ts:113",
+    "src/intake/spec.ts:117"
+   ],
+   "artifact": "artifacts/intake-spec-check.log"
+  },
+  {
+   "id": "F-intake-6",
+   "areaId": "intake",
+   "text": "A spec that is not ready is refused with one comment that lists everything wrong, once per version of the spec. With the label on, work starts by itself after a fix.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/intake/intake.ts:110",
+    "src/intake/intake.ts:113"
+   ],
+   "artifact": "artifacts/intake-spec-refused.log"
+  },
+  {
+   "id": "F-intake-7",
+   "areaId": "intake",
+   "text": "A command on an issue whose spec is refused is used up by the refusal. Without the label, the dev has to give the command again after the fix.",
+   "livesIn": "implicit",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/intake/intake.ts:178",
+    "src/intake/intake.ts:137"
+   ]
+  },
+  {
+   "id": "F-intake-8",
+   "areaId": "intake",
+   "text": "Neither the author of the issue nor the person who added the label is checked. What keeps strangers out is that a label and a spec branch both need rights in the repo.",
+   "livesIn": "implicit",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/intake/intake.ts:133",
+    "src/intake/intake.ts:75"
+   ],
+   "searched": "author, sender, permission in src/intake and src/forge/github.ts: only for comments",
+   "assumption": "Everyone who may push a branch and add a label is trusted."
+  },
+  {
+   "id": "F-intake-9",
+   "areaId": "intake",
+   "text": "Comments never start work. They are read only while a question of an agent is open, and then only those by people of the repo.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/world.ts:45",
+    "src/forge/github.ts:90"
+   ]
+  },
+  {
+   "id": "F-intake-10",
+   "areaId": "intake",
+   "text": "A closed issue starts nothing. After a command the watch log says so, and the request is dropped; the issue gets no comment.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/intake/intake.ts:134",
+    "src/intake/intake.ts:178"
+   ]
+  },
+  {
+   "id": "F-intake-11",
+   "areaId": "intake",
+   "text": "Nobody can choose the machine or the model for one issue. The repo config names the executors, and the first machine to take the lock does the work.",
+   "livesIn": "implicit",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/intake/config.ts:238",
+    "src/intake/intake.ts:138"
+   ],
+   "searched": "labels and spec fields in src/intake: one label, no model or machine"
+  },
+  {
+   "id": "F-intake-12",
+   "areaId": "intake",
+   "text": "A review cannot be asked for or waived at hand-over. Work is always reviewed, unless the builder itself ends its first run as `ready-fast`.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/kernel/decide.ts:107",
+    "src/kernel/decide.ts:109"
+   ],
+   "artifact": "artifacts/intake-fast.log"
+  },
+  {
+   "id": "F-intake-13",
+   "areaId": "intake",
+   "text": "After a merge or a drop, the label is taken off. Putting it on an open issue again starts a second story, `<owner/name>#<issue>~2`, on a new branch that ends in `-2`.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/intake/intake.ts:20",
+    "src/intake/intake.ts:144",
+    "src/world.ts:160"
+   ],
+   "artifact": "artifacts/intake-label.log"
+  },
+  {
+   "id": "F-intake-14",
+   "areaId": "intake",
+   "text": "After a merge the spec branch is deleted, so a second story needs its spec pushed again. After a drop the spec branch is kept.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/world.ts:159"
+   ]
+  },
+  {
+   "id": "F-intake-15",
+   "areaId": "intake",
+   "text": "The spec counts as it was when the story opened. A later push is taken only when the story has stopped and the dev gives the command again.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/intake/intake.ts:121",
+    "src/kernel/fact.ts:94"
+   ],
+   "surprise": true,
+   "assumption": "A dev who changes the spec during the work knows that nothing happens until a stop."
+  },
+  {
+   "id": "F-intake-16",
+   "areaId": "intake",
+   "text": "Closing the issue ends the story, once the agent at work is done. Taking the label off while work is under way does nothing.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/world.ts:128",
+    "src/kernel/decide.ts:81",
+    "src/intake/intake.ts:135"
+   ]
+  },
+  {
+   "id": "F-claim-1",
+   "areaId": "claim",
+   "text": "A machine claims an issue by creating `refs/flywheel/locks/<issue>` on the repo's origin, after the spec has passed. Only one machine can create it.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/intake/lock.ts:4",
+    "src/intake/lock.ts:28",
+    "src/intake/intake.ts:138"
+   ],
+   "artifact": "artifacts/claim-lock.log"
+  },
+  {
+   "id": "F-claim-2",
+   "areaId": "claim",
+   "text": "The lock holds only a random machine name, made once and kept in the machine's Flywheel folder. It has no time and no name a person would know.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/watch.ts:27",
+    "src/intake/lock.ts:26"
+   ],
+   "assumption": "The Flywheel folder is never deleted or copied to another machine."
+  },
+  {
+   "id": "F-claim-3",
+   "areaId": "claim",
+   "text": "An issue held by another machine is left alone. The watch log says so once, and the watch tries again on each pass.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/intake/lock.ts:25",
+    "src/intake/intake.ts:138",
+    "src/watch.ts:98"
+   ],
+   "artifact": "artifacts/claim-lock.log"
+  },
+  {
+   "id": "F-claim-4",
+   "areaId": "claim",
+   "text": "A claim never runs out. If its machine is gone for good, the issue stays blocked until a person deletes the lock on origin by hand.",
+   "livesIn": "implicit",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/intake/lock.ts:25",
+    "src/intake/lock.ts:40"
+   ],
+   "surprise": true,
+   "searched": "expire, lease, stale, takeover in src: nothing",
+   "assumption": "A machine that dies comes back."
+  },
+  {
+   "id": "F-claim-5",
+   "areaId": "claim",
+   "text": "When the same machine comes back, it still owns its locks and goes on with its stories from its own journal.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/intake/lock.ts:25",
+    "src/watch.ts:28"
+   ]
+  },
+  {
+   "id": "F-claim-6",
+   "areaId": "claim",
+   "text": "At most 6 agents run at once by default, over all repos of the machine.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/intake/config.ts:60",
+    "src/kernel/tick.ts:93"
+   ]
+  },
+  {
+   "id": "F-claim-7",
+   "areaId": "claim",
+   "text": "When there is more work than room, stories under way go first, then the oldest story.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/kernel/tick.ts:92"
+   ],
+   "artifact": "artifacts/claim-cap.log"
+  },
+  {
+   "id": "F-claim-8",
+   "areaId": "claim",
+   "text": "Issues are claimed also when there is no room. They then wait on this machine, and no other machine can take them.",
+   "livesIn": "implicit",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/intake/intake.ts:138",
+    "src/kernel/tick.ts:93"
+   ],
+   "surprise": true,
+   "searched": "cap in src/intake/intake.ts: not used"
+  },
+  {
+   "id": "F-claim-9",
+   "areaId": "claim",
+   "text": "A story that waits for an answer, for CI or for a merge takes no room, but keeps its lock and its slot.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/kernel/tick.ts:85",
+    "src/intake/intake.ts:98"
+   ]
+  },
+  {
+   "id": "F-claim-10",
+   "areaId": "claim",
+   "text": "A second watch with the same Flywheel folder ends with an error that names the process of the first. A lock file of a process that is gone is taken over.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/watch.ts:173",
+    "src/watch.ts:166"
+   ]
+  },
+  {
+   "id": "F-claim-11",
+   "areaId": "claim",
+   "text": "Only the process number is compared. After a crash, another program that got the same number keeps the watch from starting.",
+   "livesIn": "implicit",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/watch.ts:147"
+   ],
+   "assumption": "Process numbers are not reused soon."
+  },
+  {
+   "id": "F-claim-12",
+   "areaId": "claim",
+   "text": "Free disk space, memory and processor load are not looked at before a start.",
+   "livesIn": "implicit",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/kernel/tick.ts:93"
+   ],
+   "searched": "freemem, statfs, loadavg, df in src: nothing"
+  },
+  {
+   "id": "F-claim-13",
+   "areaId": "claim",
+   "text": "Each open story gets its own block of 10 ports, from 3000 up: the first gets 3000 to 3009, the second 3010 to 3019. The repo config can change the start and the size.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/watch.ts:50",
+    "src/intake/config.ts:189",
+    "src/intake/intake.ts:105"
+   ],
+   "artifact": "artifacts/claim-ports.log"
+  },
+  {
+   "id": "F-claim-14",
+   "areaId": "claim",
+   "text": "The agent is told its ports, and nothing holds it to them. Repos with other port settings on one machine can overlap.",
+   "livesIn": "implicit",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/run/briefing.ts:153",
+    "src/watch.ts:50"
+   ]
+  },
+  {
+   "id": "F-claim-15",
+   "areaId": "claim",
+   "text": "Each story has its own working folders. The home folder, caches and tools are the dev's own, shared by all runs.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/run/runs.ts:67",
+    "src/git/workspace.ts:95"
+   ]
+  },
+  {
+   "id": "F-claim-16",
+   "areaId": "claim",
+   "text": "The lock is given back last, after the label is off, when the home's pull request is merged or closed or the issue is closed. A stopped story keeps it.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/world.ts:162",
+    "src/kernel/decide.ts:81"
+   ]
+  },
+  {
+   "id": "F-claim-17",
+   "areaId": "claim",
+   "text": "Only the machine that holds a lock can give it back.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/intake/lock.ts:40"
+   ],
+   "artifact": "artifacts/claim-lock.log"
+  },
+  {
+   "id": "F-briefing-1",
+   "areaId": "briefing",
+   "text": "Each role has one fixed prompt. It is added to the agent's system prompt.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/run/briefing.ts:32",
+    "src/run/claude.ts:40"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "F-briefing-2",
+   "areaId": "briefing",
+   "text": "The first message names the material and does not quote it: the link to the issue, the spec file, the rule files, the handoff and the open findings. The agent reads them itself.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/run/briefing.ts:57",
+    "src/run/briefing.ts:58"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "F-briefing-3",
+   "areaId": "briefing",
+   "text": "The message tells why this run exists, how at most 10 earlier runs ended, the time left, the ports to use, the checks of each repo and what is left of the budget.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/run/briefing.ts:131",
+    "src/run/briefing.ts:152",
+    "src/run/briefing.ts:175"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "F-briefing-4",
+   "areaId": "briefing",
+   "text": "For a repair, code has merged the base branch into the story branch before the agent starts. The message lists the files in conflict and the checks that failed.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/run/runs.ts:113",
+    "src/run/briefing.ts:91"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "F-briefing-5",
+   "areaId": "briefing",
+   "text": "After a review that blocks, the builder's message names each open finding with its id, severity, file and line.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/run/briefing.ts:46"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/build-end-story.log"
+  },
+  {
+   "id": "F-briefing-6",
+   "areaId": "briefing",
+   "text": "A next run works in the same folder. Work that a lost run did not commit is still there.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/git/workspace.ts:81"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/briefing-prepare.log",
+   "docClaim": "The builder's prompt says: uncommitted work is lost when the process is stopped (prompts/builder.md:24).",
+   "surprise": true
+  },
+  {
+   "id": "F-briefing-7",
+   "areaId": "briefing",
+   "text": "After an answer, the agent's earlier session is resumed. It is told only the question and the answer.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/run/claude.ts:39",
+    "src/run/runs.ts:143"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/briefing-answer.log"
+  },
+  {
+   "id": "F-briefing-8",
+   "areaId": "briefing",
+   "text": "A reviewer gets the full proof of each user story as a file. In a later round it also gets the command that shows what changed since the last round.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/run/runs.ts:155",
+    "src/run/briefing.ts:101"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/build-end-story.log"
+  },
+  {
+   "id": "F-briefing-9",
+   "areaId": "briefing",
+   "text": "When reviews have sent the work back 2 times, both roles get an extra text that asks them to reconsider.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/run/briefing.ts:131"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "F-briefing-10",
+   "areaId": "briefing",
+   "text": "The files AGENTS.md and CLAUDE.md at the root of each repo that may change, and more files named in the config, are given as rules. They are read from the story branch as it stands, not from the base branch.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/run/runs.ts:138",
+    "src/run/runs.ts:139"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "F-briefing-11",
+   "areaId": "briefing",
+   "text": "The builder's edits of rule files, Claude settings, skills, Flywheel's config, the spec, the handoff and the review are refused, by the edit tools and by plain shell commands.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/agent/guard.ts:187",
+    "src/run/context.ts:75"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/briefing-guard.log"
+  },
+  {
+   "id": "F-briefing-12",
+   "areaId": "briefing",
+   "text": "Nothing looks at finish whether a protected file did change. A change made in a way the guard does not see, such as from a script, goes on to the next runs and the PR.",
+   "livesIn": "implicit",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/agent/finish.ts:61"
+   ],
+   "confidence": "read",
+   "assumption": "Agents do not work around the guard.",
+   "searched": "src/ for uses of the protected list outside src/agent/guard.ts",
+   "surprise": true
+  },
+  {
+   "id": "F-briefing-13",
+   "areaId": "briefing",
+   "text": "The edit tools can write only in the story's writable repos and the run's own folder. For a reviewer only the run's folder is open.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/agent/guard.ts:184",
+    "src/agent/guard.ts:182"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/briefing-guard.log"
+  },
+  {
+   "id": "F-briefing-14",
+   "areaId": "briefing",
+   "text": "A builder's shell command may write outside the story's folder: the guard lets such a path pass. For a reviewer it is refused.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/agent/guard.ts:500",
+    "src/agent/guard.ts:498"
+   ],
+   "confidence": "read",
+   "surprise": true
+  },
+  {
+   "id": "F-briefing-15",
+   "areaId": "briefing",
+   "text": "When the guard cannot read the call or the run, it refuses the call.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/agent/guard.ts:540"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/briefing-hook.log"
+  },
+  {
+   "id": "F-briefing-16",
+   "areaId": "briefing",
+   "text": "Nothing limits the network. The guard looks only at edits and shell commands.",
+   "livesIn": "implicit",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/agent/guard.ts:517"
+   ],
+   "confidence": "read",
+   "searched": "src/ for sandbox, network and proxy",
+   "assumption": "Claude Code's own permission mode does not refuse the call."
+  },
+  {
+   "id": "F-briefing-17",
+   "areaId": "briefing",
+   "text": "A GitHub token in the environment of the watch is not passed on to the agent.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/run/runs.ts:67"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/briefing-env.log"
+  },
+  {
+   "id": "F-briefing-18",
+   "areaId": "briefing",
+   "text": "GitLab and Langfuse tokens are kept back from the agent in the same way.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/run/runs.ts:63"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "F-briefing-19",
+   "areaId": "briefing",
+   "text": "The agent runs with the dev's own home folder, and reading files is not guarded. The stored logins of gh, git and ssh are therefore within its reach.",
+   "livesIn": "implicit",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/run/runs.ts:67",
+    "src/agent/guard.ts:517"
+   ],
+   "confidence": "read",
+   "assumption": "The dev keeps logins in the home folder.",
+   "surprise": true
+  },
+  {
+   "id": "F-briefing-20",
+   "areaId": "briefing",
+   "text": "A git push, any gh or glab command and --no-verify are refused. The one exception is reading an issue of the home repo.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/agent/guard.ts:473",
+    "src/agent/guard.ts:476",
+    "src/agent/guard.ts:384"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/briefing-guard.log"
+  },
+  {
+   "id": "F-briefing-21",
+   "areaId": "briefing",
+   "text": "Only the MCP servers that the story's repos set up are available. The dev's personal ones are not.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/run/claude.ts:45",
+    "src/run/claude.ts:32"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "F-briefing-22",
+   "areaId": "briefing",
+   "text": "The dev's own Claude Code settings, plugins, skills and memory are not switched off. Flywheel adds its own skills to them.",
+   "livesIn": "implicit",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/run/claude.ts:34",
+    "src/run/claude.ts:43"
+   ],
+   "confidence": "read",
+   "assumption": "Claude Code loads the personal settings when it is not told otherwise.",
+   "searched": "src/run/claude.ts for an option that limits the setting sources"
+  },
+  {
+   "id": "F-briefing-23",
+   "areaId": "briefing",
+   "text": "An agent can note what cost it time. The note is stored in the run's folder and nothing reads it.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/agent/commands.ts:140"
+   ],
+   "confidence": "read",
+   "docClaim": "The builder's prompt says: it is how Flywheel gets better (prompts/builder.md:88).",
+   "searched": "src/ and scripts/ for friction",
+   "surprise": true
+  },
+  {
+   "id": "F-build-end-1",
+   "areaId": "build-end",
+   "text": "A builder finishes with one of six outcomes: ready, ready-fast, continue, blocked, too-big, nothing-to-do. A summary and a next action are always needed.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/agent/commands.ts:46",
+    "src/agent/commands.ts:154"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "F-build-end-2",
+   "areaId": "build-end",
+   "text": "Every outcome is refused while files are not committed, blocked and nothing-to-do too.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/agent/finish.ts:64"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "F-build-end-3",
+   "areaId": "build-end",
+   "text": "For ready and ready-fast, finish itself runs the repo's checks. A failure refuses the finish.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/agent/finish.ts:71"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/build-end-story.log"
+  },
+  {
+   "id": "F-build-end-4",
+   "areaId": "build-end",
+   "text": "Each check may take at most 10 minutes. One that takes longer counts as failed.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/agent/finish.ts:9",
+    "src/agent/finish.ts:72"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "F-build-end-5",
+   "areaId": "build-end",
+   "text": "Ready is refused until each user story has a verdict.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/agent/finish.ts:54"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/build-end-story.log"
+  },
+  {
+   "id": "F-build-end-6",
+   "areaId": "build-end",
+   "text": "A pass or a fail also needs a file that shows it, and a fail the steps to repeat it.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/agent/finish.ts:56",
+    "src/agent/finish.ts:55"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "F-build-end-7",
+   "areaId": "build-end",
+   "text": "Ready does not need the stories to pass. The verdicts fail, person and unverified are accepted, and the PR shows them.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/agent/finish.ts:77",
+    "src/forge/text.ts:82"
+   ],
+   "confidence": "read",
+   "surprise": true,
+   "searched": "src/agent/finish.ts and src/kernel/decide.ts for a rule on the kind of verdict"
+  },
+  {
+   "id": "F-build-end-8",
+   "areaId": "build-end",
+   "text": "A refusal lists all problems at once. The run goes on and the builder can finish again.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/agent/commands.ts:158"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/build-end-story.log"
+  },
+  {
+   "id": "F-build-end-9",
+   "areaId": "build-end",
+   "text": "Code writes the handoff from the finish: outcome, progress, next action and a table of the stories with their proof. It commits it to the branch.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/agent/commands.ts:159"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/build-end-story.log"
+  },
+  {
+   "id": "F-build-end-10",
+   "areaId": "build-end",
+   "text": "Each handoff is posted as a comment on the issue.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/kernel/decide.ts:53"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "F-build-end-11",
+   "areaId": "build-end",
+   "text": "After ready a reviewer starts. Nothing is pushed yet.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/kernel/decide.ts:107"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/review-rounds.log"
+  },
+  {
+   "id": "F-build-end-12",
+   "areaId": "build-end",
+   "text": "Ready-fast skips the review only when nothing was reviewed or pushed before this run. Otherwise a reviewer starts.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/kernel/decide.ts:109",
+    "src/kernel/story.ts:57"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/review-rounds.log"
+  },
+  {
+   "id": "F-build-end-13",
+   "areaId": "build-end",
+   "text": "The PR of work that was never reviewed says that Flywheel did not review it.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/forge/text.ts:107"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/build-end-prtext.log"
+  },
+  {
+   "id": "F-build-end-14",
+   "areaId": "build-end",
+   "text": "Continue starts a fresh builder on the same branch, up to 3 times. The 4th continue stops the story.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/kernel/decide.ts:112",
+    "src/intake/config.ts:181"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/build-end-outcomes.log"
+  },
+  {
+   "id": "F-build-end-15",
+   "areaId": "build-end",
+   "text": "Blocked, too-big and nothing-to-do stop the story with the builder's summary as the reason. When the dev says to go on, a new builder starts.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/kernel/decide.ts:118",
+    "src/kernel/decide.ts:117"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "F-build-end-16",
+   "areaId": "build-end",
+   "text": "A builder can ask a question instead of finishing. The run ends, and the answer starts the next one without using up a retry.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/agent/commands.ts:145",
+    "src/kernel/decide.ts:101"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/build-end-outcomes.log"
+  },
+  {
+   "id": "F-build-end-17",
+   "areaId": "build-end",
+   "text": "A question is accepted with files that are not committed.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/agent/commands.ts:145"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "F-build-end-18",
+   "areaId": "build-end",
+   "text": "Only comments by an owner, a member or a collaborator, and not by a bot, count as the answer.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/forge/github.ts:90"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "F-build-end-19",
+   "areaId": "build-end",
+   "text": "A run that ends without an outcome is lost, also when it runs over 60 minutes or no tool starts or ends for 20 minutes. All it had started is ended with it.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/run/runs.ts:189",
+    "src/run/runs.ts:193",
+    "src/intake/config.ts:187"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/build-end-late.log"
+  },
+  {
+   "id": "F-build-end-20",
+   "areaId": "build-end",
+   "text": "A lost run is replaced at once by a new one, at most 2 times for a story. The same 2 retries also pay for repairs of the PR.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/kernel/decide.ts:40",
+    "src/intake/config.ts:180",
+    "src/kernel/decide.ts:201"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/build-end-retries.log"
+  },
+  {
+   "id": "F-build-end-21",
+   "areaId": "build-end",
+   "text": "The builder writes the text of the PR in pr.md. Ready is refused when the summary with a code block, the evidence or the merge danger is missing from it.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/agent/finish.ts:94",
+    "src/agent/finish.ts:38"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/build-end-prmd.log"
+  },
+  {
+   "id": "F-build-end-22",
+   "areaId": "build-end",
+   "text": "Code adds to that text the line that closes the issue, the verdict of each story with links to its proof, the open findings and the state of the checks. The title is the title of the issue.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/forge/text.ts:109",
+    "src/world.ts:115"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "F-review-1",
+   "areaId": "review",
+   "text": "After every ready a reviewer runs, also after a repair.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/kernel/decide.ts:107"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/review-rounds.log"
+  },
+  {
+   "id": "F-review-2",
+   "areaId": "review",
+   "text": "Ready-fast goes without review only on a first pass, when nothing was reviewed or pushed yet.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/kernel/decide.ts:109",
+    "src/kernel/story.ts:57"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/review-rounds.log"
+  },
+  {
+   "id": "F-review-3",
+   "areaId": "review",
+   "text": "The review comes before the push. Nothing is pushed and no PR is opened until it has approved.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/kernel/decide.ts:127",
+    "src/kernel/decide.ts:149"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/review-rounds.log"
+  },
+  {
+   "id": "F-review-4",
+   "areaId": "review",
+   "text": "The reviewer gives no verdict. Code approves when no blocking finding is open.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/kernel/decide.ts:124",
+    "src/agent/commands.ts:171"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/review-rounds.log"
+  },
+  {
+   "id": "F-review-5",
+   "areaId": "review",
+   "text": "Each finding has an axis (spec or standards), a severity, a file, the evidence and what done looks like. Code gives it an id that it keeps.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/agent/review.ts:151",
+    "src/agent/review.ts:68"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/review-submission.log"
+  },
+  {
+   "id": "F-review-6",
+   "areaId": "review",
+   "text": "A blocking finding sends the work to a new builder, and its work is reviewed again.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/kernel/decide.ts:137"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/review-rounds.log"
+  },
+  {
+   "id": "F-review-7",
+   "areaId": "review",
+   "text": "Findings that do not block hold nothing up. Those still open are listed in the home PR.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/forge/text.ts:122"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "F-review-8",
+   "areaId": "review",
+   "text": "In a later round the reviewer must give each open finding a status: fixed, open or withdrawn. Open and withdrawn need a reason. Without all of them the submission is refused.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/agent/review.ts:145",
+    "src/agent/review.ts:141"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/review-submission.log"
+  },
+  {
+   "id": "F-review-9",
+   "areaId": "review",
+   "text": "The same blocking finding open after 3 rounds stops the story.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/kernel/decide.ts:133",
+    "src/intake/config.ts:183"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/review-rounds.log"
+  },
+  {
+   "id": "F-review-10",
+   "areaId": "review",
+   "text": "After 5 rounds without approval the story stops. When the dev says to go on, the count starts again.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/kernel/decide.ts:134",
+    "src/intake/config.ts:182"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/review-rounds.log"
+  },
+  {
+   "id": "F-review-11",
+   "areaId": "review",
+   "text": "An approval counts only when the reviewer saw the same content the builder handed over. If not, a new review starts.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/kernel/decide.ts:126",
+    "src/kernel/decide.ts:136"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/review-rounds.log"
+  },
+  {
+   "id": "F-review-12",
+   "areaId": "review",
+   "text": "Flywheel's own handoff and review files do not count as content, so committing them does not undo an approval.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/git/workspace.ts:166"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/review-content.log"
+  },
+  {
+   "id": "F-review-13",
+   "areaId": "review",
+   "text": "When someone else moves the PR's head, the story stops after 10 minutes. The new commit is not reviewed.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/kernel/decide.ts:179",
+    "src/intake/config.ts:185"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/review-head.log",
+   "surprise": true
+  },
+  {
+   "id": "F-review-14",
+   "areaId": "review",
+   "text": "A builder may leave the code as it is, say why and finish ready. A reviewer then looks at the same work again and can withdraw the finding.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/kernel/decide.ts:107",
+    "prompts/builder.md:51"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "F-review-15",
+   "areaId": "review",
+   "text": "Reviews and comments that a person leaves on the PR are not read. A review there starts nothing.",
+   "livesIn": "implicit",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/forge/github.ts:117"
+   ],
+   "confidence": "read",
+   "searched": "src/forge/ and src/world.ts for reviews and comments of a PR",
+   "assumption": "The dev merges or closes the PR, or writes on the issue, instead of reviewing it on GitHub.",
+   "surprise": true
+  },
+  {
+   "id": "F-review-16",
+   "areaId": "review",
+   "text": "Each round is written to review.md on the branch and posted on the issue.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/agent/commands.ts:169",
+    "src/world.ts:138"
+   ],
+   "confidence": "read",
+   "docClaim": "docs/vision.md says that each round is posted as a comment on the PR.",
+   "surprise": true
+  },
+  {
+   "id": "F-review-17",
+   "areaId": "review",
+   "text": "A submission that cannot be read or is not complete is refused with all its problems, and the reviewer can send it again.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/agent/commands.ts:166"
+   ],
+   "confidence": "observed",
+   "artifact": "artifacts/build-end-story.log"
+  },
+  {
+   "id": "F-review-18",
+   "areaId": "review",
+   "text": "A reviewer that ends without a submission is lost. A new one starts, paid from the same 2 retries as the builder's.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "evidence": [
+    "src/kernel/decide.ts:99",
+    "src/kernel/decide.ts:39"
+   ],
+   "confidence": "read"
+  },
+  {
+   "id": "F-publish-1",
+   "areaId": "publish",
+   "text": "Nothing is pushed while runs go on. The first push comes only after a review without blocking findings, or after ready-fast on a first pass.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/kernel/decide.ts:127",
+    "src/kernel/decide.ts:109"
+   ],
+   "artifact": "artifacts/publish-kernel.log"
+  },
+  {
+   "id": "F-publish-2",
+   "areaId": "publish",
+   "text": "Exactly the cleared commit is pushed, never by force, so somebody else's commit on the branch makes the push fail.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/git/workspace.ts:245"
+   ],
+   "artifact": "artifacts/publish-git.log"
+  },
+  {
+   "id": "F-publish-3",
+   "areaId": "publish",
+   "text": "A PR is opened as a draft; when the branch has an open PR already, that one is used and its text updated.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/forge/github.ts:136",
+    "src/forge/github.ts:135"
+   ],
+   "artifact": "artifacts/publish-story.log"
+  },
+  {
+   "id": "F-publish-4",
+   "areaId": "publish",
+   "text": "The PR text holds the closing line, the builder's own text, and a checklist of the evidence for each user story.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/forge/text.ts:110",
+    "src/forge/text.ts:115",
+    "src/agent/finish.ts:14"
+   ],
+   "artifact": "artifacts/publish-github.log"
+  },
+  {
+   "id": "F-publish-5",
+   "areaId": "publish",
+   "text": "Lifting the draft is the sign that a person can merge. It happens when CI is green on the pushed head and there is no conflict, together with the final text.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/kernel/decide.ts:206",
+    "src/forge/github.ts:144"
+   ],
+   "artifact": "artifacts/publish-story.log"
+  },
+  {
+   "id": "F-publish-6",
+   "areaId": "publish",
+   "text": "CI is green only when all checks have ended, none failed and at least one succeeded; with one failed and one still running it goes on waiting.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/forge/github.ts:64",
+    "src/forge/github.ts:66"
+   ],
+   "artifact": "artifacts/publish-github.log"
+  },
+  {
+   "id": "F-publish-7",
+   "areaId": "publish",
+   "text": "CI that has not finished after 60 minutes stops the story.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/kernel/decide.ts:194",
+    "src/intake/config.ts:184"
+   ]
+  },
+  {
+   "id": "F-publish-8",
+   "areaId": "publish",
+   "text": "When no CI shows up for 10 minutes the story stops and suggests setting ci: false for a repo that has none; with that setting nothing is waited for.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/kernel/decide.ts:193",
+    "src/kernel/decide.ts:187",
+    "src/intake/config.ts:185"
+   ],
+   "artifact": "artifacts/publish-kernel.log"
+  },
+  {
+   "id": "F-publish-9",
+   "areaId": "publish",
+   "text": "Red CI, a conflict or a branch behind its base starts one builder run for everything that is blocked, and its work is reviewed again.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/kernel/decide.ts:201",
+    "src/kernel/decide.ts:183",
+    "src/kernel/decide.ts:107"
+   ],
+   "artifact": "artifacts/publish-story.log",
+   "surprise": true,
+   "docClaim": "docs/vision.md, PR: a red check the change did not cause is not retried; code asks the dev."
+  },
+  {
+   "id": "F-publish-10",
+   "areaId": "publish",
+   "text": "Repairs share 2 retries with lost runs; when they are used up the story stops and names what blocks it.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/kernel/decide.ts:39",
+    "src/intake/config.ts:180"
+   ],
+   "artifact": "artifacts/publish-kernel.log"
+  },
+  {
+   "id": "F-publish-11",
+   "areaId": "publish",
+   "text": "Before a repair run, code itself merges the base into the branch; the builder gets the list of conflicting files.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/run/runs.ts:113",
+    "src/git/workspace.ts:127",
+    "src/run/briefing.ts:91"
+   ],
+   "artifact": "artifacts/publish-story.log"
+  },
+  {
+   "id": "F-publish-12",
+   "areaId": "publish",
+   "text": "A base that moved without a conflict matters only when GitHub reports the PR as behind.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/forge/github.ts:72"
+   ],
+   "assumption": "GitHub reports behind only when a branch rule demands an up-to-date branch."
+  },
+  {
+   "id": "F-publish-13",
+   "areaId": "publish",
+   "text": "When the PR stands at a commit that was not pushed by the system for more than 10 minutes, the story stops.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/kernel/decide.ts:179"
+   ],
+   "artifact": "artifacts/publish-kernel.log"
+  },
+  {
+   "id": "F-publish-14",
+   "areaId": "publish",
+   "text": "A write refused three times stops the story; one whose answer never came is tried again after 1 minute, doubling up to 15.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/kernel/decide.ts:47",
+    "src/kernel/decide.ts:21",
+    "src/kernel/tick.ts:58"
+   ]
+  },
+  {
+   "id": "F-publish-15",
+   "areaId": "publish",
+   "text": "A repeated write first looks for what is there, a hidden mark in the comments or the open PR, so nothing appears twice.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/forge/github.ts:109",
+    "src/forge/github.ts:133"
+   ],
+   "artifact": "artifacts/publish-story.log"
+  },
+  {
+   "id": "F-publish-16",
+   "areaId": "publish",
+   "text": "The issue gets a comment for each builder handoff, review, question and stop, but none when a run starts.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/kernel/decide.ts:53",
+    "src/kernel/decide.ts:87"
+   ],
+   "artifact": "artifacts/publish-story.log"
+  },
+  {
+   "id": "F-publish-17",
+   "areaId": "publish",
+   "text": "Nothing looks for secrets in code or texts before they are published; the only check is that other repos do not learn about the home.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/git/workspace.ts:244",
+    "src/forge/pulls.ts:37"
+   ],
+   "surprise": true,
+   "searched": "src, prompts and skills for 'secret' and 'redact': no hit"
+  },
+  {
+   "id": "F-publish-18",
+   "areaId": "publish",
+   "text": "After the draft is lifted, CI that starts again and hangs is ignored, but a conflict or red CI still starts a repair; the PR does not go back to draft.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/kernel/decide.ts:192",
+    "src/kernel/decide.ts:188"
+   ],
+   "searched": "src/forge and src/kernel for a way back to draft"
+  },
+  {
+   "id": "F-merge-1",
+   "areaId": "merge",
+   "text": "The system never merges: pushing, opening a PR, marking it ready, commenting, running and releasing are all it can do.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/kernel/fact.ts:122",
+    "src/kernel/decide.ts:211"
+   ]
+  },
+  {
+   "id": "F-merge-2",
+   "areaId": "merge",
+   "text": "Status tells the dev READY FOR YOU TO MERGE with the link of the PR.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/view/status.ts:38"
+   ],
+   "artifact": "artifacts/merge-watch.log"
+  },
+  {
+   "id": "F-merge-3",
+   "areaId": "merge",
+   "text": "Until it is ready the PR is a draft, and its text says that it is not ready to merge yet.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/forge/github.ts:136",
+    "src/forge/text.ts:111"
+   ]
+  },
+  {
+   "id": "F-merge-4",
+   "areaId": "merge",
+   "text": "In a story over several repos, the home's PR is marked ready only after the PRs of all the others have merged.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/kernel/decide.ts:161",
+    "src/intake/spec.ts:96"
+   ],
+   "artifact": "artifacts/merge-kernel.log"
+  },
+  {
+   "id": "F-merge-5",
+   "areaId": "merge",
+   "text": "The working folders are removed as soon as the story only waits for the merge; the commits stay in the local clones.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/kernel/decide.ts:209",
+    "src/git/workspace.ts:256"
+   ],
+   "artifact": "artifacts/merge-kernel.log"
+  },
+  {
+   "id": "F-merge-6",
+   "areaId": "merge",
+   "text": "After the merge the spec's branch on origin is deleted, unless somebody added to it.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/world.ts:159",
+    "src/git/workspace.ts:252"
+   ]
+  },
+  {
+   "id": "F-merge-7",
+   "areaId": "merge",
+   "text": "At the end the label is taken off the issue and then the lock is released, last of all.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/world.ts:160",
+    "src/world.ts:162"
+   ],
+   "artifact": "artifacts/merge-watch.log"
+  },
+  {
+   "id": "F-merge-8",
+   "areaId": "merge",
+   "text": "The story's own branch is left on origin after the merge.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/git/workspace.ts:256"
+   ],
+   "artifact": "artifacts/merge-watch.log",
+   "surprise": true,
+   "searched": "callers of deleteRemote: only the spec branch"
+  },
+  {
+   "id": "F-merge-9",
+   "areaId": "merge",
+   "text": "Run folders are deleted 30 days after the story's last event; the story's journal stays.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/watch.ts:126",
+    "src/intake/config.ts:62"
+   ],
+   "artifact": "artifacts/merge-watch.log"
+  },
+  {
+   "id": "F-merge-10",
+   "areaId": "merge",
+   "text": "Closing the home's PR without a merge ends the story for good; the spec's branch is kept and the issue is left open.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/kernel/decide.ts:81",
+    "src/world.ts:159"
+   ]
+  },
+  {
+   "id": "F-merge-11",
+   "areaId": "merge",
+   "text": "Closing the PR of another repo in the story stops the story and asks the dev.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/kernel/decide.ts:168"
+   ],
+   "artifact": "artifacts/merge-kernel.log"
+  },
+  {
+   "id": "F-merge-12",
+   "areaId": "merge",
+   "text": "Closing the issue ends the story in the same way, once a run that is under way has ended.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/world.ts:129",
+    "src/kernel/decide.ts:81"
+   ]
+  },
+  {
+   "id": "F-merge-13",
+   "areaId": "merge",
+   "text": "A merge before the system said ready is taken as it is, without objection, and a merge once seen is final.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/forge/github.ts:119",
+    "src/kernel/story.ts:128"
+   ]
+  },
+  {
+   "id": "F-merge-14",
+   "areaId": "merge",
+   "text": "The issue is closed only by GitHub, through the closing line in the home's PR; the system never closes it.",
+   "livesIn": "implicit",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/forge/text.ts:110"
+   ],
+   "assumption": "The PR goes into the default branch, or GitHub does not close the issue.",
+   "searched": "src/forge and src/world.ts for closing an issue"
+  },
+  {
+   "id": "F-merge-15",
+   "areaId": "merge",
+   "text": "Asking again after the end starts a second story on a branch ending in -2.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/intake/intake.ts:175",
+    "src/intake/intake.ts:144"
+   ],
+   "artifact": "artifacts/merge-watch.log"
+  },
+  {
+   "id": "F-steer-1",
+   "areaId": "steer",
+   "text": "When an agent asks, the question is posted on the issue, and the story waits without a time limit. It takes no place among the running agents.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/world.ts:78",
+    "src/kernel/decide.ts:101",
+    "src/kernel/tick.ts:85"
+   ],
+   "artifact": "artifacts/steer-story.log"
+  },
+  {
+   "id": "F-steer-2",
+   "areaId": "steer",
+   "text": "Every issue comment after the question by an owner, member or collaborator, and not by a bot, is taken as the answer. Comments from before the question and Flywheel's own comments do not count.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/world.ts:48",
+    "src/forge/github.ts:90"
+   ],
+   "artifact": "artifacts/steer-story.log"
+  },
+  {
+   "id": "F-steer-3",
+   "areaId": "steer",
+   "text": "The answer goes on in the same agent session, as a new run. It costs no retry.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/kernel/decide.ts:101",
+    "src/run/runs.ts:133"
+   ],
+   "artifact": "artifacts/steer-kernel.log"
+  },
+  {
+   "id": "F-steer-4",
+   "areaId": "steer",
+   "text": "There is no command, label or comment that stops a live run. The commands for people are watch, run, status, logs and doctor. Taking the label off changes nothing for a story that is open.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/cli.ts:15",
+    "src/intake/intake.ts:171"
+   ],
+   "searched": "src/cli.ts, src/world.ts, src/intake, src/watch.ts",
+   "surprise": true
+  },
+  {
+   "id": "F-steer-5",
+   "areaId": "steer",
+   "text": "Stopping the watch does not stop the agents. They run apart from it and go on.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/run/process.ts:29"
+   ]
+  },
+  {
+   "id": "F-steer-6",
+   "areaId": "steer",
+   "text": "A stopped story never starts again by itself, also when its label is still on. Only `flywheel run` makes it go on.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/kernel/decide.ts:88",
+    "src/intake/intake.ts:176"
+   ],
+   "artifact": "artifacts/steer-command.log"
+  },
+  {
+   "id": "F-steer-7",
+   "areaId": "steer",
+   "text": "`flywheel run <issue>` goes on with a stopped story. The counts of retries, continues and review rounds start again, and the limits of the config are read again. For a story that has not stopped, the command refuses with `Already under way`.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/cli.ts:54",
+    "src/intake/intake.ts:127",
+    "src/kernel/decide.ts:36"
+   ],
+   "artifact": "artifacts/steer-kernel.log",
+   "assumption": "The test shows that going on starts a builder. The refusal comes from the code."
+  },
+  {
+   "id": "F-steer-8",
+   "areaId": "steer",
+   "text": "Every run gets the spec version that was checked when the story opened or last went on. A spec pushed while a run is live, a question is open or a PR waits is not read.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/watch.ts:60",
+    "src/run/runs.ts:111"
+   ]
+  },
+  {
+   "id": "F-steer-9",
+   "areaId": "steer",
+   "text": "The spec, not the issue, is the task. The code takes only the issue's title, once, when the story opens. An agent may read the issue's text itself with `gh`; its first message tells it to.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/intake/intake.ts:143",
+    "src/run/briefing.ts:57"
+   ]
+  },
+  {
+   "id": "F-steer-10",
+   "areaId": "steer",
+   "text": "On `flywheel run`, a stopped story takes the changed spec, and proof for the old one no longer counts. A broken spec is refused on the issue, and the story stays stopped.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/intake/intake.ts:122",
+    "src/run/context.ts:138"
+   ],
+   "artifact": "artifacts/steer-command.log"
+  },
+  {
+   "id": "F-steer-11",
+   "areaId": "steer",
+   "text": "A changed spec may not change which repos the story uses. Then it is refused, and the issue has to be closed and opened again.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/intake/intake.ts:124"
+   ],
+   "artifact": "artifacts/steer-repos.log"
+  },
+  {
+   "id": "F-steer-12",
+   "areaId": "steer",
+   "text": "If the work was already approved when the story stopped, for example because CI did not show up, going on with a changed spec starts no builder. The old work is shipped, and after the merge the changed spec's branch is deleted.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/kernel/decide.ts:127",
+    "src/world.ts:159"
+   ],
+   "surprise": true,
+   "docClaim": "docs/architecture.md: `flywheel run` on a stopped story goes on with it. A spec that changed since is taken.",
+   "assumption": "Follows from the rules of decide.ts, which never look at the spec. No test covers it.",
+   "artifact": "artifacts/probe-changed-spec.log"
+  },
+  {
+   "id": "F-steer-13",
+   "areaId": "steer",
+   "text": "Code reads issue comments for one purpose only: to find the answer to an open question. Comments at any other time start nothing and reach no live run. A later run sees them only if its agent reads the issue.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/world.ts:45",
+    "src/run/briefing.ts:57"
+   ],
+   "searched": "src/world.ts, src/forge, src/intake"
+  },
+  {
+   "id": "F-steer-14",
+   "areaId": "steer",
+   "text": "Closing the issue does not stop a live agent. It works on until it ends by itself or meets a time limit. Then the story is over, with no comment on the issue about that last run.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/kernel/decide.ts:81",
+    "src/world.ts:125"
+   ],
+   "surprise": true
+  },
+  {
+   "id": "F-steer-15",
+   "areaId": "steer",
+   "text": "When no agent runs, closing the issue ends the story at the next pass. The label comes off, the lock and worktree go, and the spec branch stays.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/kernel/decide.ts:81",
+    "src/world.ts:153"
+   ],
+   "artifact": "artifacts/steer-command.log"
+  },
+  {
+   "id": "F-steer-16",
+   "areaId": "steer",
+   "text": "Comments and reviews on a PR are never read. While a PR waits, Flywheel looks only at whether it is open, merged or closed, at its head, at conflicts and at CI.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/forge/github.ts:117"
+   ],
+   "searched": "src/forge/github.ts, src/forge/gitlab.ts, src/world.ts",
+   "surprise": true
+  },
+  {
+   "id": "F-steer-17",
+   "areaId": "steer",
+   "text": "When someone else's commit stays at the head of a PR for more than 10 minutes, the story stops and says so.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/kernel/decide.ts:179",
+    "src/intake/config.ts:185"
+   ],
+   "artifact": "artifacts/steer-kernel.log"
+  },
+  {
+   "id": "F-steer-18",
+   "areaId": "steer",
+   "text": "After such a stop, `flywheel run` does not take the foreign commit in. The story waits 10 minutes and stops again. The dev can still merge the PR, which ends the story.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/kernel/decide.ts:177",
+    "src/kernel/decide.ts:173"
+   ],
+   "surprise": true,
+   "assumption": "Follows from the rules of decide.ts, as long as the foreign commit stays the PR's head. No test covers it."
+  },
+  {
+   "id": "F-steer-19",
+   "areaId": "steer",
+   "text": "Flywheel never pushes by force. If the branch on the forge has a commit that it does not have, the push is refused.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/git/workspace.ts:245"
+   ],
+   "artifact": "artifacts/recover-push.log"
+  },
+  {
+   "id": "F-steer-20",
+   "areaId": "steer",
+   "text": "Closing the home PR without a merge ends the story. Closing the PR of another repo of the story stops it.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/kernel/decide.ts:81",
+    "src/kernel/decide.ts:168"
+   ],
+   "artifact": "artifacts/steer-close.log"
+  },
+  {
+   "id": "F-recover-1",
+   "areaId": "recover",
+   "text": "Every step outside is written in the journal before it starts. If the watch dies in the middle, the next pass does the step again at once. Nothing is done twice outside.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/kernel/tick.ts:52",
+    "src/kernel/decide.ts:49"
+   ],
+   "artifact": "artifacts/recover-crash.log"
+  },
+  {
+   "id": "F-recover-2",
+   "areaId": "recover",
+   "text": "Comments and PRs are not doubled, also when GitHub's reply was lost. Each comment carries a hidden mark, and an open PR of the branch is used again.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/forge/github.ts:109",
+    "src/forge/github.ts:136"
+   ],
+   "artifact": "artifacts/recover-forge.log"
+  },
+  {
+   "id": "F-recover-3",
+   "areaId": "recover",
+   "text": "A half-written last line in a journal is dropped and written over.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/store/file-journal.ts:9"
+   ],
+   "artifact": "artifacts/recover-journal.log"
+  },
+  {
+   "id": "F-recover-4",
+   "areaId": "recover",
+   "text": "Agents go on when the watch ends. The next watch finds an agent by its process number and its start time, so a reused number is not mistaken for it.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/run/process.ts:29",
+    "src/run/process.ts:43"
+   ]
+  },
+  {
+   "id": "F-recover-5",
+   "areaId": "recover",
+   "text": "The same run never starts twice.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/run/process.ts:15",
+    "src/run/runs.ts:107"
+   ],
+   "artifact": "artifacts/recover-runs.log"
+  },
+  {
+   "id": "F-recover-6",
+   "areaId": "recover",
+   "text": "Nothing starts the watch again after it dies. The dev runs `flywheel watch` again. Meanwhile no one applies the time limits to live agents.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/watch.ts:171"
+   ],
+   "searched": "src, scripts, package.json for launchd, systemd or a service file",
+   "surprise": true
+  },
+  {
+   "id": "F-recover-7",
+   "areaId": "recover",
+   "text": "An agent that ends without a result is lost. The reason keeps its last output, up to 500 characters. A new run of the same role takes over at once and finds the uncommitted work.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/run/runs.ts:189",
+    "src/run/runs.ts:77",
+    "src/git/workspace.ts:84"
+   ],
+   "artifact": "artifacts/recover-runs.log"
+  },
+  {
+   "id": "F-recover-8",
+   "areaId": "recover",
+   "text": "The issue hears nothing about a lost run while retries are left.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/kernel/decide.ts:53"
+   ]
+  },
+  {
+   "id": "F-recover-9",
+   "areaId": "recover",
+   "text": "A story has 2 retries, counted since it opened or last went on. The third loss stops it, with a comment. Repairs of conflicts and red CI use the same 2 retries. There is no wait between them.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/kernel/decide.ts:40",
+    "src/intake/config.ts:180"
+   ],
+   "artifact": "artifacts/recover-crash.log"
+  },
+  {
+   "id": "F-recover-10",
+   "areaId": "recover",
+   "text": "Trouble that hits every agent, such as an expired Claude login, does not pause the machine. Each story uses up its own retries and stops.",
+   "livesIn": "implicit",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/kernel/decide.ts:39"
+   ],
+   "searched": "src/kernel, src/watch.ts, src/run"
+  },
+  {
+   "id": "F-recover-11",
+   "areaId": "recover",
+   "text": "An agent in which no tool started or finished for 20 minutes is ended and counts as lost.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/run/runs.ts:193",
+    "src/intake/config.ts:188"
+   ],
+   "artifact": "artifacts/recover-runs.log"
+  },
+  {
+   "id": "F-recover-12",
+   "areaId": "recover",
+   "text": "A run may take 60 minutes. After that it is ended and counts as lost. If it has written its result by then, the result counts.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/run/runs.ts:190",
+    "src/run/runs.ts:180",
+    "src/intake/config.ts:187"
+   ],
+   "artifact": "artifacts/recover-runs.log"
+  },
+  {
+   "id": "F-recover-13",
+   "areaId": "recover",
+   "text": "When GitHub, GitLab or git cannot be reached, or the login has expired, the story waits and tries again after 1, 2, 4, 8 and then every 15 minutes, without end. This never counts as a refusal.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/kernel/decide.ts:21",
+    "src/kernel/tick.ts:58",
+    "src/forge/api.ts:12"
+   ],
+   "artifact": "artifacts/recover-forge.log"
+  },
+  {
+   "id": "F-recover-14",
+   "areaId": "recover",
+   "text": "Time in which the forge cannot be reached does not count toward the time limits for CI.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/kernel/decide.ts:173"
+   ],
+   "artifact": "artifacts/recover-crash.log"
+  },
+  {
+   "id": "F-recover-15",
+   "areaId": "recover",
+   "text": "When the forge refuses the same step 3 times, the story stops and says why on the issue. The waits between the tries are 1 and 2 minutes. If that comment is refused too, the story still rests.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/kernel/decide.ts:47",
+    "src/kernel/decide.ts:19",
+    "src/kernel/decide.ts:74"
+   ],
+   "artifact": "artifacts/recover-crash.log"
+  },
+  {
+   "id": "F-recover-16",
+   "areaId": "recover",
+   "text": "A broken line inside a journal is never guessed at. The watch leaves that story alone and logs the file and line; other stories go on.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/store/file-journal.ts:30",
+    "src/kernel/tick.ts:82"
+   ],
+   "artifact": "artifacts/recover-journal.log",
+   "assumption": "The test shows the error. That other stories go on comes from the code."
+  },
+  {
+   "id": "F-recover-17",
+   "areaId": "recover",
+   "text": "One broken journal makes `flywheel status` fail for all stories, because the command reads them all without catching the error. It also cuts short the cleanup of old runs in each pass.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/cli.ts:61",
+    "src/watch.ts:124"
+   ],
+   "surprise": true,
+   "assumption": "Read from the code; no test covers it.",
+   "artifact": "artifacts/probe-broken-journal.log"
+  },
+  {
+   "id": "F-recover-18",
+   "areaId": "recover",
+   "text": "A worktree that is gone is made again from the story branch, with commits that were never pushed. If the local and the pushed branch differ both ways, or the worktree is on another branch, it is left alone and the run is refused.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/git/workspace.ts:72",
+    "src/git/workspace.ts:74",
+    "src/git/workspace.ts:85"
+   ],
+   "artifact": "artifacts/recover-prepare.log"
+  },
+  {
+   "id": "F-recover-19",
+   "areaId": "recover",
+   "text": "When a run ends, its whole process group gets SIGTERM, and SIGKILL if anything is left after 3 seconds. This also holds for a run that finished well, up to 60 seconds after its result.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/run/process.ts:54",
+    "src/run/process.ts:71",
+    "src/run/runs.ts:185"
+   ],
+   "artifact": "artifacts/recover-runs.log",
+   "assumption": "A process that made a group of its own is not reached."
+  },
+  {
+   "id": "F-recover-20",
+   "areaId": "recover",
+   "text": "The lock on an issue never expires. If a machine is gone for good, no other machine takes its issues until someone deletes the lock on GitHub by hand.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/intake/lock.ts:25"
+   ],
+   "surprise": true
+  },
+  {
+   "id": "F-see-1",
+   "areaId": "see",
+   "text": "`flywheel status` shows every open story of this machine and those that ended in the last 7 days. It says what each does now, for how long, or what it waits for.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/view/status.ts:49",
+    "src/cli.ts:61"
+   ],
+   "artifact": "artifacts/see-watch.log"
+  },
+  {
+   "id": "F-see-2",
+   "areaId": "see",
+   "text": "`status` also says when no watch is running.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/cli.ts:62"
+   ]
+  },
+  {
+   "id": "F-see-3",
+   "areaId": "see",
+   "text": "An issue refused because of its spec is not in `status`. That is told only on the issue and in the watch log.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/intake/intake.ts:111",
+    "src/cli.ts:61"
+   ]
+  },
+  {
+   "id": "F-see-4",
+   "areaId": "see",
+   "text": "`flywheel logs <issue>` lists every run with its reason, length and end. Then it shows the last 30 lines of what the newest agent said and did, and the path of the full log. It prints once and does not follow.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/view/status.ts:93",
+    "src/view/status.ts:74"
+   ],
+   "artifact": "artifacts/see-watch.log",
+   "assumption": "The test shows the list of runs. The 30 lines come from the code."
+  },
+  {
+   "id": "F-see-5",
+   "areaId": "see",
+   "text": "What waits for the dev stands in capitals in `status`: WAITS FOR YOUR ANSWER, STOPPED, or READY FOR YOU TO MERGE with the PR links. There is no separate list or filter.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/view/status.ts:34",
+    "src/view/status.ts:36",
+    "src/view/status.ts:38"
+   ],
+   "artifact": "artifacts/see-watch.log"
+  },
+  {
+   "id": "F-see-6",
+   "areaId": "see",
+   "text": "Flywheel sends no message of its own when it needs the dev. It only comments on the issue, and the question and stop comments mention no one.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/forge/text.ts:131",
+    "src/forge/text.ts:133"
+   ],
+   "searched": "src, prompts and skills for notify, mail, chat or webhook"
+  },
+  {
+   "id": "F-see-7",
+   "areaId": "see",
+   "text": "The comments are posted from the dev's own GitHub account, through `gh`.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/forge/api.ts:23",
+    "src/world.ts:25"
+   ],
+   "surprise": true,
+   "assumption": "GitHub does not normally notify people about their own comments, so the dev may hear nothing."
+  },
+  {
+   "id": "F-see-8",
+   "areaId": "see",
+   "text": "The issue gets a comment for each handoff, review round, question and stop. The start of a run and a lost run leave no comment.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/kernel/decide.ts:53",
+    "src/kernel/decide.ts:87"
+   ],
+   "artifact": "artifacts/steer-story.log"
+  },
+  {
+   "id": "F-see-9",
+   "areaId": "see",
+   "text": "The label stays on until the story is over. No label shows a state.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/world.ts:160"
+   ],
+   "artifact": "artifacts/see-watch.log"
+  },
+  {
+   "id": "F-see-10",
+   "areaId": "see",
+   "text": "The PR is a draft whose text says that Flywheel waits for CI. When CI is green, it is marked ready, with the proof per user story.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/forge/github.ts:136",
+    "src/forge/text.ts:111",
+    "src/forge/github.ts:145"
+   ],
+   "artifact": "artifacts/steer-story.log"
+  },
+  {
+   "id": "F-see-11",
+   "areaId": "see",
+   "text": "The cost of runs is shown nowhere. Whatever Claude Code reports about it stays in the raw `agent.log` of each run.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/run/runs.ts:183",
+    "src/view/status.ts:84"
+   ],
+   "searched": "src for cost, usage and tokens"
+  },
+  {
+   "id": "F-see-12",
+   "areaId": "see",
+   "text": "The journal of every story is kept for good, and `flywheel logs` works for old stories. For an issue worked on more than once it shows only the latest story.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/watch.ts:125",
+    "src/cli.ts:67"
+   ]
+  },
+  {
+   "id": "F-see-13",
+   "areaId": "see",
+   "text": "Agents record what cost them time with the command `friction`. It goes to a file in the run folder that no code ever reads, and it is removed with that folder.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/agent/commands.ts:140",
+    "src/run/context.ts:60"
+   ],
+   "searched": "src for friction",
+   "surprise": true,
+   "docClaim": "prompts/builder.md: Record friction. It is how Flywheel gets better."
+  },
+  {
+   "id": "F-see-14",
+   "areaId": "see",
+   "text": "Run folders of a story that is over go 30 days after its last event. The number is `retentionDays` in the machine config.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/watch.ts:126",
+    "src/intake/config.ts:62"
+   ],
+   "artifact": "artifacts/see-watch.log"
+  },
+  {
+   "id": "F-see-15",
+   "areaId": "see",
+   "text": "A story's worktrees go when its PR is ready to merge, and again when the story ends. The branches stay in the clones.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/kernel/decide.ts:209",
+    "src/git/workspace.ts:256"
+   ]
+  },
+  {
+   "id": "F-see-16",
+   "areaId": "see",
+   "text": "The watch log, the journals, the clones and the story branches are never removed.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/watch.ts:177",
+    "src/watch.ts:125",
+    "src/git/workspace.ts:255"
+   ],
+   "searched": "src for every removal of files and branches"
+  },
+  {
+   "id": "F-multi-repo-1",
+   "areaId": "multi-repo",
+   "text": "A home repo lists its members in its committed config, and its specs must say under Repos which ones change and which are only read; without that the spec is refused.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/intake/config.ts:173",
+    "src/intake/spec.ts:61",
+    "src/intake/spec.ts:74"
+   ],
+   "artifact": "artifacts/multi-repo-hub.log"
+  },
+  {
+   "id": "F-multi-repo-2",
+   "areaId": "multi-repo",
+   "text": "One builder works on all repos in one story folder, with a folder per repo and the same branch name in each.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/git/workspace.ts:33",
+    "src/run/briefing.ts:136"
+   ],
+   "artifact": "artifacts/multi-repo-hub.log"
+  },
+  {
+   "id": "F-multi-repo-3",
+   "areaId": "multi-repo",
+   "text": "A builder cannot finish ready while a repo that should change has no commits or fails its own checks.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/agent/finish.ts:82",
+    "src/agent/finish.ts:70"
+   ]
+  },
+  {
+   "id": "F-multi-repo-4",
+   "areaId": "multi-repo",
+   "text": "Repos marked reads are laid out at their base for the agent and are never pushed; a member set up as a reference cannot be changed by any spec.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/git/workspace.ts:96",
+    "src/intake/spec.ts:77",
+    "src/kernel/decide.ts:142"
+   ]
+  },
+  {
+   "id": "F-multi-repo-5",
+   "areaId": "multi-repo",
+   "text": "All repos are pushed before the first PR is opened, so no PR shows half of the work.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/kernel/decide.ts:149"
+   ],
+   "artifact": "artifacts/multi-repo-kernel.log"
+  },
+  {
+   "id": "F-multi-repo-6",
+   "areaId": "multi-repo",
+   "text": "Each member's PR links the PRs of the other members and tells the merge order; it does not mention the home's PR.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/forge/text.ts:92",
+    "src/forge/text.ts:93",
+    "src/world.ts:95"
+   ],
+   "artifact": "artifacts/multi-repo-hub.log"
+  },
+  {
+   "id": "F-multi-repo-7",
+   "areaId": "multi-repo",
+   "text": "The order among members is only told to people: all members' PRs are marked ready as soon as they can be merged.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/intake/spec.ts:94"
+   ],
+   "artifact": "artifacts/multi-repo-kernel.log",
+   "surprise": true
+  },
+  {
+   "id": "F-multi-repo-8",
+   "areaId": "multi-repo",
+   "text": "The home's PR waits for all members' PRs to merge, and its own merge ends the story.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/intake/spec.ts:96",
+    "src/kernel/decide.ts:161"
+   ],
+   "artifact": "artifacts/multi-repo-hub.log",
+   "docClaim": "docs/vision.md:149 says the issue is done when every member PR has merged.",
+   "surprise": true
+  },
+  {
+   "id": "F-multi-repo-9",
+   "areaId": "multi-repo",
+   "text": "Each push to a member looks through every new commit message, file name and added line for the home's name, its issue or its spec folder, and is refused on a hit.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/git/workspace.ts:244",
+    "src/wall.ts:31",
+    "src/wall.ts:41"
+   ],
+   "artifact": "artifacts/multi-repo-wall.log"
+  },
+  {
+   "id": "F-multi-repo-10",
+   "areaId": "multi-repo",
+   "text": "A member's PR text is checked in the same way and not sent on a hit.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/forge/pulls.ts:37"
+   ],
+   "artifact": "artifacts/multi-repo-texts.log"
+  },
+  {
+   "id": "F-multi-repo-11",
+   "areaId": "multi-repo",
+   "text": "This wall stands between a home and every member; it cannot be turned off.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/watch.ts:48"
+   ],
+   "surprise": true,
+   "searched": "src/intake/config.ts for a setting"
+  },
+  {
+   "id": "F-multi-repo-12",
+   "areaId": "multi-repo",
+   "text": "A home whose name is one plain word is searched for only in the form owner/name.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/wall.ts:17"
+   ],
+   "artifact": "artifacts/multi-repo-wall.log"
+  },
+  {
+   "id": "F-multi-repo-13",
+   "areaId": "multi-repo",
+   "text": "A member can live on a GitLab and gets a draft merge request there; the home and its issues must be on GitHub.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/forge/gitlab.ts:127",
+    "src/intake/config.ts:139",
+    "src/intake/config.ts:8"
+   ],
+   "artifact": "artifacts/multi-repo-hub.log"
+  },
+  {
+   "id": "F-multi-repo-14",
+   "areaId": "multi-repo",
+   "text": "A forge that cannot be reached, for example without the VPN, pauses the story and never stops it.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/world.ts:70",
+    "src/kernel/decide.ts:167"
+   ],
+   "artifact": "artifacts/multi-repo-hub.log"
+  },
+  {
+   "id": "F-multi-repo-15",
+   "areaId": "multi-repo",
+   "text": "A member whose PR has merged is only read from then on; a blocked sibling is repaired without touching it.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/kernel/decide.ts:142",
+    "src/run/briefing.ts:142"
+   ],
+   "artifact": "artifacts/multi-repo-hub.log"
+  },
+  {
+   "id": "F-multi-repo-16",
+   "areaId": "multi-repo",
+   "text": "The home's own PR waits for no CI by default when the home has members.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/intake/config.ts:193"
+   ],
+   "artifact": "artifacts/multi-repo-hub.log"
+  },
+  {
+   "id": "F-multi-repo-17",
+   "areaId": "multi-repo",
+   "text": "A changed spec may not change the list of repos of a story under way.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "observed",
+   "evidence": [
+    "src/intake/intake.ts:125"
+   ],
+   "artifact": "artifacts/multi-repo-hub.log"
+  },
+  {
+   "id": "F-multi-repo-18",
+   "areaId": "multi-repo",
+   "text": "Work that is too big stops with that reason for the dev to slice; the system does not split it into tasks itself.",
+   "livesIn": "in-system",
+   "baselineVersion": "foundation",
+   "confidence": "read",
+   "evidence": [
+    "src/kernel/decide.ts:118"
+   ],
+   "searched": "src for creating issues: none"
+  }
+ ]
+}

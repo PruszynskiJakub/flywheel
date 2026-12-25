@@ -1,0 +1,9 @@
+bun test -t 'hook' test/agent/guard.test.ts
+ok   hook > prints nothing to allow and Claude Code's JSON to deny, and shows life
+ok   hook > denies what it cannot read
+ 2 pass
+ 25 filtered out
+ 0 fail
+ 7 expect() calls
+Ran 2 tests across 1 file. [18.00ms]
+exit 0

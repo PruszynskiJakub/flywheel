@@ -1,0 +1,8 @@
+bun test -t 'late or silent' test/run/runs.test.ts
+ok    > a run that is late or silent is ended, with everything it started
+ 1 pass
+ 9 filtered out
+ 0 fail
+ 6 expect() calls
+Ran 1 test across 1 file. [1.91s]
+exit 0

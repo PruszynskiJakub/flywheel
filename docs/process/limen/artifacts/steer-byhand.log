@@ -1,0 +1,10 @@
+✔ on events, the person's commit stays and the lease renews: the watch reports one rejection per head before and after a squash, and publication stops with the final rejection in its comment (2269.299834ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2595.196375
+exit 0

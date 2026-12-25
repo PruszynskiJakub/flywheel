@@ -1,0 +1,21 @@
+acme/home#1  
+    waiting for room to start a builder
+
+No watch is running: start it with `flywheel watch`.
+one good journal: exit 0
+25 | 			return lines.map((line, i) => {
+26 | 				try {
+27 | 					return JSON.parse(line) as Recorded;
+28 | 				} catch {
+29 | 					// Half a history would lead to wrong decisions, so a person has to look.
+30 | 					throw new Error(`${path}:${i + 1} is not JSON`);
+                    ^
+error: <temp home>/journal/acme%2Fhome%232.jsonl:1 is not JSON
+      at <anonymous> (~/Projects/flywheel/src/store/file-journal.ts:30:16)
+      at map (1:11)
+      at <anonymous> (~/Projects/flywheel/src/cli.ts:61:69)
+      at map (1:11)
+      at ~/Projects/flywheel/src/cli.ts:61:44
+
+Bun v1.3.13 (macOS arm64)
+one good and one broken: exit 1

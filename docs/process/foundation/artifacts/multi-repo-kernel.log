@@ -1,0 +1,10 @@
+bun test -t 'a member that merged|one run repairs|a hub: every push' test/kernel.test.ts
+ok   a story from issue to merge > a hub: every push before any PR, home ready only after its members merged, references untouched
+ok   landing > one run repairs every blocked repo, on the same PRs
+ok   landing > a member that merged is left alone while its sibling is repaired
+ 3 pass
+ 24 filtered out
+ 0 fail
+ 8 expect() calls
+Ran 3 tests across 1 file. [21.00ms]
+exit 0

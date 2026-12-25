@@ -1,0 +1,11 @@
+✔ the status file follows the session: starting, working with the tool, waiting, done (41.320375ms)
+✔ the status file counts the tool calls of the session: 0 until the first one, and a turn with no tool adds none (8.059125ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 156.69625
+exit 0
