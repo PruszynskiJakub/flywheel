@@ -5,6 +5,8 @@ import type { workspaces } from "./git/workspace.ts";
 import type { Effect, Observation, Pr, RepoName, Sha, StoryId } from "./kernel/fact.ts";
 import { isMerged, type Story } from "./kernel/story.ts";
 import type { World } from "./kernel/tick.ts";
+import type { issueLocks } from "./intake/lock.ts";
+import type { IssueRef } from "./run/context.ts";
 import type { Assignment, runs } from "./run/runs.ts";
 
 export interface WorldDeps {
@@ -12,6 +14,7 @@ export interface WorldDeps {
 	readonly runs: ReturnType<typeof runs>;
 	readonly w: ReturnType<typeof workspaces>;
 	readonly forge: ReturnType<typeof github>;
+	readonly locks: ReturnType<typeof issueLocks>;
 }
 
 const PREFIX = "<!-- flywheel:";
@@ -21,7 +24,7 @@ const markOf = (story: Story, key: string): string => `${PREFIX}${key}@${story.o
 const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 /** The real world: agents, git and GitHub. */
-export function world({ assignment, runs, w, forge }: WorldDeps): World {
+export function world({ assignment, runs, w, forge, locks }: WorldDeps): World {
 	const slugOf = (story: Story, repo: RepoName): string => {
 		const found = assignment(story.id).repos.find((r) => r.name === repo);
 		if (!found) throw new Error(`${story.id} has no repo ${repo}`);
@@ -42,6 +45,17 @@ export function world({ assignment, runs, w, forge }: WorldDeps): World {
 		return [{ type: "answered", run: run.id, text: replies.map((reply) => reply.body.trim()).join("\n\n") }];
 	}
 
+	/** The dev closed the issue: the way to say that the work is not wanted any more. */
+	const isDropped = async (story: Story): Promise<boolean> => {
+		const { issue } = assignment(story.id);
+		if (!issue) return false;
+		try {
+			return (await forge.issue(issue.repo, issue.number))?.open === false;
+		} catch {
+			return false;
+		}
+	};
+
 	/** Trouble with one forge is something seen, so it holds up nothing else. */
 	const look = async (story: Story, repo: RepoName, pr: Pr): Promise<Observation> => {
 		try {
@@ -51,9 +65,9 @@ export function world({ assignment, runs, w, forge }: WorldDeps): World {
 		}
 	};
 
-	async function noteText(story: Story, { note, about }: Extract<Effect, { do: "say" }>): Promise<string> {
+	async function noteText(story: Story, { note, about }: Extract<Effect, { do: "say" }>, issue: IssueRef): Promise<string> {
 		const a = assignment(story.id);
-		if (note === "stop") return stopText(story.stop?.reason ?? "", a.branch);
+		if (note === "stop") return stopText(story.stop?.reason ?? "", a.branch, issue);
 		const end = story.runs.find((run) => run.id === about)?.end;
 		if (end?.how === "asked") return questionText(end.question);
 		if (end?.how !== "finished" && end?.how !== "reviewed") throw new Error(`run ${about} has nothing to tell`);
@@ -97,8 +111,12 @@ export function world({ assignment, runs, w, forge }: WorldDeps): World {
 			const ended = await runs.observe(story);
 			if (ended.length > 0) return ended;
 			const watched = [...story.prs].filter(([repo]) => !isMerged(story, repo));
+			// The issue is asked first: a merge closes it, so a PR looked at after that shows the merge.
+			const dropped = await isDropped(story);
 			const [answers, ...seen] = await Promise.all([answer(story), ...watched.map(([repo, pr]) => look(story, repo, pr))]);
-			return [...answers, ...seen];
+			const homeMerged = seen.some((o) => o.type === "seen" && o.repo === story.home && o.state.is !== "open" && o.state.is !== "closed");
+			if (!dropped || homeMerged) return [...answers, ...seen];
+			return [...seen.filter((o) => o.type !== "seen" || o.repo !== story.home), { type: "seen", repo: story.home, state: { is: "closed" } }];
 		},
 
 		async perform(story, effect) {
@@ -107,7 +125,7 @@ export function world({ assignment, runs, w, forge }: WorldDeps): World {
 				case "run":
 					return runs.start(story, effect);
 				case "say":
-					if (a.issue) await forge.say(a.issue.repo, a.issue.number, markOf(story, effect.key), await noteText(story, effect));
+					if (a.issue) await forge.say(a.issue.repo, a.issue.number, markOf(story, effect.key), await noteText(story, effect, a.issue));
 					return;
 				case "push":
 					return w.push(runs.workspace(story), effect.repo, effect.sha);
@@ -120,8 +138,17 @@ export function world({ assignment, runs, w, forge }: WorldDeps): World {
 					if (!pr) throw new Error(`${effect.repo} has no PR`);
 					return forge.ready(slugOf(story, effect.repo), pr.number, (await prText(story, effect.repo, effect.sha, false)).body);
 				}
-				case "release":
-					return w.release(runs.workspace(story));
+				case "release": {
+					await w.release(runs.workspace(story));
+					if (effect.scope === "workspace" || !a.issue) return;
+					const clone = a.repos.find((r) => r.name === a.home)?.clone;
+					if (!clone) throw new Error(`${story.id} has no home`);
+					// Its spec is on the base now. A spec that never landed is kept, and so is one that moved on.
+					if (a.spec && isMerged(story, story.home)) await w.deleteRemote(clone, a.spec.branch, a.spec.sha);
+					if (a.label) await forge.unlabel(a.issue.repo, a.issue.number, a.label);
+					// Last: from here another machine may take the issue.
+					return locks.release(clone, a.issue.number);
+				}
 			}
 		},
 	};

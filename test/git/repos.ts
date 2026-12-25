@@ -20,12 +20,16 @@ export async function commitAll(cwd: string, message: string): Promise<string> {
 
 export const OWN = ["spec/handoffs.md", "spec/review.md"];
 
-const tempDir = (): string => realpathSync(mkdtempSync(join(tmpdir(), "flywheel-git-")));
+/** Gone when the test process ends, however it ends short of being killed. */
+function tempDir(): string {
+	const root = realpathSync(mkdtempSync(join(tmpdir(), "flywheel-git-")));
+	process.on("exit", () => rmSync(root, { recursive: true, force: true }));
+	return root;
+}
 const at = (root: string, kind: "origin" | "clone" | "mate", name: string): string => join(root, kind, name);
 
 async function build(names: readonly string[]): Promise<string> {
 	const root = tempDir();
-	process.on("exit", () => rmSync(root, { recursive: true, force: true }));
 	for (const name of names) {
 		mkdirSync(at(root, "origin", name), { recursive: true });
 		await git(at(root, "origin", name), "init", "--quiet", "--bare", "--initial-branch=main");

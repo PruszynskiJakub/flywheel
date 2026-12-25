@@ -100,7 +100,7 @@ function evidence(ctx: RunContext, args: readonly string[], cwd: string): string
 	];
 	if (problems.length > 0) refuse("evidence", problems);
 	const kept = [...new Set(files.map((file) => keep(ctx, file)))];
-	const record: Evidence = { story, verdict: verdict as Verdict, proof, repro: one(flags, "repro") || null, files: kept };
+	const record: Evidence = { spec: ctx.spec, story, verdict: verdict as Verdict, proof, repro: one(flags, "repro") || null, files: kept };
 	appendFileSync(join(ctx.runDir, RUN.evidence), `${JSON.stringify(record)}\n`);
 	return `recorded: story ${story} ${verdict}.${kept.length > 0 ? `\nKept in ${ctx.home}/ as ${kept.join(", ")}. Commit it there; the PR links it from the branch.` : ""}`;
 }

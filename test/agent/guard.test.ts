@@ -19,6 +19,7 @@ const ctx: RunContext = {
 	home: "home",
 	repos: [repo("home", "/w/slot-1")],
 	specDir: ".agents/specs/42-x",
+	spec: null,
 	stories: [],
 	protected: [...BUILTIN_PROTECTED, "infra/**"],
 	sessionId: "s",
@@ -276,6 +277,17 @@ test("neither role writes the records it is judged by", () => {
 		expect(guard(bash("rm -rf $FLYWHEEL_RUN_DIR"), c)).not.toBeNull();
 		expect(guard(bash("echo x > $FLYWHEEL_RUN_DIR/notes.md"), c)).toBeNull();
 	}
+});
+
+test("a variable filled by a command is unknown, not empty", () => {
+	for (const fill of ["out=$(mktemp -d)/story.txt", "out=`mktemp`", "out=$(mktemp -d)"]) {
+		expect(guard(bash(`${fill}\necho hi > $out`), ctx)).toBeNull();
+		expect(guard(bash(`${fill}; rm $out`), ctx)).toBeNull();
+		// The reviewer has to say where it writes.
+		expect(guard(bash(`${fill}\necho hi > $out`), reviewer)).toContain("cannot tell where");
+	}
+	expect(guard(bash("out=AGENTS.md\necho hi > $out"), ctx)).toContain("protected");
+	expect(guard(bash("out=\nrm -rf ./$out"), ctx)).toContain("protected");
 });
 
 test("without an issue, gh is denied altogether", () => {

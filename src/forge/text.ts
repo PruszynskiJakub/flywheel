@@ -98,4 +98,6 @@ export function homeBody(input: BodyInput): string {
 /** The part of review.md that the last round added. No finding can start a line, so the heading is code's. */
 export const lastRound = (review: string): string => review.slice(review.lastIndexOf("\n## Round ") + 1).trim();
 export const questionText = (question: string): string => `**Flywheel has a question**\n\n${question}\n\nReply on this issue and the work goes on with your answer.`;
-export const stopText = (reason: string, branch: string): string => `**Flywheel stopped**\n\n${reason}\n\nWhat is done so far is kept on the branch \`${branch}\` on the machine that ran it. It stays stopped until you tell it to go on.`;
+export const stopText = (reason: string, branch: string, issue: IssueRef): string =>
+	`**Flywheel stopped**\n\n${reason}\n\nWhat is done so far is kept on the branch \`${branch}\` on the machine that ran it. To go on, run \`flywheel run ${issue.repo} ${issue.number}\` there. A changed spec is read again. To drop the work, close this issue.`;
+export const rejectedText = (problems: readonly string[]): string => `**Flywheel cannot start on this spec**\n\n${problems.map((problem) => `- ${problem}`).join("\n")}\n\nPush a fix to the spec branch. With the label on this issue, it then starts by itself.`;

@@ -428,7 +428,12 @@ function guardScript(command: string, ctx: RunContext, start: string, vars: Map<
 		if (masked === "") continue;
 		const next = tokens[i + 1];
 		const segment = line.restore(masked);
-		if (noteAssignments(words(segment), vars)) continue;
+		if (noteAssignments(words(segment), vars)) {
+			// `out=$(mktemp -d)/x`: the value is what a command prints, so nobody knows it here. It is not empty.
+			const filled = next === "$(" || next === "`" ? /(\w+)=[^\s]*$/.exec(segment)?.[1] : undefined;
+			if (filled !== undefined) vars.delete(filled);
+			continue;
+		}
 		const cmd = commandOf(segment);
 		// A script given to a shell is shell too.
 		const script = cmd && SHELLS.has(cmd.name) && cmd.args.includes("-c") ? cmd.args[cmd.args.indexOf("-c") + 1] : cmd?.name === "eval" ? cmd.args.join(" ") : undefined;

@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { exec } from "../../src/exec.ts";
 import { githubApi } from "../../src/forge/api.ts";
 import { github } from "../../src/forge/github.ts";
+import { issueLocks } from "../../src/intake/lock.ts";
 import { workspaces } from "../../src/git/workspace.ts";
 import type { Effect } from "../../src/kernel/fact.ts";
 import type { Story } from "../../src/kernel/story.ts";
@@ -58,7 +59,7 @@ console.log(issue.html_url);
 const branch = `flywheel/${issue.number}-login`;
 
 class Live extends RunSim {
-	readonly world = world({ assignment: () => this.assignment, runs: this.runs, w: workspaces(git), forge: github(api) });
+	readonly world = world({ assignment: () => this.assignment, runs: this.runs, w: workspaces(git), forge: github(api), locks: issueLocks(git, "live-test") });
 	override observe = async (story: Story) => [...(await this.world.observe(story))];
 	override perform = (story: Story, effect: Effect) => {
 		console.log(`${new Date().toISOString().slice(11, 19)} ${effect.key}`);

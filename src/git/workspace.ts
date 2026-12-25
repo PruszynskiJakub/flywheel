@@ -163,12 +163,30 @@ export function workspaces(git: Git) {
 			await git(path, "commit", "--message", message, "--", ...names);
 		},
 
+		/** Brings a folder's files, as they are at `sha`, onto the story branch. Files the branch has besides them stay. */
+		async carry(ws: Workspace, name: RepoName, sha: Sha, folder: string, message: string): Promise<void> {
+			await onStoryBranch(ws, name);
+			const path = pathOf(ws, name);
+			const files = lines(await git(path, "ls-tree", "-r", "--name-only", "--full-tree", sha, `${folder}/`));
+			if (files.length === 0) throw new Error(`${folder} is not in ${sha}`);
+			if (await git.ask(path, "diff", "--quiet", sha, "HEAD", "--", ...files)) return;
+			await git(path, "checkout", sha, "--", ...files);
+			await git(path, "commit", "--message", message, "--", ...files);
+		},
+
 		/** A committed file. Read from the clone, so it is there after the worktrees are gone. */
 		fileAt: (ws: Workspace, name: RepoName, sha: Sha, file: string): Promise<string> => git(siteOf(ws, name).clone, "show", `${sha}:${file}`),
 
 		/** Pushes exactly this commit to the story branch, never by force. */
 		async push(ws: Workspace, name: RepoName, sha: Sha): Promise<void> {
 			await git.remote(siteOf(ws, name).clone, "push", "origin", `${sha}:refs/heads/${ws.branch}`);
+		},
+
+		/** Deletes a branch on origin, unless it has moved on from `sha` or is gone already. */
+		async deleteRemote(clone: string, branch: string, sha: Sha): Promise<void> {
+			const ref = `refs/heads/${branch}`;
+			const there = (await git.remote(clone, "ls-remote", "origin", ref)).split(/\s/)[0];
+			if (there === sha) await git.remote(clone, "push", `--force-with-lease=${ref}:${sha}`, "origin", `:${ref}`);
 		},
 
 		/** Removes the worktrees. The branches stay in the clones, so every commit is still there. */

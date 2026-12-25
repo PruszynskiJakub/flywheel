@@ -12,7 +12,7 @@ interface Pull {
 	state: "open" | "closed";
 	merged: boolean;
 }
-type Remark = { id: number; body: string; author_association: string; user: { type: string } };
+type Remark = { issue: number; id: number; body: string; author_association: string; user: { type: string } };
 
 const reply = (body: unknown): ExecResult => ({ code: 0, stdout: JSON.stringify(body), stderr: "", timedOut: false });
 const http = (code: number, words: string, errors: string[] = []): ExecResult => ({ code: 1, stdout: JSON.stringify({ message: words, errors: errors.map((message) => ({ message })) }), stderr: `gh: ${words} (HTTP ${code})`, timedOut: false });
@@ -21,8 +21,11 @@ const http = (code: number, words: string, errors: string[] = []): ExecResult =>
 export class FakeGitHub {
 	readonly comments: Remark[] = [];
 	readonly pulls: Pull[] = [];
+	readonly issues = new Map<number, { title: string; state: "open" | "closed"; labels: string[] }>();
 	/** Writes that changed something, in order. */
 	readonly writes: string[] = [];
+	/** Issues whose label went, and which GitHub still lists for a moment. */
+	readonly stale = new Set<number>();
 	/** What gh says on stderr instead of an answer. */
 	down: string | null = null;
 	/** Each write is carried out, and its first answer never arrives. */
@@ -34,8 +37,8 @@ export class FakeGitHub {
 	/** `originOf` gives the bare repo behind `owner/name`. */
 	constructor(readonly originOf: (slug: string) => string) {}
 
-	person(body: string, author_association = "OWNER", type = "User"): void {
-		this.comments.push({ id: this.comments.length + 1, body, author_association, user: { type } });
+	person(body: string, author_association = "OWNER", type = "User", issue = 7): void {
+		this.comments.push({ issue, id: this.comments.length + 1, body, author_association, user: { type } });
 	}
 
 	exec: Exec = async ({ argv, stdin }) => {
@@ -44,7 +47,7 @@ export class FakeGitHub {
 		const paged = args.includes("--paginate");
 		const method = args[args.indexOf("--method") + 1] as string;
 		const [path = "", query = ""] = (paged ? args.at(-1) : args[args.indexOf("--method") + 2])?.split("?") ?? [];
-		if (paged) return reply([await this.get(path, "")]);
+		if (paged) return reply([await this.get(path, query)]);
 		if (method === "GET") {
 			const found = await this.get(path, query);
 			return found === null ? http(404, "Not Found") : reply(found);
@@ -71,7 +74,16 @@ export class FakeGitHub {
 	private async get(path: string, query: string): Promise<unknown> {
 		const [, owner, name, kind, id, more] = path.split("/");
 		const slug = `${owner}/${name}`;
-		if (kind === "issues" && more === "comments") return this.comments;
+		if (kind === "issues" && more === "comments") return this.comments.filter((comment) => comment.issue === Number(id));
+		const shown = (number: number) => {
+			const issue = this.issues.get(number);
+			return issue ? { number, title: issue.title, html_url: `https://github.com/${slug}/issues/${number}`, state: issue.state, labels: issue.labels.map((label) => ({ name: label })) } : null;
+		};
+		if (kind === "issues" && id !== undefined) return shown(Number(id));
+		if (kind === "issues") {
+			const label = new URLSearchParams(query).get("labels") as string;
+			return [...this.issues].filter(([number, issue]) => this.stale.has(number) || (issue.state === "open" && issue.labels.includes(label))).map(([number]) => shown(number));
+		}
 		if (kind === "commits" && more === "check-runs") return { check_runs: await this.checks(id as string) };
 		if (kind === "commits" && more === "status") return { statuses: this.statuses };
 		if (kind !== "pulls") return null;
@@ -84,7 +96,7 @@ export class FakeGitHub {
 	}
 
 	private async write(method: string, path: string, body: Record<string, unknown>): Promise<ExecResult> {
-		const [, owner, name, kind, id] = path.split("/");
+		const [, owner, name, kind, id, , label] = path.split("/");
 		const slug = `${owner}/${name}`;
 		if (path === "graphql") {
 			const pull = this.pulls.find((p) => `PR_${p.number}` === (body.variables as { id: string }).id);
@@ -93,8 +105,15 @@ export class FakeGitHub {
 			this.writes.push(`ready ${pull.number}`);
 			return reply({});
 		}
+		if (method === "DELETE") {
+			const issue = this.issues.get(Number(id));
+			if (!issue?.labels.includes(label as string)) return http(404, "Label does not exist");
+			issue.labels = issue.labels.filter((name) => name !== label);
+			this.writes.push(`unlabel ${id}`);
+			return reply([]);
+		}
 		if (kind === "issues") {
-			this.person(body.body as string);
+			this.person(body.body as string, "OWNER", "User", Number(id));
 			this.writes.push("comment");
 			return reply({});
 		}

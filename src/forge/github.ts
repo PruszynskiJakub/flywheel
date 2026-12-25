@@ -19,6 +19,23 @@ export interface Proposal {
 	readonly body: string;
 }
 
+export interface Issue {
+	readonly number: number;
+	readonly title: string;
+	readonly url: string;
+	readonly open: boolean;
+	readonly labels: readonly string[];
+}
+
+interface RawIssue {
+	readonly number: number;
+	readonly title: string;
+	readonly html_url: string;
+	readonly state: string;
+	readonly labels: readonly { readonly name: string }[];
+	/** GitHub lists PRs as issues too. */
+	readonly pull_request?: unknown;
+}
 interface RawPull {
 	readonly number: number;
 	readonly html_url: string;
@@ -69,7 +86,14 @@ const MAX_BODY = 65_000;
 const CUT = "\n\n_Cut here: too long for GitHub. The whole text is on the branch._";
 const fit = (body: string): string => (body.length <= MAX_BODY ? body : `${body.slice(0, MAX_BODY - CUT.length)}${CUT}`);
 
+const issueOf = (raw: RawIssue): Issue => ({ number: raw.number, title: raw.title, url: raw.html_url, open: raw.state === "open", labels: raw.labels.map((label) => label.name) });
+
 export function github(api: Api) {
+	/** Null for a number that is a PR. */
+	const issue = async (repo: Slug, number: number): Promise<Issue | null> => {
+		const raw = await api<RawIssue>("GET", `repos/${repo}/issues/${number}`);
+		return raw.pull_request ? null : issueOf(raw);
+	};
 	const comments = async (repo: Slug, issue: number): Promise<Comment[]> => {
 		const raw = await api.all<{ id: number; body: string | null; author_association: string; user: { type: string } | null }>(`repos/${repo}/issues/${issue}/comments`);
 		return raw
@@ -79,6 +103,16 @@ export function github(api: Api) {
 
 	return {
 		comments,
+		issue,
+
+		async labelled(repo: Slug, label: string): Promise<Issue[]> {
+			const raw = await api.all<RawIssue>(`repos/${repo}/issues?state=open&labels=${encodeURIComponent(label)}`);
+			return raw.filter((entry) => !entry.pull_request).map(issueOf);
+		},
+
+		async unlabel(repo: Slug, number: number, label: string): Promise<void> {
+			if ((await issue(repo, number))?.labels.includes(label)) await api("DELETE", `repos/${repo}/issues/${number}/labels/${encodeURIComponent(label)}`);
+		},
 
 		/** Posts a comment unless one with this mark is there already. */
 		async say(repo: Slug, issue: number, mark: string, text: string): Promise<void> {

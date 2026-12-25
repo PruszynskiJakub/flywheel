@@ -18,6 +18,10 @@ export interface Assignment {
 	readonly home: RepoName;
 	readonly repos: readonly { readonly name: RepoName; /** `owner/name` on GitHub. */ readonly slug: string; readonly clone: string; readonly base: string; readonly checks: readonly string[] }[];
 	readonly specDir: string;
+	/** Where the spec comes from; null when it is on the base already. */
+	readonly spec: { readonly branch: string; readonly sha: string } | null;
+	/** Taken off the issue when the story is over. */
+	readonly label: string | null;
 	readonly stories: readonly UserStory[];
 	/** On top of the built-in ones. */
 	readonly protected: readonly string[];
@@ -41,6 +45,9 @@ export interface RunsDeps {
 
 /** How long an agent may go on after its last command was accepted. */
 const LAST_WORDS = 60_000;
+
+export const runsOf = (home: string, story: StoryId): string => join(home, "runs", encodeURIComponent(story));
+export const runDirOf = (home: string, story: StoryId, run: RunId): string => join(runsOf(home, story), run);
 
 type RunEffect = Extract<Effect, { do: "run" }>;
 
@@ -67,7 +74,7 @@ function lastWords(runDir: string): string {
 }
 
 export function runs({ home, assignment, w, now, self = [process.execPath, join(PACKAGE, "src/cli.ts")] }: RunsDeps) {
-	const dirOf = (story: StoryId, run: RunId): string => join(home, "runs", encodeURIComponent(story), run);
+	const dirOf = (story: StoryId, run: RunId): string => runDirOf(home, story, run);
 
 	/** The story's repos as they stand: one whose PR has merged is only read from then on. */
 	function reposOf(story: Story): RunRepo[] {
@@ -93,6 +100,7 @@ export function runs({ home, assignment, w, now, self = [process.execPath, join(
 			const a = assignment(story.id);
 			const ws = this.workspace(story);
 			await w.prepare(ws);
+			if (a.spec) await w.carry(ws, a.home, a.spec.sha, a.specDir, `spec: ${a.title}`);
 			const merges: Record<RepoName, readonly string[]> = {};
 			if (effect.cause.why === "repair") for (const { repo } of effect.cause.repairs) merges[repo] = await w.mergeBase(ws, repo);
 
@@ -111,6 +119,7 @@ export function runs({ home, assignment, w, now, self = [process.execPath, join(
 				home: a.home,
 				repos: reposOf(story),
 				specDir: a.specDir,
+				spec: a.spec?.sha ?? null,
 				stories: a.stories,
 				protected: [...BUILTIN_PROTECTED, ...a.protected],
 				sessionId: asked?.sessionId ?? crypto.randomUUID(),
@@ -144,7 +153,7 @@ export function runs({ home, assignment, w, now, self = [process.execPath, join(
 		/** What the story's runs have proven, and the review findings still open. */
 		record(story: Story): { readonly book: ReadonlyMap<number, Evidence>; readonly open: readonly Finding[] } {
 			const earlier = story.runs.map((run) => dirOf(story.id, run.id));
-			return { book: evidenceBook({ earlier }), open: openAfter(earlierRounds({ earlier })) };
+			return { book: evidenceBook({ earlier, spec: assignment(story.id).spec?.sha ?? null }), open: openAfter(earlierRounds({ earlier })) };
 		},
 
 		/** How the current run ended, if it has. Ends a process that is done, late or silent. */

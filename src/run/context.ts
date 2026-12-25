@@ -39,6 +39,8 @@ export interface RunContext {
 	readonly repos: readonly RunRepo[];
 	/** In the home repo. */
 	readonly specDir: string;
+	/** The commit the spec comes from; null when it is simply there. Proof for another spec does not count. */
+	readonly spec: string | null;
 	readonly stories: readonly UserStory[];
 	/** Globs, relative to each repo, that no agent may write. */
 	readonly protected: readonly string[];
@@ -116,6 +118,7 @@ export function readContext(env: Readonly<Record<string, string | undefined>>): 
 export type Verdict = "pass" | "fail" | "person" | "unverified";
 
 export interface Evidence {
+	readonly spec: string | null;
 	readonly story: number;
 	readonly verdict: Verdict;
 	readonly proof: string;
@@ -124,15 +127,15 @@ export interface Evidence {
 	readonly files: readonly string[];
 }
 
-/** The latest verdict on each user story, over this run and the ones before it. */
-export function evidenceBook(ctx: { readonly earlier: readonly string[]; readonly runDir?: string }): ReadonlyMap<number, Evidence> {
+/** The latest verdict on each user story of this spec, over this run and the ones before it. */
+export function evidenceBook(ctx: { readonly earlier: readonly string[]; readonly runDir?: string; readonly spec: string | null }): ReadonlyMap<number, Evidence> {
 	const book = new Map<number, Evidence>();
 	for (const dir of [...ctx.earlier, ...(ctx.runDir === undefined ? [] : [ctx.runDir])]) {
 		const path = join(dir, RUN.evidence);
 		if (!existsSync(path)) continue;
 		for (const line of readFileSync(path, "utf8").split("\n").filter(Boolean)) {
 			const evidence = JSON.parse(line) as Evidence;
-			book.set(evidence.story, evidence);
+			if (evidence.spec === ctx.spec) book.set(evidence.story, evidence);
 		}
 	}
 	return book;
