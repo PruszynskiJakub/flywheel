@@ -25,7 +25,8 @@ test.concurrent("a story through refusals, a finding, a fix and a merge", async 
 	const sim = await start(
 		ONE_REPO,
 		`case $run in
-1-builder) : > app.txt; fw finish --outcome ready --summary s --next n > "$FLYWHEEL_RUN_DIR/refusal"; echo "exit $?" >> "$FLYWHEEL_RUN_DIR/refusal"; ${BUILD};;
+1-builder) : > app.txt; fw finish --outcome ready --summary s --next n > "$FLYWHEEL_RUN_DIR/refusal"; echo "exit $?" >> "$FLYWHEEL_RUN_DIR/refusal"
+	fw evidence --story 1 --verdict fail --proof "it broke" --repro "log in" --file $spec/spec.md; fw finish --outcome ready --summary s --next n >> "$FLYWHEEL_RUN_DIR/refusal"; ${BUILD};;
 2-reviewer) echo '{"statuses":[],"findings":[{"axis":"spec","severity":"blocking","file":"home/app.txt","line":1,"evidence":"e","consequence":"c","fix":"f"}],"unverified":[]}' | review;;
 3-builder) ${BUILD};;
 4-reviewer) ${APPROVE} > "$FLYWHEEL_RUN_DIR/refusal"; fw finish --outcome continue --summary s --next n >> "$FLYWHEEL_RUN_DIR/refusal"; echo '{"statuses":[{"id":"R1","status":"fixed"}],"findings":[],"unverified":["Safari"]}' | review;;
@@ -37,7 +38,7 @@ esac`,
 	expect(sim.story.runs.map((r) => r.id)).toEqual(["1-builder", "2-reviewer", "3-builder", "4-reviewer"]);
 
 	const refusal = sim.read("1-builder", "refusal");
-	for (const part of ["home/app.txt", "A check fails in home/", "no evidence: #1", "pr.md is missing", "exit 2"]) expect(refusal).toContain(part);
+	for (const part of ["home/app.txt", "A check fails in home/", "no evidence: #1", "pr.md is missing", "exit 2", "recorded as fail: #1. That is not ready"]) expect(refusal).toContain(part);
 	expect(sim.read("4-reviewer", "refusal")).toContain("missing: R1");
 	expect(sim.read("4-reviewer", "refusal")).toContain("finish is for the builder");
 

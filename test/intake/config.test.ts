@@ -15,6 +15,11 @@ describe("the machine config", () => {
 		const config = good(parseMachine("cap: 4\nrunner: herdr\nbriefingMaxBytes: 1\nexecutors:\n  opus: { harness: claude, model: opus, thinking: high }\n  p: { harness: pi, model: x }\nrepos:\n  - slug: a/b\n    path: /x\nherdr: { bin: herdr, session: null }\nbins: { claude: claude, pi: pi, gh: gh, git: git }\n"));
 		expect(config).toMatchObject({ cap: 4, pollSeconds: 30, repos: [{ slug: "a/b", path: "/x" }], executors: { opus: { model: "opus", effort: "high" }, p: null } });
 	});
+	test("agents run without the dev's own settings, unless the machine says otherwise", () => {
+		const of = (text: string) => good(parseMachine(`${text}executors: { a: { model: m } }`)).executors.a?.personal;
+		expect([of(""), of("personal: true\n")]).toEqual([false, true]);
+		expect(good(parseMachine("minFreePercent: 0")).minFreePercent).toBe(0);
+	});
 	test("a command that tells the dev", () => {
 		expect(good(parseMachine("notify: say \"$FLYWHEEL_TEXT\"")).notify).toBe('say "$FLYWHEEL_TEXT"');
 		expect(good(parseMachine("cap: 1")).notify).toBeNull();

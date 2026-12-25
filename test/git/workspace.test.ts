@@ -62,6 +62,55 @@ describe("mergeBase", () => {
 	});
 });
 
+describe("mergeTheirs", () => {
+	/** A person works on the story's own branch. */
+	const theyPush = async (file: string, text: string): Promise<void> => {
+		const mate = repos.at("mate", "home");
+		await git(mate, "fetch", "--quiet", "origin");
+		await git(mate, "checkout", "--quiet", "-B", repos.ws.branch, `origin/${repos.ws.branch}`);
+		write(mate, file, text);
+		await commitAll(mate, "theirs");
+		await git(mate, "push", "--quiet", "origin", repos.ws.branch);
+	};
+	const ours = async (file: string, text: string): Promise<void> => {
+		write(home(), file, text);
+		await commitAll(home(), "ours");
+	};
+
+	test("nothing is taken in when nobody pushed", async () => {
+		await w.prepare(repos.ws);
+		expect(await w.mergeTheirs(repos.ws, "home")).toBeNull();
+		await ours("a.txt", "1\n");
+		await w.push(repos.ws, "home", await head(home()));
+		await w.prepare(repos.ws);
+		expect(await w.mergeTheirs(repos.ws, "home")).toBeNull();
+	});
+
+	test("branches that went different ways come together, also after the worktree is gone", async () => {
+		await w.prepare(repos.ws);
+		await ours("a.txt", "1\n");
+		await w.push(repos.ws, "home", await head(home()));
+		await theyPush("b.txt", "theirs\n");
+		await ours("c.txt", "ours\n");
+		await w.release(repos.ws);
+		await expect(w.prepare(repos.ws)).rejects.toThrow("gone different ways");
+		await w.prepare(repos.ws, true);
+		expect(await w.mergeTheirs(repos.ws, "home")).toEqual([]);
+		expect(["a.txt", "b.txt", "c.txt"].every((file) => existsSync(join(home(), file)))).toBe(true);
+		await w.push(repos.ws, "home", await head(home()));
+	});
+
+	test("a conflict is left open", async () => {
+		await w.prepare(repos.ws);
+		await ours("a.txt", "1\n");
+		await w.push(repos.ws, "home", await head(home()));
+		await theyPush("a.txt", "theirs\n");
+		await ours("a.txt", "ours\n");
+		await w.prepare(repos.ws, true);
+		expect(await twice(() => w.mergeTheirs(repos.ws, "home"))).toEqual(["a.txt"]);
+	});
+});
+
 describe("revision", () => {
 	test("Flywheel's own files move the head but not the content; anything else moves both", async () => {
 		await w.prepare(repos.ws);

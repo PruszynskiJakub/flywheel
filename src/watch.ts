@@ -1,12 +1,13 @@
 /** The one long-running process: every pass takes in new work, then moves every story on. */
-import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync, writeSync } from "node:fs";
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { join } from "node:path";
 import type { Exec } from "./exec.ts";
 import { githubApi } from "./forge/api.ts";
 import { github } from "./forge/github.ts";
 import { gitlab, gitlabApi } from "./forge/gitlab.ts";
 import type { Pulls, Target } from "./forge/pulls.ts";
-import { gitWith } from "./git/git.ts";
+import { diskText, freePercent } from "./disk.ts";
+import { type Git, gitWith } from "./git/git.ts";
 import { workspaces } from "./git/workspace.ts";
 import { HOME, type Home, loadMachine, type MachineConfig, type RepoConfig, rolesOf } from "./intake/config.ts";
 import { inbox, intake, isOver, repoOfStory } from "./intake/intake.ts";
@@ -29,6 +30,8 @@ function machineId(home: string): string {
 	if (!existsSync(file)) writeFileSync(file, `machine-${crypto.randomUUID()}\n`);
 	return readFileSync(file, "utf8").trim();
 }
+/** For looking at locks: a machine that never took one has no name yet, and gets none by this. */
+export const locksSeenBy = (home: string, git: Git): Pick<ReturnType<typeof issueLocks>, "held" | "breakOpen"> => issueLocks(git, existsSync(join(home, "machine-id")) ? machineId(home) : "");
 
 /** A story's work, with the configs as they are now, so that a fixed check or another model counts from the next run. */
 function assignmentOf(home: string, id: StoryId, journal: Journal, machine: MachineConfig, configs: ReadonlyMap<string, RepoConfig>): Assignment {
@@ -82,15 +85,20 @@ export interface WatchDeps {
 	readonly log: (line: string) => void;
 	/** How agents call Flywheel. */
 	readonly self?: readonly string[];
+	/** How much of the disk is free, in percent. */
+	readonly free?: (dir: string) => number;
 }
 
 const DAY = 24 * 60 * 60_000;
 
 /** One pass. The configs are read each time, so a change needs no restart. */
-export function passes({ home, exec, now, log, self }: WatchDeps): () => Promise<{ readonly pollSeconds: number }> {
+export function passes({ home, exec, now, log, self, free = freePercent }: WatchDeps): () => Promise<{ readonly pollSeconds: number }> {
 	mkdirSync(home, { recursive: true });
 	const journal = journalOf(home);
 	const told = new Set<string>();
+	/** The configs as they were when they could last be read: a typo must not stop the work, or free agents of their time limits. */
+	let lastMachine: MachineConfig | null = null;
+	const lastGood = new Map<string, RepoConfig>();
 	/** Outages the dev has been told of, and how often telling them something has failed. */
 	const outages = new Set<Millis>();
 	const failures = new Map<string, number>();
@@ -138,16 +146,17 @@ export function passes({ home, exec, now, log, self }: WatchDeps): () => Promise
 			const loaded = loadMachine(home);
 			if ("problems" in loaded) {
 				loaded.problems.forEach(tell);
-				return { pollSeconds: 30 };
-			}
-			const machine = loaded.ok;
+				if (!lastMachine) return { pollSeconds: 30 };
+				tell("work goes on with the machine config as it was before");
+			} else lastMachine = loaded.ok;
+			const machine: MachineConfig = lastMachine;
 			const git = gitWith(exec, machine.bins.git);
 			const hosts = new Set<string>();
 			const own = ownSecrets(exec, { gh: machine.bins.gh, glab: machine.bins.glab, hosts });
 			const w = workspaces(git, own);
 			const forge = github(githubApi(exec, machine.bins.gh));
 			const locks = issueLocks(git, machineId(home));
-			const configs = await intake({ machine, git, forge, locks, journal, inbox: inbox(home), now, log: tell, told });
+			const configs = await intake({ machine, git, forge, locks, journal, inbox: inbox(home), now, log: tell, told, lastGood, full: diskText(free(home), machine.minFreePercent) });
 			for (const { members } of configs.values()) for (const { gitlab } of members) if (gitlab !== null) hosts.add(gitlab);
 			const assignment = (id: StoryId): Assignment => assignmentOf(home, id, journal, machine, configs);
 			const real = world({ assignment, w, forge, pullsAt: pullsWith(exec, machine.bins), locks, own, log: tell, runs: runs({ home, assignment, w, now, ...(self ? { self } : {}) }) });
@@ -178,6 +187,13 @@ export function passes({ home, exec, now, log, self }: WatchDeps): () => Promise
 /** The MVP keeps its pid in the same file, so the two never run at once. */
 const lockFile = (home: string): string => join(home, "watch.lock");
 
+/** Whether the process began after the lock was written: then the pid has been given to another program, as after a restart of the machine. */
+function isYounger(pid: number, file: string): boolean {
+	const { stdout } = Bun.spawnSync(["ps", "-o", "lstart=", "-p", String(pid)], { env: { ...process.env, LC_ALL: "C", TZ: "UTC" } });
+	// To the second, and the lock is written right after the start.
+	return Date.parse(`${stdout.toString().trim()} UTC`) > statSync(file).mtimeMs + 2000;
+}
+
 /** The pid of the watch that is running, if one is. */
 export function watching(home: string): number | null {
 	const file = lockFile(home);
@@ -185,10 +201,10 @@ export function watching(home: string): number | null {
 	if (!(pid > 0)) return null;
 	try {
 		process.kill(pid, 0);
-		return pid;
 	} catch (error) {
-		return (error as NodeJS.ErrnoException).code === "EPERM" ? pid : null;
+		if ((error as NodeJS.ErrnoException).code !== "EPERM") return null;
 	}
+	return isYounger(pid, file) ? null : pid;
 }
 
 function takeWatch(home: string): boolean {

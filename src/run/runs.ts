@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import type { Workspace, workspaces } from "../git/workspace.ts";
 import type { Effect, Millis, Observation, RepoName, Role, RunEnd, RunId, StoryId } from "../kernel/fact.ts";
 import { isMerged, lastRun, type Story } from "../kernel/story.ts";
-import { answerMessage, firstMessage, PROOF_FILE, proofOf, systemPrompt } from "./briefing.ts";
+import { answerMessage, firstMessage, PROOF_FILE, proofOf, type Remark, systemPrompt } from "./briefing.ts";
 import { claude, type Executor, PACKAGE, shellJoin } from "./claude.ts";
 import { earlierRounds, type Finding, openAfter } from "../agent/review.ts";
 import { BUILTIN_PROTECTED, ENV_RUN_DIR, type Evidence, evidenceBook, type IssueRef, ownFiles, readJson, RUN, type RunContext, type RunRepo, type UserStory, writeJson } from "./context.ts";
@@ -102,13 +102,20 @@ export function runs({ home, assignment, w, now, self = [process.execPath, join(
 		},
 
 		/** Prepares the workspace, writes the run's folder and starts the agent. A run that was started is left alone. */
-		async start(story: Story, effect: RunEffect): Promise<void> {
+		async start(story: Story, effect: RunEffect, remarks: readonly Remark[] = []): Promise<void> {
 			const runDir = dirOf(story.id, effect.run);
 			if (agent.wasStarted(runDir)) return;
 			const a = assignment(story.id);
 			const ws = this.workspace(story);
-			await w.prepare(ws);
+			// The dev has just said how to go on, so they know what they pushed. Otherwise such a commit stops the story.
+			const takesTheirs = ["pushed", "respec", "wish"].includes(effect.cause.why);
+			await w.prepare(ws, takesTheirs);
 			if (a.spec) await w.carry(ws, a.home, a.spec.sha, a.specDir, `spec: ${a.title}`);
+			const theirs: Record<RepoName, readonly string[]> = {};
+			for (const { name } of takesTheirs ? ws.sites.filter((site) => site.writable) : []) {
+				const conflicts = await w.mergeTheirs(ws, name);
+				if (conflicts) theirs[name] = conflicts;
+			}
 			const merges: Record<RepoName, readonly string[]> = {};
 			if (effect.cause.why === "repair") for (const { repo } of effect.cause.repairs) merges[repo] = await w.mergeBase(ws, repo);
 
@@ -148,8 +155,8 @@ export function runs({ home, assignment, w, now, self = [process.execPath, join(
 			const question = story.runs.find((run) => run.id === effect.resumes);
 			const message =
 				asked && question?.end?.how === "asked"
-					? answerMessage(question.end.question, question.answer ?? "")
-					: firstMessage({ ctx, cause: effect.cause, story, heads: await w.heads(ws), merges, rules: Object.keys(rules), order: a.order, ports: a.ports });
+					? answerMessage(question.end.question, question.answer ?? "", remarks)
+					: firstMessage({ ctx, cause: effect.cause, story, heads: await w.heads(ws), merges, theirs, remarks, rules: Object.keys(rules), order: a.order, ports: a.ports });
 			const system = systemPrompt(effect.role);
 			const { argv, files } = claude(ctx, a.executors[effect.role], system, asked !== null);
 

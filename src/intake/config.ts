@@ -23,6 +23,8 @@ export interface MachineConfig {
 	readonly retentionDays: number;
 	/** Run by `sh` when a story starts to wait for the dev. Null: nobody is told. */
 	readonly notify: string | null;
+	/** Below this much free disk no new story is started. */
+	readonly minFreePercent: number;
 	/** Null: defined, but its harness cannot be used yet. */
 	readonly executors: Readonly<Record<string, Executor | null>>;
 	readonly repos: readonly Home[];
@@ -35,9 +37,10 @@ export function parseMachine(text: string): Checked<MachineConfig> {
 	const yaml = parseYaml(text);
 	if ("problems" in yaml) return yaml;
 	const s = new Shape();
-	const raw = s.map(yaml.ok, "the config", ["cap", "pollSeconds", "retentionDays", "notify", "executors", "repos", "bins"], ["runner", "herdr", "briefingMaxBytes"]);
+	const raw = s.map(yaml.ok, "the config", ["cap", "pollSeconds", "retentionDays", "notify", "minFreePercent", "personal", "executors", "repos", "bins"], ["runner", "herdr", "briefingMaxBytes"]);
 	const bins = s.map(raw.bins, "bins", ["claude", "gh", "glab", "git"], ["pi"]);
 	const claude = s.text(bins.claude, "bins.claude", "claude");
+	const personal = s.flag(raw.personal, "personal", false);
 	const executors: Record<string, Executor | null> = {};
 	for (const [name, value] of Object.entries(s.map(raw.executors, "executors", null))) {
 		const at = `executors.${name}`;
@@ -45,7 +48,7 @@ export function parseMachine(text: string): Checked<MachineConfig> {
 		const harness = s.oneOf(fields.harness, `${at}.harness`, ["claude", "pi"], "claude");
 		const model = s.text(fields.model, `${at}.model`);
 		const thinking = s.oneOf(fields.thinking, `${at}.thinking`, ["off", "low", "medium", "high", "xhigh", "max"], "medium");
-		executors[name] = harness === "claude" ? { harness, model, effort: thinking === "off" ? "low" : thinking, bin: claude } : null;
+		executors[name] = harness === "claude" ? { harness, model, effort: thinking === "off" ? "low" : thinking, bin: claude, personal } : null;
 	}
 	const list = Array.isArray(raw.repos) ? (raw.repos as unknown[]) : [];
 	if (raw.repos && !Array.isArray(raw.repos)) s.problems.push("repos must be a list");
@@ -62,6 +65,7 @@ export function parseMachine(text: string): Checked<MachineConfig> {
 		cap: s.count(raw.cap, "cap", 6),
 		pollSeconds: s.count(raw.pollSeconds, "pollSeconds", 30),
 		retentionDays: s.count(raw.retentionDays, "retentionDays", 30),
+		minFreePercent: s.count(raw.minFreePercent, "minFreePercent", 5, 0),
 		notify: raw.notify === undefined || raw.notify === null ? null : s.text(raw.notify, "notify"),
 		executors,
 		repos,
@@ -100,6 +104,8 @@ export interface RepoConfig {
 	readonly rules: readonly string[];
 	/** Whether a PR waits for CI. Without a word on it: yes, unless there are members. */
 	readonly ci: boolean;
+	/** A public repo is served only when it says so: agents read what strangers write there. */
+	readonly public: boolean;
 	/** The other repos that a story of this home may change or read. */
 	readonly members: readonly Member[];
 }
@@ -163,7 +169,7 @@ export function parseRepo(text: string): Checked<RepoConfig> {
 	const yaml = parseYaml(text);
 	if ("problems" in yaml) return yaml;
 	const s = new Shape();
-	const raw = s.map(yaml.ok, "the config", ["label", "base", "roles", "checks", "limits", "ports", "protected", "rules", "ci", "members"], ["web"]);
+	const raw = s.map(yaml.ok, "the config", ["label", "base", "roles", "checks", "limits", "ports", "protected", "rules", "ci", "public", "members"], ["web"]);
 	const roles = s.map(raw.roles, "roles", ["builder", "reviewer"]);
 	const chain = (role: Role): readonly string[] => {
 		const names = typeof roles[role] === "string" ? [roles[role]] : s.texts(roles[role], `roles.${role}`);
@@ -194,6 +200,7 @@ export function parseRepo(text: string): Checked<RepoConfig> {
 		rules: s.texts(raw.rules, "rules"),
 		// A home with members holds specs and proof, and has as a rule no CI to wait for.
 		ci: s.flag(raw.ci, "ci", members.length === 0),
+		public: s.flag(raw.public, "public", false),
 		members,
 	});
 }

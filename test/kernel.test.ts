@@ -318,6 +318,36 @@ describe("the dev steps in", () => {
 		expect(next(sim)).toEqual({ over: "merged" });
 	});
 
+	test("commits that someone pushed stop the story, and going on takes them in and has them reviewed", async () => {
+		const sim = new Sim(ONE_REPO);
+		sim.personMerges = false;
+		await sim.pass(6);
+		expect(next(sim)).toMatchObject({ wait: { for: "merge" } });
+		const pr = sim.prs.get("home") as { open: { head: string } };
+		pr.open.head = "theirs";
+		await sim.pass(12);
+		expect(sim.story.stop?.reason).toContain("Going on takes their commits in");
+		sim.record({ type: "resumed" });
+		await sim.pass();
+		expect(sim.story.runs.at(-1)?.cause).toEqual({ why: "pushed", repos: ["home"] });
+		await sim.pass(4);
+		sim.personMerges = true;
+		await sim.pass(6);
+		expect(runs(sim).slice(2)).toEqual(["builder:pushed", "reviewer:review"]);
+		expect(next(sim)).toEqual({ over: "merged" });
+	});
+
+	test("going on while the forge still shows an older push of ours is no push by someone else", async () => {
+		const sim = new Sim(ONE_REPO);
+		sim.personMerges = false;
+		await sim.pass(6);
+		sim.record({ type: "wished", from: "a", text: "Blue" });
+		await sim.pass(2);
+		sim.record({ type: "stopped", reason: "x", by: "dev" });
+		sim.record({ type: "resumed" });
+		expect(sim.story.wanted).toBeNull();
+	});
+
 	test("a wish for a PR that is ready sends it back to a builder, on the same PR", async () => {
 		const sim = new Sim(ONE_REPO);
 		sim.personMerges = false;

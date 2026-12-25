@@ -1,25 +1,30 @@
 #!/usr/bin/env bun
+import { existsSync } from "node:fs";
 import { resolve, sep } from "node:path";
 import { agentCommand } from "./agent/commands.ts";
 import { hook } from "./agent/guard.ts";
+import { diskText, freePercent } from "./disk.ts";
 import { exec } from "./exec.ts";
 import { gitWith } from "./git/git.ts";
 import { loadMachine } from "./intake/config.ts";
 import { inbox, isOver, latest } from "./intake/intake.ts";
 import { fold } from "./kernel/story.ts";
 import { runDirOf } from "./run/runs.ts";
-import { doctor, doctorText } from "./view/doctor.ts";
+import { launchdFile } from "./service.ts";
+import { day, doctor, doctorText } from "./view/doctor.ts";
 import { logsText, outageText, statusText } from "./view/status.ts";
-import { flywheelHome, journalOf, watch, watching } from "./watch.ts";
+import { flywheelHome, journalOf, locksSeenBy, watch, watching } from "./watch.ts";
 
 const USAGE = `Usage: flywheel <command>
 
-  watch [--once]               take in labelled issues and move every story on; one per machine
-  run [<owner/name>] <issue>   start on an issue, or go on with a story that stopped
-  stop [<owner/name>] <issue>  end its agent now; \`run\` goes on with it
-  status                       what every story is doing
-  logs [<owner/name>] <issue>  a story's runs, and the last of what its agent did
-  doctor                       check this machine and its repos
+  watch [--once]                 take in labelled issues and move every story on; one per machine
+  run [<owner/name>] <issue>     start on an issue, or go on with a story that stopped
+  stop [<owner/name>] <issue>    end its agent now; \`run\` goes on with it
+  status                         what every story is doing
+  logs [<owner/name>] <issue>    a story's runs, and the last of what its agent did
+  unlock [<owner/name>] <issue>  free an issue that a machine holds which is gone for good
+  service                        print a launchd file that keeps the watch running (macOS)
+  doctor                         check this machine and its repos
 
 The repo may be left out in its own folder, or when there is only one.`;
 
@@ -29,7 +34,7 @@ const fail = (text: string): never => {
 	process.exit(1);
 };
 
-function target(args: readonly string[]): { readonly repo: string; readonly issue: number } {
+function target(args: readonly string[]): { readonly repo: string; readonly issue: number; readonly path: string } {
 	const issue = Number(args.at(-1)?.replace(/^#/, ""));
 	if (args.length === 0 || args.length > 2 || !Number.isInteger(issue) || issue < 1) return fail(USAGE);
 	const loaded = loadMachine(home);
@@ -37,7 +42,7 @@ function target(args: readonly string[]): { readonly repo: string; readonly issu
 	const { repos } = loaded.ok;
 	const here = process.cwd();
 	const repo = args.length === 2 ? repos.find((r) => r.slug === args[0]) : (repos.find((r) => here === resolve(r.path) || here.startsWith(resolve(r.path) + sep)) ?? (repos.length === 1 ? repos[0] : undefined));
-	return repo ? { repo: repo.slug, issue } : fail(`Name one of the repos in the machine config: ${repos.map((r) => r.slug).join(", ") || "there are none"}`);
+	return repo ? { repo: repo.slug, issue, path: repo.path } : fail(`Name one of the repos in the machine config: ${repos.map((r) => r.slug).join(", ") || "there are none"}`);
 }
 
 const [area, ...args] = process.argv.slice(2);
@@ -72,6 +77,12 @@ switch (area) {
 		console.log(statusText(stories, Date.now()));
 		const trouble = outageText(stories, Date.now());
 		if (trouble) console.log(`\n${trouble}`);
+		const loaded = loadMachine(home);
+		if ("problems" in loaded) console.log(`\nTHE CONFIG IS BROKEN. A watch that is running goes on with the one before:\n${loaded.problems.join("\n")}`);
+		else {
+			const full = existsSync(home) ? diskText(freePercent(home), loaded.ok.minFreePercent) : null;
+			if (full) console.log(`\nDISK ALMOST FULL: ${full}.`);
+		}
 		if (!watching(home)) console.log("\nNo watch is running: start it with `flywheel watch`.");
 		break;
 	}
@@ -81,6 +92,17 @@ switch (area) {
 		console.log(story ? logsText(story, Date.now(), (run) => runDirOf(home, story.id, run.id)) : `${repo}#${issue} has no story.`);
 		break;
 	}
+	case "unlock": {
+		const { repo, issue, path } = target(args);
+		const { story } = latest(journalOf(home), repo, issue);
+		if (story && !isOver(story, Date.now())) fail(`This machine works on ${repo}#${issue}. To drop the work, close the issue; to pause it, use \`flywheel stop\`.`);
+		const held = await locksSeenBy(home, gitWith(exec)).breakOpen(path, issue).catch((error: Error) => fail(error.message));
+		console.log(held ? `${repo}#${issue} is free. ${held.mine ? "This" : "Another"} machine had held it since ${day(held.at)}. Work that it did not push is only there.` : `Nobody holds ${repo}#${issue}.`);
+		break;
+	}
+	case "service":
+		console.log(launchdFile({ argv: [process.execPath, import.meta.path, "watch"], home: resolve(home), path: process.env.PATH ?? "" }).trimEnd());
+		break;
 	case "doctor": {
 		const checks = await doctor(home, exec);
 		console.log(doctorText(checks));

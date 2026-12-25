@@ -189,7 +189,7 @@ function land(story: Story, open: readonly RepoPlan[], headOf: (repo: RepoPlan) 
 
 		if (state.head !== head) {
 			// Right after a push the forge may still describe the old head. Much later, someone else pushed.
-			if (waited > silentMinutes * MINUTE) return { stop: `the ${repo.name} PR is at ${state.head}, not at ${head} that Flywheel pushed` };
+			if (waited > silentMinutes * MINUTE) return { stop: `the ${repo.name} PR is at ${state.head}, not at ${head} that Flywheel pushed, so someone else has pushed to it. Going on takes their commits in, and has the whole reviewed again` };
 			settling.push(repo.name);
 			continue;
 		}

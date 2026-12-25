@@ -134,3 +134,5 @@ export const questionText = (question: string): string => `**Flywheel has a ques
 export const stopText = (reason: string, branch: string, issue: IssueRef): string =>
 	`**Flywheel stopped**\n\n${reason}\n\nWhat is done so far is kept on the branch \`${branch}\` on the machine that ran it. To go on, run \`flywheel run ${issue.repo} ${issue.number}\` there. A changed spec is read again. To drop the work, close this issue.`;
 export const rejectedText = (problems: readonly string[]): string => `**Flywheel cannot start on this spec**\n\n${problems.map((problem) => `- ${problem}`).join("\n")}\n\nPush a fix to the spec branch. With the label on this issue, it then starts by itself.`;
+/** Posted where strangers read it, so it tells them nothing about the machine. */
+export const publicText = "**Flywheel does not work in this repo**\n\nIt is public, so agents would read what anyone writes here. If that is fine, set `public: true` in `.agents/flywheel.yaml` on the base branch. With the label on this issue, it then starts by itself.";

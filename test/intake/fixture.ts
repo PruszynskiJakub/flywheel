@@ -70,8 +70,8 @@ export async function watched(script: string, hub = false, host: string | null =
 	let ahead = 0;
 	const now = (): number => Date.now() + ahead;
 	const both: typeof exec = (request) => (request.argv[0] === "gh" ? github.exec(request) : request.argv[0] === "glab" ? gitlab.exec(request) : exec(request));
-	const restart = () => passes({ home, exec: both, now, log: (line) => logs.push(line) });
-	let pass = restart();
+	const restart = (): ReturnType<typeof passes> => passes({ home, exec: both, now, free: () => self.free, log: (line) => logs.push(line) });
+	let pass: ReturnType<typeof restart>;
 	const journal = journalOf(home);
 
 	const land = async (name: string, branch: string): Promise<void> => {
@@ -88,6 +88,9 @@ export async function watched(script: string, hub = false, host: string | null =
 		github,
 		gitlab,
 		logs,
+		exec: both,
+		/** Free disk, in percent. */
+		free: 50,
 		journal,
 		pass: async (times = 1) => {
 			for (let i = 0; i < times; i++) await pass();
@@ -137,5 +140,6 @@ export async function watched(script: string, hub = false, host: string | null =
 		refs: async (): Promise<string[]> => (await git(origin, "for-each-ref", "--format=%(refname)")).split("\n"),
 		comments: (kind: string): string[] => github.comments.map((c) => c.body).filter((body) => body.includes(`<!-- flywheel:${kind}`)),
 	};
+	pass = restart();
 	return self;
 }
