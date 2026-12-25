@@ -4191,6 +4191,30 @@
    "source": "user",
    "date": "2026-12-25",
    "note": "`flywheel service` prints it for the machine."
+  },
+  {
+   "itemId": "recover-9",
+   "status": "decided",
+   "chosen": "Catch it per story and show it as broken",
+   "source": "user",
+   "date": "2026-12-25",
+   "note": ""
+  },
+  {
+   "itemId": "recover-10",
+   "status": "decided",
+   "chosen": "Also end what still runs from the run's folder",
+   "source": "user",
+   "date": "2026-12-25",
+   "note": "Found by the run's folder in their environment, not by their working folder, so the dev's own shells are safe."
+  },
+  {
+   "itemId": "claim-5",
+   "status": "decided",
+   "chosen": "Compare the start time too",
+   "source": "user",
+   "date": "2026-12-25",
+   "note": "Came with the launchd file."
   }
  ]
 }

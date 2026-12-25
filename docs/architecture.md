@@ -116,6 +116,10 @@ The journal says what the dev has been told, so a restart repeats nothing. A com
 - **A config that cannot be read.** The watch goes on with the config as it was before, says so once, and starts
   nothing new on it. Only a watch that has just started has nothing to go back to; it waits until the config is fixed.
 - **A full disk.** Below `minFreePercent` (5) no new story starts. Work under way goes on, and requests are kept.
+- **A damaged journal.** Only its own story stands still, and `flywheel status` names the file. Nothing is guessed.
+- **Programs an agent left running** end with its run, also detached ones: they are known by `FLYWHEEL_RUN_DIR` in their
+  environment, so nothing of the dev's is touched. macOS hides that for its own tools (`sleep`, `sh`), which are missed.
+  A daemon that an agent started and other stories use as well, such as `adb`, ends too.
 - **The watch dies.** Agents live on, and the next watch finds them. To have macOS start it at login and again when it
   dies:
 
