@@ -1,5 +1,5 @@
 import type { Cause, Effect, Millis, Note, Repair, RepoName, RepoPlan, Revision, Role, RunId } from "./fact.ts";
-import { diedEarly, isMerged, lastRun, type Pending, type Run, type Story } from "./story.ts";
+import { diedEarly, isMerged, isSilent, lastRun, type Pending, type Run, type Story } from "./story.ts";
 
 export type Wait =
 	| { readonly for: "run"; readonly run: RunId }
@@ -82,7 +82,9 @@ export function decide(story: Story, now: Millis): Decision {
 	const home = story.seen.get(story.home)?.state.is;
 	if (!running && (home === "merged" || home === "closed")) {
 		const release: Effect = { key: "release:story", do: "release", scope: "story" };
-		return story.done.has(release.key) ? { over: home } : { do: release };
+		if (story.done.has(release.key)) return { over: home };
+		// Refused until the story stopped: it rests until the dev says to go on.
+		return stop && pending?.effect.key === release.key ? { wait: { for: "dev", reason: stop.reason } } : { do: release };
 	}
 
 	if (stop) {
@@ -109,6 +111,8 @@ export function decide(story: Story, now: Millis): Decision {
 			if (early) return start(story, run.role, run.cause, { retry: run.retry, resumes: run.resumes });
 			// The dev has read why, or stopped it, and said to go on.
 			if (story.resumedAt > end.at) return start(story, run.role, run.cause);
+			// It knows what it did, and only has to say so. Asked once: after that a new one takes its place.
+			if (isSilent(run) && !isSilent(story.runs.find(({ id }) => id === run.resumes))) return start(story, run.role, run.cause, { resumes: run.id });
 			return retry(story, run.role, run.cause, `the ${run.role} was lost: ${end.why}`);
 		case "asked":
 			return run.answer === null ? { wait: { for: "answer", run: run.id } } : start(story, run.role, run.cause, { resumes: run.id });

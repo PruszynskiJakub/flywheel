@@ -68,7 +68,12 @@ export function diedEarly(story: Story): number {
 	return story.runs.length - 1 - last;
 }
 
+export const isSilent = (run: Run | undefined): boolean => run?.end?.how === "lost" && run.end.silent === true;
+
 export const isMerged = (story: Story, repo: RepoName): boolean => story.seen.get(repo)?.state.is === "merged";
+
+/** The commit that Flywheel last pushed to a repo. */
+export const pushedTo = (story: Story, repo: RepoName): string | null => [...story.done.keys()].findLast((key) => key.startsWith(`push:${repo}:`))?.slice(`push:${repo}:`.length) ?? null;
 
 /** Repos whose PR is at a commit that Flywheel never pushed. */
 export const pushedByOthers = (story: Story): RepoName[] => [...story.seen].flatMap(([repo, { state }]) => (state.is === "open" && !story.done.has(`push:${repo}:${state.head}`) ? [repo] : []));

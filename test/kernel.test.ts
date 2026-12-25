@@ -121,6 +121,20 @@ describe("unreachable is not refused", () => {
 		expect(next(sim)).toMatchObject({ wait: { for: "dev" } });
 	});
 
+	test("a clean-up that is refused for good rests as well, until the dev says to go on", async () => {
+		const sim = new Sim(ONE_REPO);
+		let tries = 0;
+		sim.refuse = (effect) => (effect.key === "release:story" ? `issue is gone (${++tries})` : null);
+		await sim.pass(60, 15);
+		expect(tries).toBeLessThan(8);
+		expect(sim.logs).toEqual([]);
+		expect(next(sim)).toMatchObject({ wait: { for: "dev", reason: expect.stringContaining("issue is gone") } });
+		sim.refuse = () => null;
+		sim.record({ type: "resumed" });
+		await sim.pass();
+		expect(next(sim)).toEqual({ over: "merged" });
+	});
+
 	test("a run that cannot start does not hold its place for ever", async () => {
 		const sim = new Sim(ONE_REPO);
 		sim.refuse = (effect) => (effect.do === "run" ? "no such model" : null);
@@ -275,6 +289,19 @@ describe("builder outcomes", () => {
 		expect(sim.launched.get("2-builder")?.effect).toMatchObject({ resumes: "1-builder", retry: false, cause: { why: "first" } });
 		await sim.pass(10);
 		expect(next(sim)).toEqual({ over: "merged" });
+	});
+
+	test("an agent that stopped without a word is asked once, in its session, and that costs no retry", async () => {
+		const silent = { how: "lost", why: "it stopped", silent: true } as const;
+		const sim = new Sim(ONE_REPO, (run, s) => (run.run === "1-builder" ? silent : goodAgent(run, s)));
+		await sim.pass(12);
+		expect(sim.launched.get("2-builder")?.effect).toMatchObject({ cause: { why: "first" }, resumes: "1-builder", retry: false });
+		expect(next(sim)).toEqual({ over: "merged" });
+
+		const mute = new Sim(ONE_REPO, () => silent);
+		await mute.pass(20);
+		expect(mute.story.runs.map((run) => [run.resumes, run.retry])).toEqual([[null, false], ["1-builder", false], [null, true], ["3-builder", false], [null, true], ["5-builder", false]]);
+		expect(mute.story.stop?.reason).toContain("no retries left");
 	});
 
 	test("lost runs are retried within the budget", async () => {

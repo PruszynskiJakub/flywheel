@@ -79,8 +79,8 @@ export type RunEnd =
 	/** `open` is every finding still open after this round, old and new. */
 	| { readonly how: "reviewed"; readonly open: readonly Finding[]; readonly revision: Revision }
 	| { readonly how: "asked"; readonly question: string }
-	/** Died, passed its deadline, went silent, or was ended because the dev said so. `early`: it died before it used a tool. */
-	| { readonly how: "lost"; readonly why: string; readonly early?: true };
+	/** Died, passed its deadline, went silent, or was ended because the dev said so. `early`: it died before it used a tool. `silent`: it stopped by itself, in good order, and did not say how it went. */
+	| { readonly how: "lost"; readonly why: string; readonly early?: true; readonly silent?: true };
 
 export interface Pr {
 	readonly number: number;
@@ -143,7 +143,7 @@ export type Effect = { readonly key: string } & (
 	| { readonly do: "propose"; readonly repo: RepoName; readonly sha: Sha }
 	/** Final body, and ready for a person to review. */
 	| { readonly do: "ready"; readonly repo: RepoName; readonly sha: Sha }
-	/** `workspace`: worktrees and slot. `story`: those, the issue lock, the label and the spec branch. */
+	/** `workspace`: worktrees and slot. `story`: those, the issue and its lock and label, and the branches that were merged. */
 	| { readonly do: "release"; readonly scope: "workspace" | "story" }
 );
 

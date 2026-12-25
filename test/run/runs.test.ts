@@ -122,6 +122,21 @@ test.concurrent("an agent that dies is lost, with its last words", async () => {
 	expect(sim.read("2-builder", "stdin")).toContain("The run before this one was lost");
 }, 60_000);
 
+test.concurrent("an agent that stops in good order without finishing goes on in the same session", async () => {
+	const sim = await start(ONE_REPO, `case $run in
+1-builder) echo half > app.txt; echo '{"type":"result","is_error":false,"result":"All done!"}';;
+2-builder) ${BUILD};;
+3-reviewer) echo '{"type":"result","is_error":false,"result":"Looks good"}';;
+*) ${APPROVE};; esac`);
+	await sim.until(sim.over);
+	expect(sim.story.runs.map((run) => `${run.id} ${run.retry}`)).toEqual(["1-builder false", "2-builder false", "3-reviewer false", "4-reviewer false"]);
+	const session = JSON.parse(sim.read("1-builder", "run.json")).sessionId as string;
+	expect(sim.read("2-builder", "args")).toContain(`--resume\n${session}`);
+	expect(sim.read("2-builder", "stdin")).toStartWith("You stopped without telling how it went");
+	expect(sim.read("2-builder", "stdin")).toContain("agent finish");
+	expect(sim.read("4-reviewer", "stdin")).toContain("agent review");
+}, 60_000);
+
 test.concurrent("an agent that dies before it uses a tool costs no retry", async () => {
 	const sim = await start(ONE_REPO, "echo 'Please run /login'; exit 1");
 	await sim.until(() => "wait" in sim.next && sim.next.wait.for === "agents");

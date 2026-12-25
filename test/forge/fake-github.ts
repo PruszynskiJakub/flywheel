@@ -134,6 +134,11 @@ export class FakeGitHub {
 			this.writes.push(`unlabel ${id}`);
 			return reply([]);
 		}
+		if (kind === "issues" && method === "PATCH") {
+			Object.assign(this.issues.get(Number(id)) ?? {}, { state: body.state });
+			this.writes.push(`close ${id}`);
+			return reply({});
+		}
 		if (kind === "issues") {
 			this.person(body.body as string, "OWNER", "User", Number(id));
 			this.writes.push("comment");
