@@ -1,5 +1,6 @@
 /** What Flywheel needs of any place that takes PRs. */
 import type { Pr, RepoState } from "../kernel/fact.ts";
+import { secretsIn } from "../secrets.ts";
 import { textCrossings, type Wall } from "../wall.ts";
 
 /** `owner/name`; on GitLab there may be groups in between. */
@@ -12,6 +13,17 @@ export interface Target {
 	readonly gitlab: string | null;
 	readonly wall: Wall | null;
 }
+
+/** A change a person asked for. `id` is the same each time it is read. */
+export interface Asked {
+	readonly id: string;
+	readonly text: string;
+}
+
+/** How a comment asks for a change. A review that requests changes needs no mark. */
+const MARK = /^\s*flywheel:[ \t]*/i;
+export const isMarked = (text: string): boolean => MARK.test(text);
+export const unmarked = (text: string): string => text.replace(MARK, "").trim();
 
 export interface Proposal {
 	readonly branch: string;
@@ -27,12 +39,16 @@ export interface Pulls {
 	propose(target: Target, proposal: Proposal): Promise<Pr>;
 	/** Gives the PR its last body and takes it out of draft. */
 	ready(target: Target, number: number, body: string): Promise<void>;
+	/** The changes that people who may push to the repo have asked for on the PR. */
+	asked(repo: Slug, number: number): Promise<Asked[]>;
 	/** Whether the dev may push a branch and open a PR. */
 	mayPropose(repo: Slug): Promise<boolean>;
 }
 
 /** Every text for a PR goes through here before it is sent. */
 export function checked({ slug, wall }: Target, text: string): void {
+	const kinds = secretsIn(text);
+	if (kinds.length > 0) throw new Error(`the PR text for ${slug} was not sent, because it holds ${kinds.join(" and ")}`);
 	const problems = wall ? textCrossings(text, wall) : [];
 	if (problems.length > 0) throw new Error(`the PR text for ${slug} was not sent, because it would give the home away: it ${problems.join(", ")}`);
 }

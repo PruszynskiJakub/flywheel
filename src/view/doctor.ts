@@ -25,6 +25,8 @@ export async function doctor(home: string, exec: Exec): Promise<Check[]> {
 	const pid = watching(home);
 	out.push({ what: "watch", is: pid ? "ok" : "note", detail: pid ? `running (pid ${pid})` : "not running: start it with `flywheel watch`" });
 
+	out.push({ what: "notify", is: machine.notify ? "ok" : "note", detail: machine.notify ?? "not set, so nobody tells you when a story waits for you" });
+
 	const git = gitWith(exec, machine.bins.git);
 	const api = githubApi(exec, machine.bins.gh);
 	const pullsAt = pullsWith(exec, machine.bins);

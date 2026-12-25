@@ -9,13 +9,14 @@ import { inbox, isOver, latest } from "./intake/intake.ts";
 import { fold } from "./kernel/story.ts";
 import { runDirOf } from "./run/runs.ts";
 import { doctor, doctorText } from "./view/doctor.ts";
-import { logsText, statusText } from "./view/status.ts";
+import { logsText, outageText, statusText } from "./view/status.ts";
 import { flywheelHome, journalOf, watch, watching } from "./watch.ts";
 
 const USAGE = `Usage: flywheel <command>
 
   watch [--once]               take in labelled issues and move every story on; one per machine
   run [<owner/name>] <issue>   start on an issue, or go on with a story that stopped
+  stop [<owner/name>] <issue>  end its agent now; \`run\` goes on with it
   status                       what every story is doing
   logs [<owner/name>] <issue>  a story's runs, and the last of what its agent did
   doctor                       check this machine and its repos
@@ -51,14 +52,26 @@ switch (area) {
 		const { repo, issue } = target(args);
 		const { story } = latest(journalOf(home), repo, issue);
 		const open = story !== null && !isOver(story, Date.now());
-		if (open && !story.stop) fail(`Already under way.\n${statusText([story], Date.now())}`);
+		if (open && !story.stop) fail(`Already under way.\n${statusText([story], Date.now())}\n\nTo ask for a change, write a comment that starts with \`Flywheel:\` on the issue or the PR.`);
 		inbox(home).ask(repo, issue);
 		console.log(`${open ? "Going on with" : "Asked for"} ${repo}#${issue}. ${watching(home) ? "The watch picks it up on its next pass." : "No watch is running: start it with `flywheel watch`."}`);
 		break;
 	}
+	case "stop": {
+		const { repo, issue } = target(args);
+		const { story } = latest(journalOf(home), repo, issue);
+		if (!story || isOver(story, Date.now())) fail(`${repo}#${issue} has no story under way: there is nothing to stop.`);
+		if (story?.stop) fail(`It has stopped already.\n${statusText([story], Date.now())}`);
+		inbox(home).ask(repo, issue, "stop");
+		console.log(`Stopping ${repo}#${issue}. ${watching(home) ? "The watch ends its agent on its next pass." : "No watch is running, so nothing happens until you start it with `flywheel watch`."}`);
+		break;
+	}
 	case "status": {
 		const journal = journalOf(home);
-		console.log(statusText(journal.stories().map((id) => fold(journal.read(id))), Date.now()));
+		const stories = journal.stories().map((id) => fold(journal.read(id)));
+		console.log(statusText(stories, Date.now()));
+		const trouble = outageText(stories, Date.now());
+		if (trouble) console.log(`\n${trouble}`);
 		if (!watching(home)) console.log("\nNo watch is running: start it with `flywheel watch`.");
 		break;
 	}

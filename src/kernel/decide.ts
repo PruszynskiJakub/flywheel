@@ -1,5 +1,5 @@
 import type { Cause, Effect, Millis, Note, Repair, RepoName, RepoPlan, Revision, Role, RunId } from "./fact.ts";
-import { isMerged, lastRun, type Pending, type Run, type Story } from "./story.ts";
+import { diedEarly, isMerged, lastRun, type Pending, type Run, type Story } from "./story.ts";
 
 export type Wait =
 	| { readonly for: "run"; readonly run: RunId }
@@ -8,6 +8,8 @@ export type Wait =
 	| { readonly for: "forge"; readonly repo: RepoName; readonly cause: string }
 	| { readonly for: "ci"; readonly repos: readonly RepoName[] }
 	| { readonly for: "merge"; readonly repos: readonly RepoName[] }
+	/** Agents die before they do anything, as when the login has expired. */
+	| { readonly for: "agents"; readonly until: Millis; readonly error: string }
 	| { readonly for: "retry"; readonly key: string; readonly until: Millis; readonly error: string };
 
 export type Decision =
@@ -18,7 +20,7 @@ export type Decision =
 
 export const MAX_REFUSALS = 3;
 const MINUTE = 60_000;
-const backoff = (tries: number): Millis => Math.min(MINUTE * 2 ** (tries - 1), 15 * MINUTE);
+export const backoff = (tries: number): Millis => Math.min(MINUTE * 2 ** (tries - 1), 15 * MINUTE);
 
 const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? "" : "s"}`;
 
@@ -27,7 +29,7 @@ const push = (repo: RepoName, sha: string): Effect => ({ key: `push:${repo}:${sh
 const propose = (repo: RepoName, sha: string): Effect => ({ key: `propose:${repo}:${sha}`, do: "propose", repo, sha });
 const ready = (repo: RepoName, sha: string): Effect => ({ key: `ready:${repo}:${sha}`, do: "ready", repo, sha });
 
-function start(story: Story, role: Role, cause: Cause, more: { retry?: boolean; resumes?: RunId } = {}): Decision {
+function start(story: Story, role: Role, cause: Cause, more: { retry?: boolean; resumes?: RunId | null } = {}): Decision {
 	const run = `${story.runs.length + 1}-${role}`;
 	return { do: { key: `run:${run}`, do: "run", run, role, cause, retry: more.retry ?? false, resumes: more.resumes ?? null } };
 }
@@ -36,7 +38,7 @@ function start(story: Story, role: Role, cause: Cause, more: { retry?: boolean; 
 const counted = (story: Story): readonly Run[] => story.runs.filter((run) => run.startedAt >= story.resumedAt);
 
 function retry(story: Story, role: Role, cause: Cause, what: string): Decision {
-	const used = counted(story).filter((run) => run.retry).length;
+	const used = counted(story).filter((run) => run.retry && !(run.end?.how === "lost" && run.end.early)).length;
 	if (used < story.limits.retries) return start(story, role, cause, { retry: true });
 	return { stop: `${what}; no retries left (${used}/${story.limits.retries} used)` };
 }
@@ -94,8 +96,19 @@ export function decide(story: Story, now: Millis): Decision {
 	if (!run) return start(story, "builder", { why: "first" });
 	if (!end) return { wait: { for: "run", run: run.id } };
 
+	// Nothing was done, and nothing is wrong with the work: it costs no retry, however long it takes.
+	const early = end.how === "lost" && end.early === true;
+	if (early) {
+		const until = end.at + backoff(diedEarly(story));
+		if (now < until) return { wait: { for: "agents", until, error: end.why } };
+	}
+	if (story.wanted) return start(story, "builder", story.wanted);
+
 	switch (end.how) {
 		case "lost":
+			if (early) return start(story, run.role, run.cause, { retry: run.retry, resumes: run.resumes });
+			// The dev has read why, or stopped it, and said to go on.
+			if (story.resumedAt > end.at) return start(story, run.role, run.cause);
 			return retry(story, run.role, run.cause, `the ${run.role} was lost: ${end.why}`);
 		case "asked":
 			return run.answer === null ? { wait: { for: "answer", run: run.id } } : start(story, run.role, run.cause, { resumes: run.id });

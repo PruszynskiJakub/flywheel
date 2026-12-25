@@ -10,7 +10,7 @@ import { decide } from "../kernel/decide.ts";
 import type { Fact, Millis, RepoPlan, StoryId, Work } from "../kernel/fact.ts";
 import { fold, type Story } from "../kernel/story.ts";
 import type { Journal } from "../kernel/tick.ts";
-import { writeJson } from "../run/context.ts";
+import { readJson, writeJson } from "../run/context.ts";
 import { HOME, type Home, loadRepo, type MachineConfig, type RepoConfig } from "./config.ts";
 import type { issueLocks } from "./lock.ts";
 import type { Checked } from "./shape.ts";
@@ -31,21 +31,34 @@ export function latest(journal: Journal, repo: Slug, issue: number): { readonly 
 	return { times, story: times === 0 ? null : fold(journal.read(idOf(repo, issue, times))) };
 }
 
+/** `go`: start, or go on after a stop. */
+type Want = "go" | "stop";
+
 /** Requests from the command line. The watch is the only one that writes journals, so a command leaves a file. */
 export function inbox(home: string) {
 	const dir = join(home, "inbox");
 	const file = (repo: Slug, issue: number): string => join(dir, `${encodeURIComponent(`${repo}#${issue}`)}.json`);
+	/** A file from before there was anything else to ask for says nothing. */
+	const wantOf = (repo: Slug, issue: number): Want | null => {
+		const found = readJson<{ want?: Want }>(file(repo, issue));
+		return found ? (found.want ?? "go") : null;
+	};
 	return {
-		ask(repo: Slug, issue: number): void {
+		/** One file per issue: the last request is the one that counts. */
+		ask(repo: Slug, issue: number, want: Want = "go"): void {
 			mkdirSync(dir, { recursive: true });
-			writeJson(file(repo, issue), { repo, issue });
+			writeJson(file(repo, issue), { repo, issue, want });
 		},
-		asked: (repo: Slug): number[] =>
+		asked: (want: Want): { readonly repo: Slug; readonly issue: number }[] =>
 			(existsSync(dir) ? readdirSync(dir) : [])
 				.map((name) => /^(.+)#(\d+)$/.exec(decodeURIComponent(name.replace(/\.json$/, ""))))
-				.flatMap((match) => (match?.[1] === repo ? [Number(match[2])] : []))
-				.sort((a, b) => a - b),
-		clear: (repo: Slug, issue: number): void => rmSync(file(repo, issue), { force: true }),
+				.flatMap((match) => (match ? [{ repo: match[1] as string, issue: Number(match[2]) }] : []))
+				.filter(({ repo, issue }) => wantOf(repo, issue) === want)
+				.sort((a, b) => a.issue - b.issue),
+		/** Unless the dev has asked for something else meanwhile. */
+		clear(repo: Slug, issue: number, want: Want = "go"): void {
+			if (wantOf(repo, issue) === want) rmSync(file(repo, issue), { force: true });
+		},
 	};
 }
 
@@ -161,7 +174,7 @@ export async function intake(deps: IntakeDeps): Promise<ReadonlyMap<Slug, RepoCo
 		const config = loaded.ok;
 		configs.set(home.slug, config);
 
-		const asked = deps.inbox.asked(home.slug);
+		const asked = deps.inbox.asked("go").flatMap(({ repo, issue }) => (repo === home.slug ? [issue] : []));
 		let labelled: number[] = [];
 		try {
 			labelled = (await forge.labelled(home.slug, config.label)).map((issue) => issue.number).sort((a, b) => a - b);
@@ -179,6 +192,20 @@ export async function intake(deps: IntakeDeps): Promise<ReadonlyMap<Slug, RepoCo
 			} catch (error) {
 				log(`${home.slug}#${issue}: ${message(error)}`);
 			}
+		}
+	}
+
+	// Before the network is asked anything: an agent on the wrong track costs money every minute.
+	for (const { repo, issue } of deps.inbox.asked("stop")) {
+		try {
+			const { story } = latest(journal, repo, issue);
+			if (story && !story.stop && !isOver(story, now())) {
+				append(story.id, { type: "stopped", reason: "you stopped it with `flywheel stop`", by: "dev" });
+				log(`${story.id} stopped by the dev`);
+			}
+			deps.inbox.clear(repo, issue, "stop");
+		} catch (error) {
+			log(`${repo}#${issue}: ${message(error)}`);
 		}
 	}
 

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { decide, type Decision } from "../kernel/decide.ts";
 import type { Millis, RepoName, RunEnd } from "../kernel/fact.ts";
 import { lastRun, type Run, type Story } from "../kernel/story.ts";
+import { outage } from "../kernel/tick.ts";
 import { RUN } from "../run/context.ts";
 
 const MINUTE = 60_000;
@@ -40,9 +41,19 @@ function doing(story: Story, next: Decision, now: Millis): string {
 			return `waiting for CI${prs(wait.repos)}`;
 		case "forge":
 			return `waiting for GitHub: ${firstLine(wait.cause)}`;
+		case "agents":
+			return `agents die before they do anything, trying again in ${ago(wait.until - now)}: ${firstLine(wait.error)}`;
 		case "retry":
 			return `trying ${wait.key.split(":")[0]} again in ${ago(wait.until - now)}: ${firstLine(wait.error)}`;
 	}
+}
+
+/** Why no agent is started anywhere on this machine. Empty when nothing is wrong. */
+export function outageText(stories: readonly Story[], now: Millis): string {
+	const trouble = outage(stories, now);
+	if (!trouble) return "";
+	const next = trouble.probing ? "one is trying now" : now < trouble.until ? `one tries again in ${ago(trouble.until - now)}` : "one tries on the next pass";
+	return `AGENTS CANNOT WORK, so none is started; ${next}: ${firstLine(trouble.why)}`;
 }
 
 /** The open stories, and the ones that ended in the last week. */

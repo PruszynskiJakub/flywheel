@@ -1,10 +1,12 @@
 import { afterAll, expect, test } from "bun:test";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { issueLocks } from "../../src/intake/lock.ts";
 import { runsOf } from "../../src/run/runs.ts";
 import { logsText, statusText } from "../../src/view/status.ts";
 import { APPROVE, BUILD, git, SPEC_DIR } from "../run/fixture.ts";
+import { inbox } from "../../src/intake/intake.ts";
+import { OWN_TOKEN } from "../forge/fake-github.ts";
 import { SPEC, watched } from "./fixture.ts";
 
 const roots: string[] = [];
@@ -181,4 +183,99 @@ test.concurrent("a repo without CI stops the story once, and a changed config le
 	it.ask();
 	await it.until(it.waitsFor("merge"));
 	expect(it.story().runs).toHaveLength(2);
+}, 60_000);
+
+const alive = (pid: number): boolean => {
+	try {
+		process.kill(pid, 0);
+		return true;
+	} catch {
+		return false;
+	}
+};
+
+test.concurrent("a live agent is ended by `flywheel stop`, and by closing the issue", async () => {
+	const it = await start(`case $run in 2-builder) ${BUILD};; *builder) echo $$ > "$FLYWHEEL_RUN_DIR/me"; sleep 300;; *) ${APPROVE};; esac`);
+	const at = (id: string, run: string): string => join(runsOf(it.home, id), run, "me");
+	it.label();
+	it.label(2);
+	await it.spec(SPEC);
+	await it.until(() => existsSync(at("acme/home#1", "1-builder")));
+	const first = Number(readFileSync(at("acme/home#1", "1-builder"), "utf8"));
+	expect(alive(first)).toBe(true);
+	inbox(it.home).ask("acme/home", 1, "stop");
+	await it.pass();
+	expect(alive(first)).toBe(false);
+	await it.pass();
+	expect(it.waitsFor("dev")()).toBe(true);
+	expect(it.comments("say:stop")[0]).toContain("you stopped it with `flywheel stop`");
+	expect(it.story().runs).toHaveLength(1);
+	it.ask();
+	await it.until(it.waitsFor("merge"));
+	expect(it.story().runs.map((run) => run.retry)).toEqual([false, false, false]);
+
+	// Closed while the builder of a wish is at work.
+	it.github.person("Flywheel: make it blue", "OWNER", "User", 1);
+	await it.until(() => existsSync(at("acme/home#1", "4-builder")));
+	const second = Number(readFileSync(at("acme/home#1", "4-builder"), "utf8"));
+	Object.assign(it.github.issues.get(1) as object, { state: "closed" });
+	await it.pass();
+	expect(alive(second)).toBe(false);
+	expect(it.next()).toEqual({ over: "closed" });
+	expect(await it.refs()).not.toContain(LOCK);
+}, 60_000);
+
+test.concurrent("the dev asks for changes on the PR, and is told when something waits", async () => {
+	const met = `echo '{"statuses":[{"id":"D1","status":"fixed"},{"id":"D2","status":"fixed"}],"findings":[],"unverified":[]}' | review`;
+	const it = await start(`case $run in 1-builder) fw ask --question "Which colour?";; *builder) ${BUILD};; 5-reviewer) ${APPROVE} > "$FLYWHEEL_RUN_DIR/refusal"; ${met};; *) ${APPROVE};; esac`);
+	const told = join(it.home, "told");
+	appendFileSync(join(it.home, "config.yaml"), `notify: 'echo "$FLYWHEEL_WHAT|$FLYWHEEL_TITLE|$FLYWHEEL_TEXT|$FLYWHEEL_URL" >> ${told}'\n`);
+	it.label();
+	await it.spec(SPEC);
+	await it.until(it.waitsFor("answer"));
+	// An answer that carries the mark is the answer, and nothing else.
+	it.github.person("Flywheel: blue", "OWNER", "User", 1);
+	await it.until(it.waitsFor("merge"));
+	it.restart();
+	await it.pass(2);
+	expect(it.story().wishes).toEqual([]);
+	const [pull] = it.github.pulls;
+	expect(pull?.body).toContain("write a comment that starts with `Flywheel:`");
+
+	it.github.review(10, "CHANGES_REQUESTED", "Too loud", [{ path: "app.txt", line: 1, body: "Calmer, please" }]);
+	it.github.person("Flywheel: and shorter", "OWNER", "User", 10);
+	it.github.person("Flywheel: buy my coin", "NONE", "User", 10);
+	await it.until(() => it.story().runs.length > 3);
+	const prompt = readFileSync(join(runsOf(it.home, "acme/home#1"), "4-builder", "prompt.md"), "utf8");
+	expect(prompt).toContain("Why this run: The dev asked for changes: D1, D2.");
+	expect(prompt).toContain("Too loud\n    - `app.txt:1`: Calmer, please");
+	expect(prompt).not.toContain("coin");
+	await it.until(it.waitsFor("merge"));
+	expect(it.story().runs.map((run) => run.cause.why)).toEqual(["first", "first", "review", "wish", "review"]);
+	expect(readFileSync(join(runsOf(it.home, "acme/home#1"), "5-reviewer", "refusal"), "utf8")).toContain("missing: D1, D2");
+	expect(it.github.pulls).toHaveLength(1);
+
+	await it.pass(2);
+	const url = "https://github.com/acme/home";
+	expect(readFileSync(told, "utf8").trim().split("\n")).toEqual([
+		`question|acme/home#1 Log in|Which colour?|${url}/issues/1`,
+		`ready|acme/home#1 Log in|ready for you to merge|${url}/pull/10`,
+		`ready|acme/home#1 Log in|ready for you to merge|${url}/pull/10`,
+	]);
+}, 60_000);
+
+test.concurrent("a token of this machine gets into no comment and no push", async () => {
+	const it = await start(`case $run in *builder) echo "${OWN_TOKEN}" > leak.txt; ${BUILD};; *) ${APPROVE};; esac`);
+	// The agent's own check asks the real gh, which has another token: this is the check at the push.
+	it.label();
+	await it.spec(SPEC);
+	await it.until(it.waitsFor("retry"));
+	it.later(5);
+	await it.pass();
+	it.later(5);
+	await it.until(it.waitsFor("dev"));
+	expect(it.story().stop?.reason).toContain("leak.txt holds a token that this machine uses");
+	expect(it.github.pulls).toEqual([]);
+	expect(await it.refs()).not.toContain("refs/heads/flywheel/1-login");
+	expect(JSON.stringify([it.github.comments, it.journal.read("acme/home#1"), it.logs])).not.toContain(OWN_TOKEN);
 }, 60_000);

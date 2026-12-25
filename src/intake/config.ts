@@ -21,6 +21,8 @@ export interface MachineConfig {
 	readonly cap: number;
 	readonly pollSeconds: number;
 	readonly retentionDays: number;
+	/** Run by `sh` when a story starts to wait for the dev. Null: nobody is told. */
+	readonly notify: string | null;
 	/** Null: defined, but its harness cannot be used yet. */
 	readonly executors: Readonly<Record<string, Executor | null>>;
 	readonly repos: readonly Home[];
@@ -33,7 +35,7 @@ export function parseMachine(text: string): Checked<MachineConfig> {
 	const yaml = parseYaml(text);
 	if ("problems" in yaml) return yaml;
 	const s = new Shape();
-	const raw = s.map(yaml.ok, "the config", ["cap", "pollSeconds", "retentionDays", "executors", "repos", "bins"], ["runner", "herdr", "briefingMaxBytes"]);
+	const raw = s.map(yaml.ok, "the config", ["cap", "pollSeconds", "retentionDays", "notify", "executors", "repos", "bins"], ["runner", "herdr", "briefingMaxBytes"]);
 	const bins = s.map(raw.bins, "bins", ["claude", "gh", "glab", "git"], ["pi"]);
 	const claude = s.text(bins.claude, "bins.claude", "claude");
 	const executors: Record<string, Executor | null> = {};
@@ -60,6 +62,7 @@ export function parseMachine(text: string): Checked<MachineConfig> {
 		cap: s.count(raw.cap, "cap", 6),
 		pollSeconds: s.count(raw.pollSeconds, "pollSeconds", 30),
 		retentionDays: s.count(raw.retentionDays, "retentionDays", 30),
+		notify: raw.notify === undefined || raw.notify === null ? null : s.text(raw.notify, "notify"),
 		executors,
 		repos,
 		bins: { claude, gh: s.text(bins.gh, "bins.gh", "gh"), glab: s.text(bins.glab, "bins.glab", "glab"), git: s.text(bins.git, "bins.git", "git") },

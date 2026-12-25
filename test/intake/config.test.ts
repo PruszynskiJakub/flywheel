@@ -15,6 +15,11 @@ describe("the machine config", () => {
 		const config = good(parseMachine("cap: 4\nrunner: herdr\nbriefingMaxBytes: 1\nexecutors:\n  opus: { harness: claude, model: opus, thinking: high }\n  p: { harness: pi, model: x }\nrepos:\n  - slug: a/b\n    path: /x\nherdr: { bin: herdr, session: null }\nbins: { claude: claude, pi: pi, gh: gh, git: git }\n"));
 		expect(config).toMatchObject({ cap: 4, pollSeconds: 30, repos: [{ slug: "a/b", path: "/x" }], executors: { opus: { model: "opus", effort: "high" }, p: null } });
 	});
+	test("a command that tells the dev", () => {
+		expect(good(parseMachine("notify: say \"$FLYWHEEL_TEXT\"")).notify).toBe('say "$FLYWHEEL_TEXT"');
+		expect(good(parseMachine("cap: 1")).notify).toBeNull();
+		expect(wrong(parseMachine("notify: [a]"))).toContain("notify must be a text");
+	});
 	test("everything wrong is said at once", () => {
 		const said = wrong(parseMachine("cap: 0\ncolour: red\nexecutors: { a: { harness: codex } }\nrepos: [{ slug: ab, path: x }]"));
 		for (const part of ["cap must be", '"colour"', "executors.a.harness", "executors.a.model", "owner/name", "absolute"]) expect(said).toContain(part);

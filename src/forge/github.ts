@@ -1,7 +1,7 @@
 /** Issues and pull requests on GitHub. Every write looks first, so each is safe to repeat. */
 import type { Pr, RepoState, Sha } from "../kernel/fact.ts";
 import type { Api } from "./api.ts";
-import { checked, fit, type Proposal, type Pulls, type Slug, type Target } from "./pulls.ts";
+import { type Asked, checked, fit, isMarked, type Proposal, type Pulls, type Slug, type Target, unmarked } from "./pulls.ts";
 
 export interface Comment {
 	readonly id: number;
@@ -51,6 +51,42 @@ export interface RawStatus {
 	readonly state: string;
 }
 
+interface Written {
+	readonly fullDatabaseId: string;
+	readonly body: string;
+	readonly authorAssociation: string;
+	readonly author: { readonly __typename: string } | null;
+}
+export interface RawTalk {
+	readonly comments: { readonly nodes: readonly (Written & { readonly createdAt: string })[] };
+	/** Only on a PR. */
+	readonly reviews?: { readonly nodes: readonly (Written & { readonly state: string; readonly comments: { readonly nodes: readonly (Written & { readonly path: string; readonly line: number | null; readonly originalLine: number | null })[] } })[] };
+}
+
+/** Comments and reviews in one question. GraphQL has a limit of its own, so asking on every pass takes nothing from the rest. */
+const TALK = (() => {
+	const written = "fullDatabaseId body authorAssociation author { __typename }";
+	const comments = `comments(last: 100) { nodes { ${written} createdAt } }`;
+	return `query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { issueOrPullRequest(number: $number) { ... on Issue { ${comments} } ... on PullRequest { ${comments} reviews(last: 50) { nodes { ${written} state comments(first: 100) { nodes { ${written} path line originalLine } } } } } } } }`;
+})();
+
+const ROLES = ["OWNER", "MEMBER", "COLLABORATOR"];
+
+/** The changes asked for in what people wrote. A review that requests changes counts as a whole, anything else by its mark. */
+export function askedIn({ comments, reviews }: RawTalk, since = 0): Asked[] {
+	const trusted = ({ authorAssociation, author }: Written): boolean => ROLES.includes(authorAssociation) && author?.__typename === "User";
+	const said = comments.nodes.filter((c) => trusted(c) && isMarked(c.body) && Date.parse(c.createdAt) >= since).map((c) => ({ id: `comment:${c.fullDatabaseId}`, text: unmarked(c.body) }));
+	const reviewed = (reviews?.nodes ?? []).flatMap((review): Asked[] => {
+		// A pending one is still being written, and only its author sees it.
+		if (!trusted(review) || review.state === "PENDING" || review.state === "DISMISSED") return [];
+		const whole = review.state === "CHANGES_REQUESTED" || isMarked(review.body);
+		const lines = review.comments.nodes.filter((c) => whole || isMarked(c.body)).map((c) => `- \`${c.path}${(c.line ?? c.originalLine) === null ? "" : `:${c.line ?? c.originalLine}`}\`: ${unmarked(c.body)}`);
+		const text = [...(whole ? [unmarked(review.body)] : []), ...lines].filter(Boolean).join("\n");
+		return whole || lines.length > 0 ? [{ id: `review:${review.fullDatabaseId}`, text }] : [];
+	});
+	return [...said, ...reviewed].filter(({ text }) => text !== "");
+}
+
 const FAILED = new Set(["failure", "cancelled", "timed_out", "action_required", "stale", "startup_failure", "error"]);
 
 /** Skipped and neutral checks never count as green. */
@@ -87,13 +123,20 @@ export function github(api: Api) {
 	const comments = async (repo: Slug, issue: number): Promise<Comment[]> => {
 		const raw = await api.all<{ id: number; body: string | null; author_association: string; user: { type: string } | null }>(`repos/${repo}/issues/${issue}/comments`);
 		return raw
-			.map(({ id, body, author_association, user }) => ({ id, body: body ?? "", trusted: ["OWNER", "MEMBER", "COLLABORATOR"].includes(author_association) && user?.type !== "Bot" }))
+			.map(({ id, body, author_association, user }) => ({ id, body: body ?? "", trusted: ROLES.includes(author_association) && user?.type !== "Bot" }))
 			.sort((a, b) => a.id - b.id);
 	};
 
 	return {
 		comments,
 		issue,
+
+		/** On an issue or a PR. `since` leaves out comments from before it. */
+		async asked(repo: Slug, number: number, since = 0): Promise<Asked[]> {
+			const [owner, name] = repo.split("/");
+			const { data } = await api<{ data: { repository: { issueOrPullRequest: RawTalk } } }>("POST", "graphql", { query: TALK, variables: { owner, name, number } });
+			return askedIn(data.repository.issueOrPullRequest, since);
+		},
 
 		async labelled(repo: Slug, label: string): Promise<Issue[]> {
 			const raw = await api.all<RawIssue>(`repos/${repo}/issues?state=open&labels=${encodeURIComponent(label)}`);

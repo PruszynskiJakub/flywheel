@@ -2,6 +2,7 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Site, Workspace } from "../git/workspace.ts";
 import type { Millis, RepoName, Revision, Role, RunId, StoryId } from "../kernel/fact.ts";
+import type { Wish } from "../kernel/story.ts";
 
 export interface IssueRef {
 	/** `owner/name` */
@@ -17,6 +18,8 @@ export interface UserStory {
 
 export interface RunRepo extends Site {
 	readonly path: string;
+	/** The GitLab it is on. Null: GitHub. */
+	readonly gitlab: string | null;
 	/** Fast checks that `finish` runs in this repo. */
 	readonly checks: readonly string[];
 }
@@ -42,6 +45,8 @@ export interface RunContext {
 	/** The commit the spec comes from; null when it is simply there. Proof for another spec does not count. */
 	readonly spec: string | null;
 	readonly stories: readonly UserStory[];
+	/** What the dev has asked for since the work began. */
+	readonly wishes: readonly Wish[];
 	/** Globs, relative to each repo, that no agent may write. */
 	readonly protected: readonly string[];
 	readonly sessionId: string;
@@ -68,6 +73,8 @@ export const RUN = {
 	launch: "launch.sh",
 	/** What $FLYWHEEL_BIN points at. */
 	bin: "flywheel",
+	/** The repos' rule files as the base has them, `rules/<repo>/<path>`. */
+	rules: "rules",
 } as const;
 
 export const ENV_RUN_DIR = "FLYWHEEL_RUN_DIR";

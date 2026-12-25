@@ -12,9 +12,11 @@ import { HOME, type Home, loadMachine, type MachineConfig, type RepoConfig, role
 import { inbox, intake, isOver, repoOfStory } from "./intake/intake.ts";
 import { issueLocks } from "./intake/lock.ts";
 import type { Millis, StoryId } from "./kernel/fact.ts";
-import { fold } from "./kernel/story.ts";
-import { type Journal, tick, type World } from "./kernel/tick.ts";
+import { fold, type Story } from "./kernel/story.ts";
+import { type Journal, outage, tick, type World } from "./kernel/tick.ts";
 import { type Assignment, folderOf, runs, runsOf } from "./run/runs.ts";
+import { type News, notify, waitsForDev } from "./notify.ts";
+import { ownSecrets } from "./secrets.ts";
 import { fileJournal } from "./store/file-journal.ts";
 import { world } from "./world.ts";
 
@@ -89,8 +91,42 @@ export function passes({ home, exec, now, log, self }: WatchDeps): () => Promise
 	mkdirSync(home, { recursive: true });
 	const journal = journalOf(home);
 	const told = new Set<string>();
+	/** Outages the dev has been told of, and how often telling them something has failed. */
+	const outages = new Set<Millis>();
+	const failures = new Map<string, number>();
 	/** A trouble that lasts is told once, not on every pass. */
 	let before = new Set<string>();
+
+	/** Tells the dev what has begun to wait for them. A story's journal says what they have been told. */
+	async function tellDev(command: string, log: (line: string) => void): Promise<void> {
+		const send = async (key: string, title: string, news: News, record: () => void): Promise<void> => {
+			try {
+				await notify(exec, command, title, news);
+			} catch (error) {
+				log(`notify failed: ${error instanceof Error ? error.message : String(error)}`);
+				const times = (failures.get(key) ?? 0) + 1;
+				failures.set(key, times);
+				if (times < 3) return;
+			}
+			failures.delete(key);
+			record();
+		};
+		const stories: Story[] = [];
+		for (const id of journal.stories()) {
+			try {
+				stories.push(fold(journal.read(id)));
+			} catch {
+				// Told where the story is moved on.
+			}
+		}
+		for (const story of stories) {
+			const news = waitsForDev(story, now());
+			if (news && !story.told.has(news.about)) await send(`${story.id} ${news.about}`, `${story.id} ${story.work?.title ?? ""}`.trim(), news, () => journal.append(story.id, { type: "told", about: news.about, at: now() }));
+		}
+		// Once may be chance.
+		const trouble = outage(stories, now());
+		if (trouble && trouble.times > 1 && !outages.has(trouble.since)) await send(`agents ${trouble.since}`, "Flywheel cannot run agents", { about: "agents", what: "agents", text: trouble.why, url: "" }, () => outages.add(trouble.since));
+	}
 
 	return async () => {
 		const lines = new Set<string>();
@@ -106,12 +142,15 @@ export function passes({ home, exec, now, log, self }: WatchDeps): () => Promise
 			}
 			const machine = loaded.ok;
 			const git = gitWith(exec, machine.bins.git);
-			const w = workspaces(git);
+			const hosts = new Set<string>();
+			const own = ownSecrets(exec, { gh: machine.bins.gh, glab: machine.bins.glab, hosts });
+			const w = workspaces(git, own);
 			const forge = github(githubApi(exec, machine.bins.gh));
 			const locks = issueLocks(git, machineId(home));
 			const configs = await intake({ machine, git, forge, locks, journal, inbox: inbox(home), now, log: tell, told });
+			for (const { members } of configs.values()) for (const { gitlab } of members) if (gitlab !== null) hosts.add(gitlab);
 			const assignment = (id: StoryId): Assignment => assignmentOf(home, id, journal, machine, configs);
-			const real = world({ assignment, w, forge, pullsAt: pullsWith(exec, machine.bins), locks, runs: runs({ home, assignment, w, now, ...(self ? { self } : {}) }) });
+			const real = world({ assignment, w, forge, pullsAt: pullsWith(exec, machine.bins), locks, own, log: tell, runs: runs({ home, assignment, w, now, ...(self ? { self } : {}) }) });
 			const heard: World = {
 				observe: real.observe,
 				perform(story, effect) {
@@ -120,6 +159,7 @@ export function passes({ home, exec, now, log, self }: WatchDeps): () => Promise
 				},
 			};
 			await tick({ journal, world: heard, now, cap: machine.cap, log: tell });
+			if (machine.notify !== null) await tellDev(machine.notify, tell);
 			for (const id of journal.stories()) {
 				const facts = journal.read(id);
 				// The journal stays: it is small, and it is the only record of how the work went.

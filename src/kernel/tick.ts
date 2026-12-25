@@ -1,6 +1,6 @@
-import { decide } from "./decide.ts";
+import { backoff, decide } from "./decide.ts";
 import type { Effect, Fact, Millis, Observation, Pr, Recorded, StoryId } from "./fact.ts";
-import { fold, isNews, lastRun, type Story } from "./story.ts";
+import { diedEarly, fold, isNews, lastRun, type Story } from "./story.ts";
 
 /** The only state Flywheel keeps. One writer: the watch. */
 export interface Journal {
@@ -28,6 +28,42 @@ export interface Deps {
 	/** Agent runs at once, over all stories. */
 	readonly cap: number;
 	readonly log: (line: string) => void;
+}
+
+/** An agent that has been alive this long got through to its model. */
+const ALIVE = 2 * 60_000;
+
+/** Agents that die before they do anything, wherever that happens. `until`: none starts before this. */
+export interface Outage {
+	/** When it began: names it. */
+	readonly since: Millis;
+	readonly until: Millis;
+	readonly why: string;
+	/** Deaths in a row. */
+	readonly times: number;
+	/** An agent has been started since the last death, and may yet show that the trouble is over. */
+	readonly probing: boolean;
+}
+
+/** What keeps every agent on this machine from working, if anything does: they share one login and one plan. */
+export function outage(stories: readonly Story[], now: Millis): Outage | null {
+	const runs = stories.flatMap((story) => story.runs.map((run) => ({ run, story })));
+	/** The last time an agent showed that agents can work. */
+	let proof = 0;
+	for (const { run } of runs) {
+		const { end } = run;
+		if (end?.how === "lost" && end.early) continue;
+		const at = end && end.how !== "lost" ? end.at : run.startedAt + ALIVE;
+		if (at <= (end?.at ?? now)) proof = Math.max(proof, at);
+	}
+	// A story that is not going on would keep the trouble alive with nobody to show that it is over.
+	const goesOn = (story: Story): boolean => story.stop === null && !["merged", "closed"].includes(story.seen.get(story.home)?.state.is ?? "");
+	const deaths = runs.flatMap(({ run: { end }, story }) => (end?.how === "lost" && end.early && end.at > proof && goesOn(story) ? [{ at: end.at, why: end.why, story }] : [])).sort((a, b) => a.at - b.at);
+	const [first, last] = [deaths[0], deaths.at(-1)];
+	if (!first || !last) return null;
+	// Six that die together are one sign, not six.
+	const times = Math.max(...[...new Set(deaths.map(({ story }) => story))].map((id) => deaths.filter(({ story }) => story === id).length));
+	return { since: first.at, until: last.at + backoff(times), why: last.why, times, probing: runs.some(({ run }) => run.end === null && run.startedAt >= last.at) };
 }
 
 const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
@@ -66,6 +102,7 @@ async function advance(deps: Deps, id: StoryId, mayRun: boolean): Promise<boolea
 /** One pass over every story. It keeps nothing in memory between passes, so a restart is just the next pass. */
 export async function tick(deps: Deps): Promise<void> {
 	const wanting: Story[] = [];
+	const all: StoryId[] = [];
 	let live = 0;
 	for (const id of deps.journal.stories()) {
 		try {
@@ -83,14 +120,19 @@ export async function tick(deps: Deps): Promise<void> {
 		}
 		try {
 			if (lastRun(fold(deps.journal.read(id)))?.end === null) live++;
+			all.push(id);
 		} catch {
 			// Unreadable journal: logged above.
 		}
 	}
 	// Work under way goes before new work; then the oldest first.
 	const isNew = (story: Story): number => (story.runs.length === 0 ? 1 : 0);
-	wanting.sort((a, b) => isNew(a) - isNew(b) || a.openedAt - b.openedAt || a.id.localeCompare(b.id));
-	for (const story of wanting.slice(0, Math.max(0, deps.cap - live))) {
+	const trouble = outage(all.map((id) => fold(deps.journal.read(id))), deps.now());
+	// One agent goes ahead to see whether it is over, from a story where none has died if there is one.
+	const room = trouble === null ? deps.cap - live : trouble.probing || deps.now() < trouble.until ? 0 : Math.min(1, deps.cap - live);
+	const died = (story: Story): number => (trouble ? diedEarly(story) : 0);
+	wanting.sort((a, b) => died(a) - died(b) || isNew(a) - isNew(b) || a.openedAt - b.openedAt || a.id.localeCompare(b.id));
+	for (const story of wanting.slice(0, Math.max(0, room))) {
 		try {
 			await advance(deps, story.id, true);
 		} catch (error) {

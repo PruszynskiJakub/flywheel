@@ -14,14 +14,19 @@ interface Pull {
 	state: "open" | "closed";
 	merged: boolean;
 }
-type Remark = { issue: number; id: number; body: string; author_association: string; user: { type: string } };
+type Remark = { issue: number; id: number; body: string; author_association: string; user: { type: string }; at: number };
+type Review = { pr: number; id: number; state: string; body: string; author_association: string; lines: { path: string; line: number; body: string }[] };
 
 const reply = (body: unknown): ExecResult => ({ code: 0, stdout: JSON.stringify(body), stderr: "", timedOut: false });
 const http = (code: number, words: string, errors: string[] = []): ExecResult => ({ code: 1, stdout: JSON.stringify({ message: words, errors: errors.map((message) => ({ message })) }), stderr: `gh: ${words} (HTTP ${code})`, timedOut: false });
 
+/** What `gh auth token` says. No shape that anybody knows. */
+export const OWN_TOKEN = "0a1b2c3d4e5f60718293";
+
 /** Behind `gh api`: issues and PRs in memory, their branches in real bare repos. */
 export class FakeGitHub {
 	readonly comments: Remark[] = [];
+	readonly reviews: Review[] = [];
 	readonly pulls: Pull[] = [];
 	readonly issues = new Map<number, { title: string; state: "open" | "closed"; labels: string[] }>();
 	/** Writes that changed something, in order. */
@@ -40,11 +45,23 @@ export class FakeGitHub {
 	constructor(readonly originOf: (slug: string) => string) {}
 
 	person(body: string, author_association = "OWNER", type = "User", issue = 7): void {
-		this.comments.push({ issue, id: this.comments.length + 1, body, author_association, user: { type } });
+		this.comments.push({ issue, id: this.comments.length + 1, body, author_association, user: { type }, at: Date.now() });
+	}
+	review(pr: number, state: string, body: string, lines: Review["lines"] = [], author_association = "MEMBER"): void {
+		this.reviews.push({ pr, id: this.reviews.length + 1, state, body, author_association, lines });
+	}
+
+	private talk(number: number) {
+		const by = (id: number, body: string, authorAssociation: string, type = "User") => ({ fullDatabaseId: String(id), body, authorAssociation, author: { __typename: type } });
+		return {
+			comments: { nodes: this.comments.filter((c) => c.issue === number).map((c) => ({ ...by(c.id, c.body, c.author_association, c.user.type), createdAt: new Date(c.at).toISOString() })) },
+			...(this.pulls.some((p) => p.number === number) ? { reviews: { nodes: this.reviews.filter((r) => r.pr === number).map((r) => ({ ...by(r.id, r.body, r.author_association), state: r.state, comments: { nodes: r.lines.map((l, i) => ({ ...by(i, l.body, r.author_association), path: l.path, line: l.line, originalLine: l.line })) } })) } } : {}),
+		};
 	}
 
 	exec: Exec = async ({ argv, stdin }) => {
 		if (this.down !== null) return { code: 1, stdout: "", stderr: this.down, timedOut: false };
+		if (argv[1] !== "api") return { code: 0, stdout: `${OWN_TOKEN}\n`, stderr: "", timedOut: false };
 		const args = argv.slice(2);
 		const paged = args.includes("--paginate");
 		const method = args[args.indexOf("--method") + 1] as string;
@@ -100,6 +117,7 @@ export class FakeGitHub {
 	private async write(method: string, path: string, body: Record<string, unknown>): Promise<ExecResult> {
 		const [, owner, name, kind, id, , label] = path.split("/");
 		const slug = `${owner}/${name}`;
+		if (path === "graphql" && (body.query as string).startsWith("query")) return reply({ data: { repository: { issueOrPullRequest: this.talk((body.variables as { number: number }).number) } } });
 		if (path === "graphql") {
 			const pull = this.pulls.find((p) => `PR_${p.number}` === (body.variables as { id: string }).id);
 			if (!pull) return http(404, "Not Found");

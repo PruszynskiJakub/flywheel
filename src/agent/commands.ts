@@ -8,6 +8,7 @@ import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, rena
 import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { Exec } from "../exec.ts";
+import { ownSecrets, secretsIn } from "../secrets.ts";
 import type { Git } from "../git/git.ts";
 import { workspaces } from "../git/workspace.ts";
 import type { Outcome, Revision, RunEnd } from "../kernel/fact.ts";
@@ -52,6 +53,8 @@ const refuse = (command: string, problems: readonly string[], after = USAGE): ne
 	throw new Refusal(`${command} refused.\n\n${problems.map((p, i) => `${i + 1}. ${p}`).join("\n\n")}\n\n${after}`);
 };
 
+const LEAVE_OUT = "It would end up on GitHub. Take the secret out, or show the proof without it, and call this again.";
+
 type Flags = Readonly<Record<string, readonly string[]>>;
 
 function flagsOf(command: string, args: readonly string[], names: readonly string[]): Flags {
@@ -81,7 +84,7 @@ function keep(ctx: RunContext, from: string): string {
 	return relative(home, to);
 }
 
-function evidence(ctx: RunContext, args: readonly string[], cwd: string): string {
+function evidence(ctx: RunContext, args: readonly string[], cwd: string, own: readonly string[]): string {
 	const flags = flagsOf("evidence", args, ["story", "verdict", "proof", "repro", "file"]);
 	const story = Number(one(flags, "story"));
 	const verdict = one(flags, "verdict");
@@ -99,6 +102,9 @@ function evidence(ctx: RunContext, args: readonly string[], cwd: string): string
 		...(files.some((f) => VIDEO.test(f)) && !files.some((f) => IMAGE.test(f)) ? ["a video needs a screenshot with it: the reviewer cannot watch video"] : []),
 	];
 	if (problems.length > 0) refuse("evidence", problems);
+	// Before it is committed: taking a secret out of the history is a lot more work.
+	const holds = [["--proof", proof], ["--repro", one(flags, "repro")], ...files.map((file) => [file, readFileSync(file, "utf8")])].flatMap(([where = "", text = ""]) => secretsIn(text, own).map((kind) => `${where} holds ${kind}`));
+	if (holds.length > 0) refuse("evidence", holds, LEAVE_OUT);
 	const kept = [...new Set(files.map((file) => keep(ctx, file)))];
 	const record: Evidence = { spec: ctx.spec, story, verdict: verdict as Verdict, proof, repro: one(flags, "repro") || null, files: kept };
 	appendFileSync(join(ctx.runDir, RUN.evidence), `${JSON.stringify(record)}\n`);
@@ -125,7 +131,13 @@ export async function agentCommand(argv: readonly string[], deps: CommandDeps): 
 }
 
 async function carryOut(command: string, args: readonly string[], ctx: RunContext, deps: CommandDeps): Promise<string> {
-	const w = workspaces(deps.git);
+	const own = ownSecrets(deps.exec, { hosts: ctx.repos.flatMap((repo) => (repo.gitlab ? [repo.gitlab] : [])) }, deps.env);
+	const w = workspaces(deps.git, own);
+	/** What an agent writes here is posted on the issue. */
+	const clean = async (...texts: readonly string[]): Promise<void> => {
+		const kinds = secretsIn(texts.join("\n"), await own());
+		if (kinds.length > 0) refuse(command, [`the text holds ${kinds.join(" and ")}`], LEAVE_OUT);
+	};
 	const ws = workspaceOf(ctx);
 	/** Commits a file only code writes, and gives the revision that holds it. */
 	const commitOwn = async (file: string, text: string, message: string): Promise<Revision> => {
@@ -134,7 +146,7 @@ async function carryOut(command: string, args: readonly string[], ctx: RunContex
 	};
 	switch (command) {
 		case "evidence":
-			return evidence(ctx, args, deps.cwd);
+			return evidence(ctx, args, deps.cwd, await own());
 		case "friction": {
 			const note = one(flagsOf(command, args, ["note"]), "note") || refuse(command, ["--note is required"]);
 			appendFileSync(join(ctx.runDir, RUN.friction), `${JSON.stringify({ role: ctx.role, note })}\n`);
@@ -142,6 +154,7 @@ async function carryOut(command: string, args: readonly string[], ctx: RunContex
 		}
 		case "ask": {
 			const question = one(flagsOf(command, args, ["question"]), "question") || refuse(command, ["--question is required"]);
+			await clean(question);
 			end(ctx, { how: "asked", question });
 			return "Question recorded; Flywheel passes it to the dev. Stop now and do nothing else. This session resumes with the answer.";
 		}
@@ -154,6 +167,7 @@ async function carryOut(command: string, args: readonly string[], ctx: RunContex
 				...(next ? [] : ['--next is required: the next action for whoever continues ("none" when done)']),
 			];
 			if (wrong.length > 0) refuse(command, wrong);
+			await clean(summary, next);
 			const problems = await finishProblems(ctx, outcome as Outcome, { exec: deps.exec, w });
 			if (problems.length > 0) refuse(command, problems, "Fix these, then call finish again. If you cannot, finish with --outcome blocked.");
 			const revision = await commitOwn("handoffs.md", renderHandoff(ctx, outcome as Outcome, summary, next), "flywheel: handoff");
@@ -162,13 +176,15 @@ async function carryOut(command: string, args: readonly string[], ctx: RunContex
 		}
 		default: {
 			const earlier = earlierRounds(ctx);
-			const parsed = parseSubmission(await deps.stdin(), openAfter(earlier).map((f) => f.id), ctx.repos.map((r) => r.name));
+			const said = await deps.stdin();
+			await clean(said);
+			const parsed = parseSubmission(said, openAfter(earlier, ctx.wishes).map((f) => f.id), ctx.repos.map((r) => r.name));
 			if ("problems" in parsed) return refuse(command, parsed.problems, `Send one JSON object on stdin, shaped like this:\n${SHAPE}`);
 			const round = toRound(parsed.ok, earlier, ctx.run, await w.revision(ws));
 			const rounds = [...earlier, round];
-			const revision = await commitOwn("review.md", renderReview(rounds), `flywheel: review round ${rounds.length}`);
+			const revision = await commitOwn("review.md", renderReview(rounds, ctx.wishes), `flywheel: review round ${rounds.length}`);
 			writeJson(join(ctx.runDir, RUN.review), round);
-			end(ctx, { how: "reviewed", open: toKernel(openAfter(rounds)), revision });
+			end(ctx, { how: "reviewed", open: toKernel(openAfter(rounds, ctx.wishes)), revision });
 			return `review recorded for ${showHeads(round.revision)}: ${round.findings.length} new, ${round.findings.filter((f) => f.blocking).length} blocking. Flywheel decides the verdict. Stop now.`;
 		}
 	}

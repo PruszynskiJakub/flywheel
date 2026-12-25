@@ -22,6 +22,7 @@ export const banner = (words: string): ExecResult => ({ code: 1, stdout: "", std
 export class FakeGitLab {
 	readonly merges: Merge[] = [];
 	readonly writes: string[] = [];
+	readonly notes: string[] = [];
 	readonly hosts = new Set<string>();
 	/** What glab says in its banner instead of an answer. */
 	down: string | null = null;
@@ -35,6 +36,7 @@ export class FakeGitLab {
 
 	exec: Exec = async ({ argv, stdin }) => {
 		if (this.down !== null) return banner(this.down);
+		if (argv[1] !== "api") return { code: 1, stdout: "", stderr: "not found", timedOut: false };
 		this.hosts.add(argv[argv.indexOf("--hostname") + 1] as string);
 		const at = argv.indexOf("--method");
 		const method = argv[at + 1];
@@ -42,6 +44,8 @@ export class FakeGitLab {
 		const body = JSON.parse(stdin ?? "{}") as Record<string, string>;
 		if (path === "graphql") return reply({ data: { project: { userPermissions: { pushCode: this.may, createMergeRequestIn: this.may } } } });
 		const [, project = "", kind, id, more] = path.split("/");
+		if (more === "notes") return reply(this.notes.map((body, i) => ({ id: i + 1, body, system: false, author: { id: 5 } })).reverse());
+		if (kind === "members") return this.may ? reply({ access_level: 30 }) : http(404, "404 Not found");
 		const repo = decodeURIComponent(project);
 		if (kind === "pipelines") return reply(this.jobs);
 		if (kind === "repository") return this.parents.has(more as string) ? reply({ parent_ids: this.parents.get(more as string) }) : http(404, "404 Commit Not Found");

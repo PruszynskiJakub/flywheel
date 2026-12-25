@@ -40,6 +40,8 @@ the machine's cap: work under way goes first, then the oldest. Nothing is kept i
 | `src/exec.ts` | Running a command to its end | built |
 | `src/git/` | Workspaces, revisions, base merges, pushes | built |
 | `src/forge/` | Issues on GitHub over `gh`, PRs there or on a GitLab over `glab`, and the texts people read there | built |
+| `src/secrets.ts` | Tokens in what is about to leave the machine | built |
+| `src/notify.ts` | Telling the dev that something waits for them | built |
 | `src/wall.ts` | The client wall: what a member repo must not learn. Asked by git's push and by the forge | built |
 | `src/world.ts` | Agents, git and the forges put together: what the kernel sees and does | built |
 | `src/run/` | Starting, watching and ending agents; the briefing; the Claude Code harness | built |
@@ -80,6 +82,31 @@ The `started/` folder decides who runs: whoever makes it is the agent, and a sec
 An agent gets the environment without the watch's credentials, and only the MCP servers its repos set up. It
 does load the dev's own Claude Code plugins and settings. The guard is a rule, not a sandbox.
 
+The repos' rule files are read from the base branch and copied to `rules/`, so a story is not judged by rules it
+changed itself. `finish` refuses `ready` when a protected file has changed, however that came about.
+
+An agent that dies before it used a tool costs no retry, and holds back all others on the machine until one gets
+through ([record 11](adr/0011-agents-that-cannot-work-are-unreachable.md)).
+
+## Secrets
+
+Every push looks through all new commits, and every PR text and comment is looked through as well: for the shapes of
+common tokens, and for the tokens of `gh`, `glab` and the environment. `evidence`, `ask`, `finish` and `review` ask the
+same first. A push or a PR text with a secret is refused; in a comment the secret is taken out. What it cannot see:
+pictures and other binary files, a login kept elsewhere that has no known shape, and what an agent sends out itself.
+
+## Telling the dev
+
+`notify` in `~/.flywheel/config.yaml` is a command for `sh`. It runs when a story starts to wait for the dev (a question,
+a stop, a PR to merge) and when agents cannot work. It finds what happened in `$FLYWHEEL_WHAT`, `$FLYWHEEL_TITLE`,
+`$FLYWHEEL_TEXT` and `$FLYWHEEL_URL`. On a Mac, for example:
+
+```yaml
+notify: osascript -e 'display notification (system attribute "FLYWHEEL_TEXT") with title (system attribute "FLYWHEEL_TITLE")'
+```
+
+The journal says what the dev has been told, so a restart repeats nothing. A command that fails is tried three times.
+
 ## On GitHub
 
 - Flywheel posts as the dev. A hidden mark in each comment names the effect and the story, which tells the two
@@ -96,8 +123,11 @@ does load the dev's own Claude Code plugins and settings. The guard is a rule, n
 - The issue, branch and spec version are written in the journal when the story opens. Configs are read again on
   every pass, so a changed check or model counts from the next run.
 - `flywheel run` on a stopped story goes on with it. A spec that changed since is taken, and proof for the old one
-  no longer counts.
-- Closing the issue ends the story. The spec branch goes only once its spec is merged.
+  no longer counts. A builder always works on it before anything ships.
+- To ask for a change, request changes on the PR, or start a comment with `Flywheel:` there or on the issue. A builder
+  gets it when the run under way has ended, and a reviewer has to confirm it ([record 10](adr/0010-the-devs-word-goes-first.md)).
+- `flywheel stop` ends a story's agent on the next pass, and `flywheel run` goes on with it.
+- Closing the issue ends the story, and its agent with it. The spec branch goes only once its spec is merged.
 - An issue has one story at a time; `owner/name#42~2` is its second. A lock on origin keeps other machines away.
 - The MVP uses the same home folder, watch lock and issue locks, so the two never work side by side.
 

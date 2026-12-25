@@ -41,6 +41,8 @@ From round 2, the first message names the commit the last round reviewed and the
 2. Then review what changed since the last reviewed commit, and what that change could break.
 3. If a failure that was fixed came back, say why.
 
+A finding whose id starts with `D` is a change the dev asked for; the first message quotes it. It counts as part of the spec. Mark it `fixed` only when you have seen that it is done, and `withdrawn` only when the dev took it back.
+
 A non-blocking finding the builder chose to leave stays open as non-blocking. Do not raise its severity because it was left.
 
 Your job is a change that can merge, not a perfect one. Each round should leave fewer blocking findings than the last. When the attempt history shows the same finding coming back, ask whether it is still a proven defect, whether your fix was concrete enough to do in one go, and whether a smaller fix would settle it.
