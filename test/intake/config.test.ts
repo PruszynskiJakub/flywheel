@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { parseMachine, parseRepo, rolesOf } from "../../src/intake/config.ts";
+import { type Member, originFor, parseMachine, parseRepo, rolesOf } from "../../src/intake/config.ts";
 import type { Checked } from "../../src/intake/shape.ts";
-import { checkSpec, storiesOf } from "../../src/intake/spec.ts";
+import { checkSpec, plansOf, storiesOf } from "../../src/intake/spec.ts";
 import { SPEC } from "./fixture.ts";
 
 const good = <T>(checked: Checked<T>): T => {
@@ -27,10 +27,28 @@ describe("a repo's config", () => {
 		const config = good(parseRepo("roles: { builder: opus, reviewer: [sonnet, opus] }\nweb: true"));
 		expect(config).toMatchObject({ label: "flywheel", base: "main", roles: { builder: ["opus"], reviewer: ["sonnet", "opus"] }, ci: true, limits: { retries: 2 }, ports: { base: 3000, step: 10 } });
 	});
-	test("says what is wrong, and refuses a home with members", () => {
-		const said = wrong(parseRepo("limits: { retries: -1, speed: 3 }\nci: maybe\nmembers: [{ name: api }]"));
-		for (const part of ["roles.builder", "roles.reviewer", "limits.retries", '"speed"', "ci must be", "members"]) expect(said).toContain(part);
+	test("says what is wrong", () => {
+		const said = wrong(parseRepo("limits: { retries: -1, speed: 3 }\nci: maybe\nmembers: [{ name: home, repo: x }, { name: a, repo: b/c, reference: 1 }, { name: a, repo: B/C }]"));
+		for (const part of ["roles.builder", "roles.reviewer", "limits.retries", '"speed"', "ci must be", "members[0].name must", "members[0].repo must", "members[1].reference must", "same name twice", "same repo twice"]) expect(said).toContain(part);
 		expect(good(parseRepo("roles: { builder: a, reviewer: a }\nmembers: []\nlimits: { retries: 0 }")).limits.retries).toBe(0);
+	});
+	test("members, as written for the MVP", () => {
+		const { members } = good(parseRepo("roles: { builder: a, reviewer: a }\nmembers:\n  - { name: app, repo: a/app, web: true, checks: [x] }\n  - { name: guide, repo: a/guide, reference: true, remote: /x }"));
+		expect(members).toEqual([
+			{ name: "app", slug: "a/app", origin: null, base: "main", reference: false, checks: ["x"], ci: true },
+			{ name: "guide", slug: "a/guide", origin: "/x", base: "main", reference: true, checks: [], ci: true },
+		]);
+	});
+	test("a home with members waits for no CI unless it says so", () => {
+		const ci = (more: string) => good(parseRepo(`roles: { builder: a, reviewer: a }\n${more}`)).ci;
+		const members = "members: [{ name: app, repo: a/app }]";
+		expect([ci(""), ci("ci: false"), ci(members), ci(`${members}\nci: true`)]).toEqual([true, false, false, true]);
+	});
+	test("a member lives where the home lives", () => {
+		expect(originFor("git@github.com:Me/home.git", "me/home", "a/b")).toBe("git@github.com:a/b.git");
+		expect(originFor("ssh://git@work/me/home", "me/home", "a/b")).toBe("ssh://git@work/a/b");
+		expect(originFor("https://github.com/me/home/", "me/home", "a/b")).toBe("https://github.com/a/b/");
+		for (const odd of ["/some/folder", "git@github.com:notme/home.git", "git@github.com:me/home-two.git"]) expect(originFor(odd, "me/home", "a/b")).toBeNull();
 	});
 	test("the reviewer is another executor when there is one", () => {
 		const executor = (model: string) => ({ harness: "claude", model, effort: "low" }) as const;
@@ -46,11 +64,35 @@ describe("a repo's config", () => {
 
 describe("the spec check", () => {
 	test("a good one gives its stories", () => {
-		expect(good(checkSpec(SPEC))).toEqual([{ number: 1, text: "As a user I can log in." }]);
+		expect(good(checkSpec(SPEC))).toEqual({ stories: [{ number: 1, text: "As a user I can log in." }], repos: [], order: [] });
 	});
 	test("says everything that is missing", () => {
 		const said = wrong(checkSpec("# X\n\n## User Stories\n\n1. a\n3. b\n\n## Testing Decisions\n\nUnit tests.\n\n## Open unknowns\n\n- Which colour?\n"));
 		for (const part of ["`## Solution` is missing", "found 1, 3", "seam", "`Open unknowns` must be empty"]) expect(said).toContain(part);
+	});
+	const member = (name: string, reference = false): Member => ({ name, slug: `a/${name}`, origin: "", base: "main", reference, checks: [], ci: name !== "app" });
+	const members = [member("app"), member("api"), member("guide", true)];
+	const withRepos = (repos: string) => checkSpec(`${SPEC}\n## Repos\n\n${repos}\n`, members);
+	test("a home with members says what the story does with each repo", () => {
+		// The way the MVP's specs have it: no blank line before the order.
+		const spec = good(withRepos("- `app`: changes\n- `api`: changes\n- `guide`: reads\nMerge order: `api`, `app`"));
+		expect(spec).toMatchObject({ repos: [{ name: "app", access: "changes" }, { name: "api", access: "changes" }, { name: "guide", access: "reads" }], order: ["api", "app"] });
+		expect(plansOf(spec, members, false)).toEqual([
+			{ name: "api", access: "changes", after: [], ci: true },
+			{ name: "app", access: "changes", after: [], ci: false },
+			{ name: "guide", access: "reads", after: [], ci: false },
+			{ name: "home", access: "changes", after: ["api", "app"], ci: false },
+		]);
+		expect(good(withRepos("* api: Changes.\n* home: changes\n**Merge order:** api"))).toMatchObject({ repos: [{ name: "api", access: "changes" }], order: ["api"] });
+		expect(good(withRepos("- api: changes\n- app: changes\nMerge order: app → api")).order).toEqual(["app", "api"]);
+		expect(good(withRepos("- api: changes\n- app: changes")).order).toEqual([]);
+	});
+	test("and is told what is wrong with that", () => {
+		expect(wrong(checkSpec(SPEC, members))).toContain("`## Repos` is missing. It says what the story does with each repo (`app`, `api`, `guide`), such as");
+		const said = wrong(withRepos("- `web`: changes\n- `guide`: changes\n- `app`: maybe\n- `api`: reads\n- `api`: reads"));
+		for (const part of ["names `web`, which is not a member", "`guide` is a reference", "say `changes` or `reads` for `app`", "lists `api` twice"]) expect(said).toContain(part);
+		expect(wrong(withRepos("- `api`: reads"))).toContain("no repo that the story changes");
+		expect(wrong(withRepos("- `api`: changes\n- `app`: changes\nMerge order: `api`"))).toContain("name each repo that changes once: `api`, `app`");
 	});
 	test("empty unknowns come in many forms; a heading in a code block is no section", () => {
 		for (const none of ["", "None.", "- n/a", "<!-- nothing\nyet -->", "-"]) expect(wrong(checkSpec(SPEC.replace("None.", none)))).toBe("");

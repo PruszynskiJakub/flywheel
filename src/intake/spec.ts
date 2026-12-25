@@ -1,4 +1,6 @@
 import type { UserStory } from "../run/context.ts";
+import type { RepoName, RepoPlan } from "../kernel/fact.ts";
+import { HOME, type Member } from "./config.ts";
 import type { Checked } from "./shape.ts";
 
 export const SPEC_BRANCH = "spec/";
@@ -44,8 +46,59 @@ export function storiesOf(section: string): UserStory[] {
 	return out;
 }
 
-/** Whether work may start on this spec: its user stories, or everything that is wrong with it. */
-export function checkSpec(text: string): Checked<readonly UserStory[]> {
+/** The other repos of a story, and the order in which people merge their PRs. */
+export interface Uses {
+	readonly repos: readonly { readonly name: RepoName; readonly access: RepoPlan["access"] }[];
+	readonly order: readonly RepoName[];
+}
+
+const REPOS = `such as:\n\n  \`\`\`\n  - \`api\`: changes\n  - \`guide\`: reads\n  Merge order: \`api\`, \`app\`\n  \`\`\`\n\n  `;
+
+/** `Repos`: a line for each repo, and when the order matters one line for that. */
+function usesOf(section: string | undefined, members: readonly Member[]): { readonly uses: Uses; readonly problems: readonly string[] } {
+	const known = members.map((member) => `\`${member.name}\``).join(", ");
+	const none = { repos: [], order: [] };
+	if (section === undefined) return { uses: none, problems: [`The section \`## Repos\` is missing. It says what the story does with each repo (${known}), ${REPOS}`.trim()] };
+	const problems: string[] = [];
+	const repos: { name: RepoName; access: RepoPlan["access"] }[] = [];
+	let order: string[] = [];
+	for (const line of section.split("\n")) {
+		const item = /^\s*[-*]\s+`?([\w-]+)`?\s*:\s*(.*?)\.?\s*$/.exec(line);
+		const merge = /^\s*(?:[-*]\s+)?\**merge order\**\s*:\**\s*(.+)$/i.exec(line);
+		if (merge) order = (merge[1] as string).split(/,|→|->|\bthen\b/).map((name) => name.replace(/[`.*\s]/g, "")).filter(Boolean);
+		else if (item) {
+			const [name, what] = [item[1] as string, (item[2] as string).toLowerCase()];
+			// The home always changes: the spec itself goes there.
+			if (name === HOME) continue;
+			const member = members.find((m) => m.name === name);
+			const access = /^(changes|reads)\b/.exec(what)?.[1] as RepoPlan["access"] | undefined;
+			if (!member) problems.push(`\`Repos\` names \`${name}\`, which is not a member of this home (${known}).`);
+			else if (!access) problems.push(`\`Repos\` must say \`changes\` or \`reads\` for \`${name}\`.`);
+			else if (member.reference && access === "changes") problems.push(`\`${name}\` is a reference: a story can only read it.`);
+			else if (repos.some((repo) => repo.name === name)) problems.push(`\`Repos\` lists \`${name}\` twice.`);
+			else repos.push({ name, access });
+		}
+	}
+	const changed = repos.filter((repo) => repo.access === "changes").map((repo) => repo.name);
+	if (changed.length === 0 && problems.length === 0) problems.push(`\`Repos\` has no repo that the story changes, ${REPOS}`.trim());
+	if (order.length > 0 && problems.length === 0 && [...order].sort().join() !== [...changed].sort().join()) problems.push(`The merge order must name each repo that changes once: ${changed.map((name) => `\`${name}\``).join(", ")}.`);
+	return { uses: { repos, order }, problems };
+}
+
+/** A story's repos: those that change in merge order, those it reads, and the home, whose PR waits for the others. */
+export function plansOf({ repos, order }: Uses, members: readonly Member[], homeCi: boolean): RepoPlan[] {
+	const changed = repos.filter((repo) => repo.access === "changes").map((repo) => repo.name);
+	const sorted = order.length > 0 ? order : changed;
+	const ciOf = (name: RepoName): boolean => members.find((member) => member.name === name)?.ci ?? true;
+	return [
+		...sorted.map((name): RepoPlan => ({ name, access: "changes", after: [], ci: ciOf(name) })),
+		...repos.filter((repo) => repo.access === "reads").map(({ name }): RepoPlan => ({ name, access: "reads", after: [], ci: false })),
+		{ name: HOME, access: "changes", after: sorted, ci: homeCi },
+	];
+}
+
+/** Whether work may start on this spec: what it asks for, or everything that is wrong with it. */
+export function checkSpec(text: string, members: readonly Member[] = []): Checked<Uses & { readonly stories: readonly UserStory[] }> {
 	const sections = sectionsOf(text);
 	const problems = SECTIONS.filter((name) => !sections.has(name.toLowerCase())).map((name) => `The section \`## ${name}\` is missing.`);
 	const has = (name: string, test: (body: string) => string | null): void => {
@@ -63,5 +116,7 @@ export function checkSpec(text: string): Checked<readonly UserStory[]> {
 		if (isEmpty(body)) return "`Testing Decisions` is empty.";
 		return /seam/i.test(body) ? null : "`Testing Decisions` must name the seams that are tested (the word “seam” is not there).";
 	});
-	return problems.length > 0 ? { problems } : { ok: stories };
+	const { uses, problems: wrong } = members.length === 0 ? { uses: { repos: [], order: [] }, problems: [] } : usesOf(sections.get("repos"), members);
+	problems.push(...wrong);
+	return problems.length > 0 ? { problems } : { ok: { stories, ...uses } };
 }

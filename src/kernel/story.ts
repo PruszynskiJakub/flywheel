@@ -91,7 +91,7 @@ function apply(story: Story, fact: Recorded): Story {
 			return { ...base, pending: null, stop: { reason: fact.reason, at }, stops: story.stops + 1 };
 		}
 		case "resumed":
-			return { ...story, pending: null, stop: null, resumedAt: at, limits: fact.limits ?? story.limits, work: fact.work ?? story.work };
+			return { ...story, pending: null, stop: null, resumedAt: at, limits: fact.limits ?? story.limits, repos: fact.repos ?? story.repos, work: fact.work ?? story.work };
 	}
 }
 

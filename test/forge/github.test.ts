@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { ExecRequest } from "../../src/exec.ts";
 import { githubApi } from "../../src/forge/api.ts";
 import { ciOf, github, type RawCheck } from "../../src/forge/github.ts";
-import { absoluteLinks, homeBody, lastRound, splitTitle } from "../../src/forge/text.ts";
+import { absoluteLinks, homeBody, lastRound, memberBody, splitTitle } from "../../src/forge/text.ts";
 import { Unreachable } from "../../src/kernel/tick.ts";
 import { FakeGitHub } from "./fake-github.ts";
 
@@ -69,11 +69,22 @@ test("a comment is posted once, and one too long for GitHub is cut", async () =>
 	await forge.say("a/b", 1, "<!-- m -->", "again");
 	expect(fake.comments).toHaveLength(1);
 	expect(fake.comments[0]?.body.length).toBeLessThan(65_536);
-	expect(fake.comments[0]?.body).toEndWith("on the branch._");
+	expect(fake.comments[0]?.body).toEndWith("too long for GitHub._");
+});
+
+test("a PR text that gives the home away is not sent", async () => {
+	const fake = new FakeGitHub(() => "");
+	const forge = github(githubApi(fake.exec));
+	const target = { slug: "acme/api", wall: { slug: "me/acme-home", issue: 7 } };
+	const proposal = { branch: "b", base: "main", title: "Log in", body: "Fine" };
+	expect(String(await forge.propose(target, { ...proposal, title: "Log in (#7)" }).catch(String))).toContain("names the home's issue, #7");
+	expect(String(await forge.propose(target, { ...proposal, body: "See me/acme-home" }).catch(String))).toContain("names the home, me/acme-home");
+	expect(String(await forge.ready(target, 1, "In .agents/specs").catch(String))).toContain(".agents/");
+	expect(fake.writes).toEqual([]);
 });
 
 describe("texts", () => {
-	const base = { repo: "acme/home", issue: { repo: "acme/home", number: 7, url: "" }, sha: "abcdef123456", specDir: ".agents/specs/1-x", text: "# Login\n\n## Summary\n![after](evidence/a.png)", stories: [{ number: 1, text: "I log in" }, { number: 2, text: "I log out" }], book: new Map([[1, { spec: null, story: 1, verdict: "pass", proof: "p", repro: null, files: [".agents/specs/1-x/evidence/a.png"] } as const]]), open: [], rounds: 1, ci: "green" } as const;
+	const base = { repo: "acme/home", issue: { repo: "acme/home", number: 7, url: "" }, sha: "abcdef123456", specDir: ".agents/specs/1-x", text: "# Login\n\n## Summary\n![after](evidence/a.png)", stories: [{ number: 1, text: "I log in" }, { number: 2, text: "I log out" }], book: new Map([[1, { spec: null, story: 1, verdict: "pass", proof: "p", repro: null, files: [".agents/specs/1-x/evidence/a.png"] } as const]]), open: [], rounds: 1, ci: "green", first: [], ordered: false } as const;
 
 	test("the home PR", () => {
 		const body = homeBody(base);
@@ -86,6 +97,16 @@ describe("texts", () => {
 		expect(draft).toContain("- [ ] 1. I log in **pass**");
 		expect(draft).toContain("> Not ready to merge yet");
 		expect(draft).toContain("Not reviewed by Flywheel");
+	});
+
+	test("a hub's PRs name each other, and the home's says when it can merge", () => {
+		const [api, app] = [{ slug: "acme/api", url: "u/1", merged: true }, { slug: "acme/app", url: null, merged: false }];
+		const waits = homeBody({ ...base, ci: "not needed", first: [api, app], ordered: true });
+		expect(waits).toContain("Merge these first, in this order. Flywheel marks this PR ready when they have merged.\n\n- acme/api: u/1 (merged)\n- acme/app: not opened yet\n");
+		expect(waits).toEndWith("Reviewed by Flywheel in 1 round.\n");
+		expect(homeBody({ ...base, first: [api], ordered: false })).toContain("These have merged");
+		expect(memberBody("text", [app], ["acme/api"])).toBe("text\n");
+		expect(memberBody("text", [api], ["acme/api", "acme/app"])).toBe("text\n\n---\n\n**Related:**\n\n- acme/api: u/1 (merged)\n\n**Merge order:** acme/api → acme/app\n");
 	});
 
 	test("links", () => {

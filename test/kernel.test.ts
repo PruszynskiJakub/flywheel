@@ -235,7 +235,7 @@ describe("landing", () => {
 		const sim = new Sim(ONE_REPO);
 		sim.ci = () => "none";
 		await sim.pass(20);
-		expect(sim.story.stop?.reason).toBe("no CI showed up on the home PR in 10 minutes");
+		expect(sim.story.stop?.reason).toStartWith("no CI showed up on the home PR in 10 minutes; if this repo has none");
 		sim.record({ type: "resumed" });
 		Object.assign(sim.prs.get("home")?.open ?? {}, { ci: "green" });
 		await sim.pass(4);

@@ -39,7 +39,8 @@ the machine's cap: work under way goes first, then the oldest. Nothing is kept i
 | `src/store/` | The journal on disk | built |
 | `src/exec.ts` | Running a command to its end | built |
 | `src/git/` | Workspaces, revisions, base merges, pushes | built |
-| `src/forge/` | Issues and PRs on GitHub over `gh`, and the texts people read there; later `glab`; the client wall | built |
+| `src/forge/` | Issues and PRs on GitHub over `gh`, and the texts people read there; later `glab` | built |
+| `src/wall.ts` | The client wall: what a member repo must not learn. Asked by git's push and by the forge | built |
 | `src/world.ts` | Agents, git and GitHub put together: what the kernel sees and does | built |
 | `src/run/` | Starting, watching and ending agents; the briefing; the Claude Code harness | built |
 | `src/agent/` | The agent's commands, the finish gate, the review ledger, the guard | built |
@@ -64,8 +65,9 @@ Each step ends with something that can be shown to work.
 5. **Intake and CLI.** Done: `flywheel watch` took a labelled issue on a real repo to a merged PR, with real
    agents and a review finding fixed on the way. `run`, `status`, `logs`, `doctor`. Not there yet: `repo add` with its
    setup PR, and `status --stats`.
-6. **Hub.** The client wall and member forges, live on the seedling repos. No kernel change expected; if one
-   is needed, record 5 was wrong.
+6. **Hub.** Done: a story changed the API and the app of the seedling repos, and three PRs merged, with real agents.
+   The kernel's rules did not change. One fact grew: going on after a stop takes over what the configs now say about
+   each repo's CI. GitLab is not there yet.
 7. **Readers.** Tracing, dashboard and the reviewer evals from their branches, over the journal.
 
 ## A run's folder
@@ -83,7 +85,6 @@ does load the dev's own Claude Code plugins and settings. The guard is a rule, n
   apart and keeps a comment from being posted twice.
 - An answer counts only from someone with a role in the repo (owner, member or collaborator), never from a bot.
 - Trouble while looking at a PR is recorded as something seen, so it holds up nothing else.
-- Until the hub step brings the client wall, a home that lists members is refused.
 
 ## From issue to story
 
@@ -98,6 +99,33 @@ does load the dev's own Claude Code plugins and settings. The guard is a rule, n
 - Closing the issue ends the story. The spec branch goes only once its spec is merged.
 - An issue has one story at a time; `owner/name#42~2` is its second. A lock on origin keeps other machines away.
 - The MVP uses the same home folder, watch lock and issue locks, so the two never work side by side.
+
+## A hub
+
+A home whose config lists `members` is a hub. No code asks whether a story is in one: its journal lists its repos,
+and that is the only difference.
+
+- The spec's `Repos` section says which members change, which are only read, and the merge order. Flywheel clones a
+  member itself, under `clones/`, before the first run that needs it. A member lives on the home's host unless its
+  `remote` says otherwise.
+- All members' PRs are marked ready as soon as they are green. The merge order is told, not enforced. The home's PR
+  is marked ready when they have merged, and its merge ends the story.
+- A member whose PR has merged is only read from then on. A conflict or red CI in another starts one repair for all
+  that is blocked.
+- A home with members waits for no CI on its own PR, unless its config says `ci: true`.
+- A changed spec may not change the list of repos of a story under way.
+
+**The client wall.** Nothing that goes to a member may name the home, its issue or `.agents/`. Every push looks at all
+new commits (messages, file names, added lines), and every PR text is looked at before it is sent. `finish` asks the
+same questions first, so that the agent fixes it. What it cannot see:
+
+- the branch name, which holds the issue's number and the spec's short name;
+- pictures and other binary files;
+- a bare `#7` in code, and a home whose name is one plain word (`doctor` says so);
+- a text that gives the home away in other words. The reviewer is asked to look for that.
+
+Not there yet, though the vision has it: a member's screenshots and final review on its own PR, a team that marks
+its PRs ready itself, GitLab, and shared resources that one run at a time may hold.
 
 ## Checks
 

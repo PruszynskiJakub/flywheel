@@ -18,6 +18,17 @@ export interface BodyInput {
 	readonly rounds: number;
 	/** `waiting`: a draft until CI is green. */
 	readonly ci: "waiting" | "green" | "not needed";
+	/** The PRs that have to merge before this one, in the order to merge them. */
+	readonly first: readonly Sibling[];
+	readonly ordered: boolean;
+}
+
+/** Another PR of the same story. */
+export interface Sibling {
+	readonly slug: Slug;
+	/** Null while it is not opened yet. */
+	readonly url: string | null;
+	readonly merged: boolean;
 }
 
 const flat = (text: string): string => text.replace(/\s+/g, " ").trim();
@@ -71,14 +82,34 @@ function storyLine({ repo, sha, book, ci }: BodyInput, { number, text }: UserSto
 	return `- [${passed && ci !== "waiting" ? "x" : " "}] ${number}. ${story.length > 120 ? `${story.slice(0, 119)}…` : story} **${verdict}**${files ? ` ${files}` : ""}`;
 }
 
+const listed = ({ slug, url, merged }: Sibling): string => `- ${slug}: ${url ?? "not opened yet"}${merged ? " (merged)" : ""}`;
+
+/** What a member's PR says: the builder's text for it and the PRs it belongs with. Nothing about the home, or Flywheel. */
+export function memberBody(text: string, related: readonly Sibling[], order: readonly Slug[]): string {
+	const known = related.filter((sibling) => sibling.url !== null);
+	return [
+		text,
+		...(known.length > 0 ? ["", "---", "", "**Related:**", "", ...known.map(listed)] : []),
+		...(order.length > 1 ? ["", `**Merge order:** ${order.join(" → ")}`] : []),
+		"",
+	].join("\n");
+}
+
+function firstLines({ first, ordered }: BodyInput): string[] {
+	if (first.length === 0) return [];
+	const how = first.every((sibling) => sibling.merged) ? "These have merged, so this one can too:" : `Merge these first${ordered && first.length > 1 ? ", in this order" : ""}. Flywheel marks this PR ready when they have merged.`;
+	return ["## The other PRs", "", how, "", ...first.map(listed), ""];
+}
+
 export function homeBody(input: BodyInput): string {
 	const { issue, repo, sha, stories, book, open, rounds, ci } = input;
 	const passed = stories.filter(({ number }) => book.get(number)?.verdict === "pass").length;
 	const reviewed = rounds === 0 ? "Not reviewed by Flywheel: the builder sent it as ready-fast." : `Reviewed by Flywheel in ${rounds} round${rounds === 1 ? "" : "s"}.`;
-	const checks = { waiting: `Waiting for CI on \`${short(sha)}\`.`, green: `CI is green on \`${short(sha)}\`.`, "not needed": "This repo needs no CI." }[ci];
+	const checks = { waiting: `Waiting for CI on \`${short(sha)}\`.`, green: `CI is green on \`${short(sha)}\`.`, "not needed": "" }[ci];
 	return [
 		...(issue ? [`Closes ${issue.repo === repo ? "" : issue.repo}#${issue.number}`, ""] : []),
 		...(ci === "waiting" ? ["> Not ready to merge yet: Flywheel is waiting for CI, and updates this text when it is green.", ""] : []),
+		...firstLines(input),
 		absoluteLinks(splitTitle(input.text).rest, repo, sha, input.specDir),
 		"",
 		`<details><summary>Evidence: ${passed} of ${stories.length} stories pass</summary>`,
@@ -90,7 +121,7 @@ export function homeBody(input: BodyInput): string {
 		...(open.length > 0
 			? [`<details><summary>Open non-blocking findings: ${open.length}</summary>`, "", ...open.map((f) => `- **${f.id}** \`${f.file}${f.line === null ? "" : `:${f.line}`}\`: ${[f.evidence, f.consequence, f.fix].map(flat).filter(Boolean).join(" → ")}`), "", "</details>", ""]
 			: []),
-		`${reviewed} ${checks}`,
+		`${reviewed} ${checks}`.trim(),
 		"",
 	].join("\n");
 }

@@ -57,8 +57,8 @@ test.concurrent("a hub: work in a member, with its own PR text", async () => {
 	const sim = await start(
 		HUB,
 		`case $run in
-*builder) echo more >> ../api/app.txt; git -C ../api commit -qam api; ${BUILD} > "$FLYWHEEL_RUN_DIR/refusal"
-	for repo in api app; do echo "# Log in" > $spec/pr-$repo.md; done; commit prs; fw finish --outcome ready --summary done --next none;;
+*builder) echo more >> ../api/app.txt; git -C ../api commit -qam api; echo more >> ../app/app.txt; ${BUILD} > "$FLYWHEEL_RUN_DIR/refusal"
+	for repo in api app; do echo "# Log in" > $spec/pr-$repo.md; done; commit prs; git -C ../app commit -qam app; fw finish --outcome ready --summary done --next none;;
 *) ${APPROVE};;
 esac`,
 	);

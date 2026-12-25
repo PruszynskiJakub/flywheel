@@ -6,17 +6,14 @@ import type { github, Issue, Slug } from "../forge/github.ts";
 import { rejectedText } from "../forge/text.ts";
 import type { Git } from "../git/git.ts";
 import { decide } from "../kernel/decide.ts";
-import type { Fact, Millis, StoryId, Work } from "../kernel/fact.ts";
+import type { Fact, Millis, RepoPlan, StoryId, Work } from "../kernel/fact.ts";
 import { fold, type Story } from "../kernel/story.ts";
 import type { Journal } from "../kernel/tick.ts";
 import { writeJson } from "../run/context.ts";
-import { type Home, loadRepo, type MachineConfig, type RepoConfig } from "./config.ts";
+import { HOME, type Home, loadRepo, type MachineConfig, type RepoConfig } from "./config.ts";
 import type { issueLocks } from "./lock.ts";
 import type { Checked } from "./shape.ts";
-import { checkSpec, SPEC_BRANCH, SPECS } from "./spec.ts";
-
-/** The one repo of a story that has no members. */
-export const HOME = "home";
+import { checkSpec, plansOf, SPEC_BRANCH, SPECS } from "./spec.ts";
 
 /** `owner/name#42`, and `owner/name#42~2` when the issue is worked on again after its first story is over. */
 const idOf = (repo: Slug, issue: number, time: number): StoryId => `${repo}#${issue}${time === 1 ? "" : `~${time}`}`;
@@ -64,11 +61,13 @@ export interface IntakeDeps {
 	readonly told: Set<string>;
 }
 
-type Spec = Work["spec"];
+type Spec = { readonly spec: Work["spec"]; readonly repos: readonly RepoPlan[] };
 const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
+const usesText = (repos: readonly RepoPlan[]): string => repos.filter(({ name }) => name !== HOME).map(({ name, access }) => `${name} ${access}`).sort().join(", ") || "none";
+
 /** The issue's spec, from its own branch. `sha` is null when there is no one branch to read. */
-async function specOf(git: Git, clone: string, issue: number): Promise<{ readonly sha: string | null; readonly spec: Checked<Spec> }> {
+async function specOf(git: Git, clone: string, issue: number, config: RepoConfig): Promise<{ readonly sha: string | null; readonly spec: Checked<Spec> }> {
 	const refs = (await git(clone, "for-each-ref", "--format=%(refname:lstrip=3)", `refs/remotes/origin/${SPEC_BRANCH}${issue}-*`)).split("\n").filter(Boolean);
 	const [branch] = refs;
 	const none = (problem: string) => ({ sha: null, spec: { problems: [problem] } });
@@ -78,8 +77,10 @@ async function specOf(git: Git, clone: string, issue: number): Promise<{ readonl
 	const dir = `${SPECS}/${branch.slice(SPEC_BRANCH.length)}`;
 	const file = `${dir}/spec.md`;
 	if (!(await git(clone, "ls-tree", "--name-only", sha, file))) return { sha, spec: { problems: [`The branch \`${branch}\` has no \`${file}\`.`] } };
-	const checked = checkSpec(await git(clone, "show", `${sha}:${file}`));
-	return { sha, spec: "ok" in checked ? { ok: { dir, branch, sha, stories: checked.ok } } : checked };
+	const checked = checkSpec(await git(clone, "show", `${sha}:${file}`), config.members);
+	if ("problems" in checked) return { sha, spec: checked };
+	const { stories, order } = checked.ok;
+	return { sha, spec: { ok: { spec: { dir, branch, sha, stories, ...(order.length > 0 ? { order } : {}) }, repos: plansOf(checked.ok, config.members, config.ci) } } };
 }
 
 /** One pass over every repo. Gives the configs that were readable. */
@@ -114,11 +115,15 @@ export async function intake(deps: IntakeDeps): Promise<ReadonlyMap<Slug, RepoCo
 
 	async function goOn(story: Story, home: Home, config: RepoConfig, issue: number): Promise<void> {
 		if (!story.stop || !story.work) return;
-		const { sha, spec } = await specOf(git, home.path, issue);
+		const { sha, spec } = await specOf(git, home.path, issue, config);
 		// Without a branch to read, the spec it has still holds.
 		const changed = sha !== null && sha !== story.work.spec.sha;
 		if (changed && "problems" in spec) return reject(home.slug, issue, spec.problems, sha);
-		append(story.id, { type: "resumed", limits: config.limits, ...(changed && "ok" in spec ? { work: { ...story.work, spec: spec.ok } } : {}) });
+		const same = "ok" in spec && usesText(spec.ok.repos) === usesText(story.repos);
+		if (changed && "ok" in spec && !same) {
+			return reject(home.slug, issue, [`The spec now has other repos (${usesText(spec.ok.repos)}) than the story began with (${usesText(story.repos)}). Put \`Repos\` back as it was. To work with the new list, close this issue, and open it again once Flywheel has taken the label off: that starts a new story.`], sha);
+		}
+		append(story.id, { type: "resumed", limits: config.limits, ...("ok" in spec && same ? { repos: spec.ok.repos } : {}), ...(changed && "ok" in spec ? { work: { ...story.work, spec: spec.ok.spec } } : {}) });
 		log(`${story.id} goes on${changed ? " with the changed spec" : ""}`);
 	}
 
@@ -127,7 +132,7 @@ export async function intake(deps: IntakeDeps): Promise<ReadonlyMap<Slug, RepoCo
 		const issue: Issue | null = await forge.issue(home.slug, number);
 		if (!issue?.open) return byLabel ? undefined : log(`${home.slug}#${number} is ${issue ? "closed" : "a PR, not an issue"}: nothing to start`);
 		if (byLabel && !issue.labels.includes(config.label)) return;
-		const { sha, spec } = await specOf(git, home.path, number);
+		const { sha, spec } = await specOf(git, home.path, number, config);
 		if ("problems" in spec) return reject(home.slug, number, spec.problems, sha);
 		if (!(await locks.take(home.path, number))) return log(`${home.slug}#${number} is worked on by another machine`);
 		const time = times + 1;
@@ -135,11 +140,11 @@ export async function intake(deps: IntakeDeps): Promise<ReadonlyMap<Slug, RepoCo
 		const work: Work = {
 			issue: { repo: home.slug, number, url: issue.url },
 			title: issue.title,
-			branch: `flywheel/${spec.ok.branch.slice(SPEC_BRANCH.length)}${time === 1 ? "" : `-${time}`}`,
-			spec: spec.ok,
+			branch: `flywheel/${spec.ok.spec.branch.slice(SPEC_BRANCH.length)}${time === 1 ? "" : `-${time}`}`,
+			spec: spec.ok.spec,
 			slot: freeSlot(),
 		};
-		append(id, { type: "opened", story: id, home: HOME, repos: [{ name: HOME, access: "changes", after: [], ci: config.ci }], limits: config.limits, work });
+		append(id, { type: "opened", story: id, home: HOME, repos: spec.ok.repos, limits: config.limits, work });
 		log(`${id} opened: ${issue.title}`);
 	}
 

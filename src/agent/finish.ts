@@ -1,6 +1,7 @@
 import type { Exec } from "../exec.ts";
 import type { workspaces } from "../git/workspace.ts";
 import type { Outcome } from "../kernel/fact.ts";
+import { textCrossings } from "../wall.ts";
 import { type Evidence, evidenceBook, homeOf, type RunContext, specFile, workspaceOf } from "../run/context.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -58,11 +59,13 @@ function evidenceProblems(stories: readonly number[], book: ReadonlyMap<number, 
 
 /** Everything that keeps this run from ending with this outcome. Empty means it may. */
 export async function finishProblems(ctx: RunContext, outcome: Outcome, deps: { readonly exec: Exec; readonly w: ReturnType<typeof workspaces> }): Promise<string[]> {
-	const unclean = await deps.w.unclean(workspaceOf(ctx));
+	const ws = workspaceOf(ctx);
+	const unclean = await deps.w.unclean(ws);
 	const problems = unclean.length > 0 ? [`Not everything is committed. Commit your work or remove these files (Flywheel commits handoffs.md itself):\n${unclean.slice(0, 40).map((f) => `     ${f}`).join("\n")}`] : [];
 	if (outcome !== "ready" && outcome !== "ready-fast") return problems;
 
 	const writable = ctx.repos.filter((repo) => repo.writable);
+	const heads = await deps.w.heads(ws);
 	for (const repo of writable) {
 		for (const check of repo.checks) {
 			const result = await deps.exec({ argv: ["sh", "-c", check], cwd: repo.path, timeoutMs: CHECK_TIMEOUT });
@@ -75,6 +78,12 @@ export async function finishProblems(ctx: RunContext, outcome: Outcome, deps: { 
 
 	const home = homeOf(ctx);
 	for (const repo of writable) {
+		const head = heads[repo.name];
+		if (head === undefined || !(await deps.w.hasWork(ws, repo.name))) problems.push(`${repo.name}/ has no commits, and the spec says that this story changes it. Build its part. If nothing has to change there, ask the dev.`);
+		else {
+			const crossings = await deps.w.crossings(ws, repo.name, head);
+			if (crossings.length > 0) problems.push(`${repo.name}/ would give away where the work comes from:\n${crossings.slice(0, 20).map((line) => `     - ${line}`).join("\n")}\n     Its whole history is pushed, so taking it out in a new commit is not enough: change the commits named here (\`git commit --amend\`, or \`git reset --soft\` to the commit before them and commit again).`);
+		}
 		const file = prFile(ctx, repo.name);
 		const at = join(home.path, file);
 		const text = existsSync(at) ? readFileSync(at, "utf8").trim() : "";
@@ -82,7 +91,7 @@ export async function finishProblems(ctx: RunContext, outcome: Outcome, deps: { 
 			problems.push(`${home.name}/${file} is missing. Write the description of the ${repo.name} PR there and commit it.${repo === home ? ` It must have:\n${PR_SHAPE.map((line) => `     - ${line}`).join("\n")}` : ""}`);
 			continue;
 		}
-		const lacks = repo === home ? prProblems(text) : [];
+		const lacks = repo === home ? prProblems(text) : [...(/^# \S/.test(text) ? [] : ["a first line `# <title>`: the title of that PR"]), ...(repo.wall ? textCrossings(text, repo.wall).map((line) => `a text that keeps to its own repo: it ${line}`) : [])];
 		if (lacks.length > 0) problems.push(`${home.name}/${file} lacks:\n${lacks.map((line) => `     - ${line}`).join("\n")}`);
 	}
 	return problems;

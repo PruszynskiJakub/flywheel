@@ -167,3 +167,18 @@ test.concurrent("two stories at once get their own ports, and one repo's trouble
 	it.later(100);
 	await it.pass();
 }, 60_000);
+
+test.concurrent("a repo without CI stops the story once, and a changed config lets it go on", async () => {
+	const it = await start();
+	it.github.checks = async () => [];
+	it.label();
+	await it.spec(SPEC);
+	await it.until(it.waitsFor("ci"));
+	it.later(11);
+	await it.until(it.waitsFor("dev"));
+	expect(it.story().stop?.reason).toContain("set `ci: false`");
+	await it.real.mateCommits("home", ".agents/flywheel.yaml", "roles: { builder: [strong], reviewer: [fast] }\nci: false\n");
+	it.ask();
+	await it.until(it.waitsFor("merge"));
+	expect(it.story().runs).toHaveLength(2);
+}, 60_000);

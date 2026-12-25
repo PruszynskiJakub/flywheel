@@ -37,6 +37,11 @@ export class Shape {
 		this.problems.push(`${where} must be a whole number, ${least} or more`);
 		return fallback;
 	}
+	flag(value: unknown, where: string, fallback: boolean): boolean {
+		if (missing(value)) return fallback;
+		if (typeof value !== "boolean") this.problems.push(`${where} must be true or false`);
+		return value === true;
+	}
 	texts(value: unknown, where: string): readonly string[] {
 		if (missing(value)) return [];
 		if (Array.isArray(value) && value.every(isText)) return value;

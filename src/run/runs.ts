@@ -8,6 +8,7 @@ import { claude, type Executor, PACKAGE, shellJoin } from "./claude.ts";
 import { earlierRounds, type Finding, openAfter } from "../agent/review.ts";
 import { BUILTIN_PROTECTED, ENV_RUN_DIR, type Evidence, evidenceBook, type IssueRef, ownFiles, readJson, RUN, type RunContext, type RunRepo, type UserStory, writeJson } from "./context.ts";
 import * as agent from "./process.ts";
+import type { Wall } from "../wall.ts";
 
 /** What a story's runs work with. It comes from the issue, the spec and the configs. */
 export interface Assignment {
@@ -16,7 +17,9 @@ export interface Assignment {
 	readonly dir: string;
 	readonly branch: string;
 	readonly home: RepoName;
-	readonly repos: readonly { readonly name: RepoName; /** `owner/name` on GitHub. */ readonly slug: string; readonly clone: string; readonly base: string; readonly checks: readonly string[] }[];
+	readonly repos: readonly { readonly name: RepoName; /** `owner/name` on GitHub. */ readonly slug: string; readonly clone: string; readonly origin: string | null; readonly base: string; readonly checks: readonly string[]; readonly wall: Wall | null }[];
+	/** In which to merge the PRs of the repos other than the home. People are told; nothing holds them to it. */
+	readonly order: readonly RepoName[];
 	readonly specDir: string;
 	/** Where the spec comes from; null when it is on the base already. */
 	readonly spec: { readonly branch: string; readonly sha: string } | null;
@@ -25,7 +28,7 @@ export interface Assignment {
 	readonly stories: readonly UserStory[];
 	/** On top of the built-in ones. */
 	readonly protected: readonly string[];
-	/** Rule files to read, as `<repo>/<path>`. */
+	/** Rule files to read, as `<repo>/<path>`. The ones any repo may have are found by themselves. */
 	readonly rules: readonly string[];
 	readonly executors: Readonly<Record<Role, Executor>>;
 	readonly runMinutes: number;
@@ -46,8 +49,13 @@ export interface RunsDeps {
 /** How long an agent may go on after its last command was accepted. */
 const LAST_WORDS = 60_000;
 
-export const runsOf = (home: string, story: StoryId): string => join(home, "runs", encodeURIComponent(story));
+/** A story's folder name, as `owner/name-42`. Plain characters only: agents build in there, and some tools take no `%` or `#`. */
+export const folderOf = (story: StoryId): string => story.replace("#", "-").replace("~", ".");
+export const runsOf = (home: string, story: StoryId): string => join(home, "runs", folderOf(story));
 export const runDirOf = (home: string, story: StoryId, run: RunId): string => join(runsOf(home, story), run);
+
+/** The usual names of a repo's rules for agents. */
+const RULE_FILES = ["AGENTS.md", "CLAUDE.md"];
 
 type RunEffect = Extract<Effect, { do: "run" }>;
 
@@ -127,11 +135,13 @@ export function runs({ home, assignment, w, now, self = [process.execPath, join(
 				deadline: startedAt + a.runMinutes * 60_000,
 				stallMinutes: a.stallMinutes,
 			};
+			const found = ctx.repos.filter((repo) => repo.writable).flatMap((repo) => RULE_FILES.filter((file) => existsSync(join(repo.path, file))).map((file) => `${repo.name}/${file}`));
+			const rules = [...new Set([...found, ...a.rules])];
 			const question = story.runs.find((run) => run.id === effect.resumes);
 			const message =
 				asked && question?.end?.how === "asked"
 					? answerMessage(question.end.question, question.answer ?? "")
-					: firstMessage({ ctx, cause: effect.cause, retry: effect.retry, story, heads: await w.heads(ws), merges, rules: a.rules, ports: a.ports });
+					: firstMessage({ ctx, cause: effect.cause, retry: effect.retry, story, heads: await w.heads(ws), merges, rules, order: a.order, ports: a.ports });
 			const system = systemPrompt(effect.role);
 			const { argv, files } = claude(ctx, a.executors[effect.role], system, asked !== null);
 

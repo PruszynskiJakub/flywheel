@@ -1,9 +1,16 @@
 /** Issues and pull requests on GitHub. Every write looks first, so each is safe to repeat. */
 import type { Pr, RepoState, Sha } from "../kernel/fact.ts";
+import { textCrossings, type Wall } from "../wall.ts";
 import type { Api } from "./api.ts";
 
 /** `owner/name` */
 export type Slug = string;
+
+/** A repo that gets a PR, and what the PR must not give away. */
+export interface Target {
+	readonly slug: Slug;
+	readonly wall: Wall | null;
+}
 
 export interface Comment {
 	readonly id: number;
@@ -83,8 +90,13 @@ function mergeOf(pull: RawPull): "clean" | "conflict" | "behind" | "unknown" {
 
 /** GitHub refuses anything longer. */
 const MAX_BODY = 65_000;
-const CUT = "\n\n_Cut here: too long for GitHub. The whole text is on the branch._";
+const CUT = "\n\n_Cut here: too long for GitHub._";
 const fit = (body: string): string => (body.length <= MAX_BODY ? body : `${body.slice(0, MAX_BODY - CUT.length)}${CUT}`);
+
+function checked({ slug, wall }: Target, text: string): void {
+	const problems = wall ? textCrossings(text, wall) : [];
+	if (problems.length > 0) throw new Error(`the PR text for ${slug} was not sent, because it would give the home away: it ${problems.join(", ")}`);
+}
 
 const issueOf = (raw: RawIssue): Issue => ({ number: raw.number, title: raw.title, url: raw.html_url, open: raw.state === "open", labels: raw.labels.map((label) => label.name) });
 
@@ -133,7 +145,9 @@ export function github(api: Api) {
 		},
 
 		/** The branch's open PR gets this body; when there is none, a draft is opened. */
-		async propose(repo: Slug, { branch, base, title, body }: Proposal): Promise<Pr> {
+		async propose(target: Target, { branch, base, title, body }: Proposal): Promise<Pr> {
+			checked(target, `${title}\n${body}`);
+			const repo = target.slug;
 			const owner = repo.split("/")[0];
 			const [open] = await api<readonly RawPull[]>("GET", `repos/${repo}/pulls?state=open&head=${encodeURIComponent(`${owner}:${branch}`)}`);
 			const text = fit(body);
@@ -143,8 +157,9 @@ export function github(api: Api) {
 		},
 
 		/** Gives the PR its last body and takes it out of draft. */
-		async ready(repo: Slug, number: number, body: string): Promise<void> {
-			const pull = await api<RawPull>("PATCH", `repos/${repo}/pulls/${number}`, { body: fit(body) });
+		async ready(target: Target, number: number, body: string): Promise<void> {
+			checked(target, body);
+			const pull = await api<RawPull>("PATCH", `repos/${target.slug}/pulls/${number}`, { body: fit(body) });
 			if (!pull.draft) return;
 			await api("POST", "graphql", {
 				query: "mutation($id: ID!) { markPullRequestReadyForReview(input: { pullRequestId: $id }) { pullRequest { isDraft } } }",

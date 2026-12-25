@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { guard, hook, matchesGlob, type ToolCall } from "../../src/agent/guard.ts";
 import { BUILTIN_PROTECTED, ENV_RUN_DIR, RUN, type RunContext } from "../../src/run/context.ts";
 
-const repo = (name: string, path: string, writable = true) => ({ name, path, writable, clone: "/none", base: "main", own: [], checks: [] });
+const repo = (name: string, path: string, writable = true) => ({ name, path, writable, clone: "/none", origin: null, wall: null, base: "main", own: [], checks: [] });
 const ctx: RunContext = {
 	run: "1-builder",
 	story: "acme/app#42",

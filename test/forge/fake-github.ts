@@ -3,6 +3,8 @@ import type { RawCheck, RawStatus } from "../../src/forge/github.ts";
 import { git } from "../git/repos.ts";
 
 interface Pull {
+	/** `owner/name` */
+	repo: string;
 	number: number;
 	title: string;
 	body: string;
@@ -89,9 +91,9 @@ export class FakeGitHub {
 		if (kind !== "pulls") return null;
 		if (id === undefined) {
 			const head = new URLSearchParams(query).get("head");
-			return Promise.all(this.pulls.filter((p) => p.state === "open" && head === `${owner}:${p.branch}`).map((p) => this.raw(slug, p, false)));
+			return Promise.all(this.pulls.filter((p) => p.repo === slug && p.state === "open" && head === `${owner}:${p.branch}`).map((p) => this.raw(slug, p, false)));
 		}
-		const pull = this.pulls.find((p) => p.number === Number(id));
+		const pull = this.pulls.find((p) => p.repo === slug && p.number === Number(id));
 		return pull ? this.raw(slug, pull) : null;
 	}
 
@@ -118,15 +120,15 @@ export class FakeGitHub {
 			return reply({});
 		}
 		if (method === "PATCH") {
-			const pull = this.pulls.find((p) => p.number === Number(id));
+			const pull = this.pulls.find((p) => p.repo === slug && p.number === Number(id));
 			if (!pull) return http(404, "Not Found");
 			pull.body = body.body as string;
 			this.writes.push(`body ${pull.number}`);
 			return reply(await this.raw(slug, pull));
 		}
-		if (this.pulls.some((p) => p.state === "open" && p.branch === body.head)) return http(422, "Validation Failed", [`A pull request already exists for ${owner}:${body.head}.`]);
+		if (this.pulls.some((p) => p.repo === slug && p.state === "open" && p.branch === body.head)) return http(422, "Validation Failed", [`A pull request already exists for ${owner}:${body.head}.`]);
 		const { title, base, draft } = body as unknown as Pull;
-		const pull: Pull = { number: this.pulls.length + 10, title, body: body.body as string, branch: body.head as string, base, draft, state: "open", merged: false };
+		const pull: Pull = { repo: slug, number: this.pulls.length + 10, title, body: body.body as string, branch: body.head as string, base, draft, state: "open", merged: false };
 		this.pulls.push(pull);
 		this.writes.push(`open ${pull.number}`);
 		return reply(await this.raw(slug, pull));

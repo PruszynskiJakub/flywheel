@@ -2,7 +2,8 @@ import { existsSync } from "node:fs";
 import type { Exec } from "../exec.ts";
 import { githubApi } from "../forge/api.ts";
 import { gitWith } from "../git/git.ts";
-import { loadMachine, loadRepo, machineFile, rolesOf } from "../intake/config.ts";
+import { type Home, loadMachine, loadRepo, machineFile, type Member, rolesOf } from "../intake/config.ts";
+import { isTelling } from "../wall.ts";
 import { watching } from "../watch.ts";
 
 export interface Check {
@@ -40,6 +41,23 @@ export async function doctor(home: string, exec: Exec): Promise<Check[]> {
 	};
 	const tools = [attempt("git", version(machine.bins.git)), attempt("claude", version(machine.bins.claude)), attempt("GitHub login", async () => (await api<{ login: string }>("GET", "user")).login)];
 
+	const checksOf = (what: string, checks: readonly string[]): Check =>
+		checks.length > 0 ? { what: `${what} checks`, is: "ok", detail: checks.join(", ") } : { what: `${what} checks`, is: "wrong", detail: "there are none, so a builder can finish with broken code" };
+
+	async function memberChecks(home: Home, { name, slug, origin, base, reference, checks }: Member): Promise<Check[]> {
+		const what = `${home.slug} > ${name}`;
+		return [
+			await attempt(what, async () => {
+				await git.remote(home.path, "ls-remote", "--exit-code", origin as string, `refs/heads/${base}`);
+				if (reference) return `${origin}, read only`;
+				const { permissions } = await api<{ permissions?: { push?: boolean } }>("GET", `repos/${slug}`);
+				if (!permissions?.push) throw new Error(`you may not push to ${slug}`);
+				return origin as string;
+			}),
+			...(reference ? [] : [checksOf(what, checks)]),
+		];
+	}
+
 	const repos = machine.repos.map(async (repo): Promise<Check[]> => {
 		if (!existsSync(repo.path)) return [{ what: repo.slug, is: "wrong", detail: `${repo.path} does not exist` }];
 		const reach = await attempt(`${repo.slug} origin`, async () => {
@@ -48,16 +66,19 @@ export async function doctor(home: string, exec: Exec): Promise<Check[]> {
 		});
 		const config = await loadRepo(git, repo).catch((error: unknown) => ({ problems: [message(error)] }));
 		if ("problems" in config) return [reach, ...config.problems.map((detail): Check => ({ what: `${repo.slug} config`, is: "wrong", detail }))];
-		const { label, checks } = config.ok;
+		const { label, checks, members } = config.ok;
 		const roles = rolesOf(config.ok, machine);
 		return [
 			reach,
-			{ what: `${repo.slug} config`, is: "ok", detail: `base ${config.ok.base}${config.ok.rules.length > 0 ? `, rules ${config.ok.rules.join(", ")}` : ""}` },
+			{ what: `${repo.slug} config`, is: "ok", detail: `base ${config.ok.base}${members.length > 0 ? `, members ${members.map((m) => m.name).join(", ")}` : ""}` },
 			"ok" in roles
 				? { what: `${repo.slug} roles`, is: "ok", detail: `builder ${roles.ok.builder.model}, reviewer ${roles.ok.reviewer.model}` }
 				: { what: `${repo.slug} roles`, is: "wrong", detail: roles.problems.join("; ") },
-			checks.length > 0 ? { what: `${repo.slug} checks`, is: "ok", detail: checks.join(", ") } : { what: `${repo.slug} checks`, is: "wrong", detail: "there are none, so a builder can finish with broken code" },
+			// A home that has members may hold no code of its own.
+			...(checks.length > 0 || members.length === 0 ? [checksOf(repo.slug, checks)] : []),
 			await attempt(`${repo.slug} label`, async () => (await api<{ name: string }>("GET", `repos/${repo.slug}/labels/${encodeURIComponent(label)}`)).name),
+			...(members.length > 0 && !isTelling(repo.slug) ? [{ what: `${repo.slug} name`, is: "note", detail: `one plain word, so it is kept out of the members only when written as ${repo.slug}` } satisfies Check] : []),
+			...(await Promise.all(members.map((member) => memberChecks(repo, member)))).flat(),
 		];
 	});
 	return [...out, ...(await Promise.all([...tools])), ...(await Promise.all(repos)).flat()];

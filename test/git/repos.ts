@@ -71,7 +71,7 @@ export async function realRepos(names: readonly string[], reads: readonly string
 
 function fixture(root: string, names: readonly string[], reads: readonly string[]) {
 	const inRoot = (kind: "origin" | "clone" | "mate", name: string): string => at(root, kind, name);
-	const site = (name: string, writable: boolean): Site => ({ name, clone: inRoot("clone", name), base: "main", writable, own: name === "home" ? OWN : [] });
+	const site = (name: string, writable: boolean): Site => ({ name, clone: inRoot("clone", name), origin: null, wall: null, base: "main", writable, own: name === "home" ? OWN : [] });
 	const ws: Workspace = { dir: join(root, "stories", "1-login"), branch: "flywheel/1-login", sites: [...names.map((n) => site(n, true)), ...reads.map((n) => site(n, false))] };
 	return {
 		root,
