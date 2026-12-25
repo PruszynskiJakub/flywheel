@@ -60,7 +60,8 @@ export function parseCommandLine(command: string): CommandLine {
 	for (let i = 0; i < text.length; i++) {
 		const ch = text[i] as string;
 		if (ch === "\\" && i + 1 < text.length) {
-			masked += ch + text[i + 1];
+			// At the end of a line it only says that the command goes on: a shell drops both.
+			if (text[i + 1] !== "\n") masked += ch + text[i + 1];
 			i++;
 			continue;
 		}
