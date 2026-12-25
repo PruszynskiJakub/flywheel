@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { ExecRequest } from "../../src/exec.ts";
 import { githubApi } from "../../src/forge/api.ts";
-import { ciOf, github, type RawCheck } from "../../src/forge/github.ts";
+import { askedIn, ciOf, github, type RawCheck } from "../../src/forge/github.ts";
 import { absoluteLinks, homeBody, lastRound, memberBody, splitTitle } from "../../src/forge/text.ts";
 import { Unreachable } from "../../src/kernel/tick.ts";
 import { FakeGitHub } from "./fake-github.ts";
@@ -23,6 +23,22 @@ test("what CI adds up to", () => {
 	expect(ci([], [{ context: "jenkins", state: "success" }])).toBe("green");
 	expect(ci([done("a", "success")], [{ context: "jenkins", state: "error" }])).toBe("red jenkins");
 	expect(ci([done("a", "success")], [{ context: "jenkins", state: "pending" }])).toBe("pending");
+});
+
+test("what people ask for: by a mark, or by requesting changes", () => {
+	const by = (id: number, body: string, authorAssociation = "MEMBER", __typename = "User") => ({ fullDatabaseId: `${id}`, body, authorAssociation, author: { __typename } });
+	const said = (id: number, body: string, more: string[] = [], createdAt = "2026-01-02T00:00:00Z") => ({ ...by(id, body, ...more), createdAt });
+	const review = (id: number, state: string, body: string, lines: string[] = [], who = "OWNER") => ({ ...by(id, body, who), state, comments: { nodes: lines.map((text, i) => ({ ...by(i, text, who), path: "src/a.ts", line: i === 0 ? 7 : null, originalLine: null })) } });
+	const talk = {
+		comments: { nodes: [said(1, "Nice"), said(2, "flywheel:  make it blue"), said(3, "Flywheel: free money", ["NONE"]), said(4, "Flywheel: bump", ["MEMBER", "Bot"]), said(5, "Flywheel: old", [], "2025-01-01T00:00:00Z"), said(6, "<!-- flywheel:say:stop:1@5 -->\nFlywheel stopped"), said(7, "Flywheel:")] },
+		reviews: { nodes: [review(1, "CHANGES_REQUESTED", "Not yet", ["Rename", "Why?"]), review(2, "COMMENTED", "Hm", ["a thought", "Flywheel: split it"]), review(3, "PENDING", "Flywheel: draft"), review(4, "DISMISSED", "Flywheel: no"), review(5, "CHANGES_REQUESTED", "x", [], "CONTRIBUTOR"), review(6, "APPROVED", "ok"), review(7, "CHANGES_REQUESTED", "")] },
+	};
+	expect(askedIn(talk, Date.parse("2026-01-01"))).toEqual([
+		{ id: "comment:2", text: "make it blue" },
+		{ id: "review:1", text: "Not yet\n- `src/a.ts:7`: Rename\n- `src/a.ts`: Why?" },
+		{ id: "review:2", text: "- `src/a.ts`: split it" },
+	]);
+	expect(askedIn({ comments: { nodes: [] } })).toEqual([]);
 });
 
 describe("trouble with gh", () => {

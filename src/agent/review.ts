@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import type { Finding as OpenFinding, Revision, RunId } from "../kernel/fact.ts";
+import type { Wish } from "../kernel/story.ts";
 import { RUN, readJson, type RunContext, showHeads } from "../run/context.ts";
 
 export type Axis = "spec" | "standards";
@@ -41,9 +42,15 @@ export interface Round {
 
 export type Finding = Round["findings"][number] & { readonly status: Status };
 
-/** Every finding of the story and where it stands after these rounds. */
-export function findingsAfter(rounds: readonly Round[]): Finding[] {
-	const all = new Map<string, Finding>();
+/** What the dev asked for, as a finding: a reviewer has to say that it is met. */
+const asFinding = ({ id, text }: Wish): Finding => ({ id, status: "open", axis: "spec", blocking: true, file: "the dev's request", line: null, evidence: text, consequence: "", fix: "", label: null });
+
+/** Whether the reviewer of this round was told of the wish. */
+const knew = (round: Round, wish: Wish): boolean => wish.after < Number.parseInt(round.run, 10);
+
+/** Every finding of the story, the dev's wishes among them, and where it stands after these rounds. */
+export function findingsAfter(rounds: readonly Round[], wishes: readonly Wish[] = []): Finding[] {
+	const all = new Map<string, Finding>(wishes.map((wish) => [wish.id, asFinding(wish)]));
 	for (const round of rounds) {
 		for (const { id, status } of round.statuses) {
 			const finding = all.get(id);
@@ -54,7 +61,7 @@ export function findingsAfter(rounds: readonly Round[]): Finding[] {
 	return [...all.values()];
 }
 
-export const openAfter = (rounds: readonly Round[]): Finding[] => findingsAfter(rounds).filter((finding) => finding.status === "open");
+export const openAfter = (rounds: readonly Round[], wishes: readonly Wish[] = []): Finding[] => findingsAfter(rounds, wishes).filter((finding) => finding.status === "open");
 
 /** The rounds of the story's earlier runs. */
 export const earlierRounds = (ctx: Pick<RunContext, "earlier">): Round[] =>
@@ -75,12 +82,16 @@ const flat = (text: string): string => text.replace(/\s+/g, " ").trim();
 
 const place = ({ file, line }: NewFinding): string => `\`${line === null ? file : `${file}:${line}`}\``;
 
-function renderRound(rounds: readonly Round[], index: number): string {
+function renderRound(rounds: readonly Round[], index: number, wishes: readonly Wish[]): string {
 	const round = rounds[index] as Round;
-	const before = openAfter(rounds.slice(0, index));
-	const blocked = openAfter(rounds.slice(0, index + 1)).some((finding) => finding.blocking);
+	// Only what this reviewer knew of, so that a later wish changes nothing in an earlier round.
+	const known = wishes.filter((wish) => knew(round, wish));
+	const fresh = known.filter((wish) => !rounds.slice(0, index).some((earlier) => knew(earlier, wish)));
+	const before = openAfter(rounds.slice(0, index), known);
+	const blocked = openAfter(rounds.slice(0, index + 1), known).some((finding) => finding.blocking);
 	const out = [`## Round ${index + 1} — ${showHeads(round.revision)} — ${blocked ? "Request changes" : "Approve"}`, ""];
-	if (index > 0) {
+	if (fresh.length > 0) out.push("### What the dev asked for", "", ...fresh.map(({ id, text }) => `- **${id}**: ${flat(text)}`), "");
+	if (index > 0 || known.length > 0) {
 		out.push("### Earlier findings", "");
 		const said = new Map(round.statuses.map((s) => [s.id, s]));
 		for (const { id } of before) {
@@ -105,7 +116,7 @@ function renderRound(rounds: readonly Round[], index: number): string {
 }
 
 /** The whole of review.md. Earlier rounds never change, so the file only ever grows. */
-export const renderReview = (rounds: readonly Round[]): string => ["# Review", "", ...rounds.map((_, i) => renderRound(rounds, i))].join("\n");
+export const renderReview = (rounds: readonly Round[], wishes: readonly Wish[] = []): string => ["# Review", "", ...rounds.map((_, i) => renderRound(rounds, i, wishes))].join("\n");
 
 export const SHAPE = `{
   "statuses": [ { "id": "R1", "status": "fixed" }, { "id": "R2", "status": "open", "why": "still ..." }, { "id": "R3", "status": "withdrawn", "why": "..." } ],

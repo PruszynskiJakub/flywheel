@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { decide } from "../src/kernel/decide.ts";
 import { fold } from "../src/kernel/story.ts";
-import { tick } from "../src/kernel/tick.ts";
+import { outage, tick } from "../src/kernel/tick.ts";
 import { type Agent, finished, goodAgent, HUB, MINUTE, ONE_REPO, reviewed, Sim } from "./sim.ts";
 
 const next = (sim: Sim) => decide(sim.story, sim.now);
@@ -299,6 +299,144 @@ describe("builder outcomes", () => {
 		await sim.pass(10);
 		expect(runs(sim)).toEqual(["builder:first", "builder:resumed", "reviewer:review"]);
 		expect(next(sim)).toEqual({ over: "merged" });
+	});
+});
+
+describe("the dev steps in", () => {
+	const work = (sha: string) => ({ title: "t", branch: "b", slot: 1, issue: { repo: "acme/home", number: 1, url: "" }, spec: { dir: "d", branch: "spec/1", sha, stories: [] } });
+
+	test("a spec changed after approval is built before anything ships", async () => {
+		const sim = new Sim(ONE_REPO);
+		sim.ci = () => "none";
+		await sim.pass(20);
+		expect(sim.story.stop?.reason).toStartWith("no CI showed up");
+		sim.record({ type: "resumed", work: work("new") });
+		sim.ci = () => "green";
+		await sim.pass(10);
+		expect(runs(sim)).toEqual(["builder:first", "reviewer:review", "builder:respec", "reviewer:review"]);
+		expect(sim.branches.get("home")).toBe("v2.2");
+		expect(next(sim)).toEqual({ over: "merged" });
+	});
+
+	test("a wish for a PR that is ready sends it back to a builder, on the same PR", async () => {
+		const sim = new Sim(ONE_REPO);
+		sim.personMerges = false;
+		await sim.pass(6);
+		expect(next(sim)).toMatchObject({ wait: { for: "merge" } });
+		sim.record({ type: "wished", from: "a", text: "Make it blue" });
+		sim.record({ type: "wished", from: "b", text: "And round" });
+		await sim.pass();
+		expect(sim.story.runs.at(-1)?.cause).toEqual({ why: "wish", ids: ["D1", "D2"] });
+		expect(sim.story.wishes.map((wish) => wish.after)).toEqual([2, 2]);
+		await sim.pass(4);
+		sim.personMerges = true;
+		await sim.pass(10);
+		expect(runs(sim).slice(2)).toEqual(["builder:wish", "reviewer:review"]);
+		expect(sim.changes.filter((change) => change.startsWith("open:"))).toHaveLength(1);
+		expect(next(sim)).toEqual({ over: "merged" });
+	});
+
+	test("a wish that comes while a reviewer works is built before its approval ships", async () => {
+		const sim = new Sim(ONE_REPO, (run, s) => {
+			if (run.run === "2-reviewer") s.record({ type: "wished", from: "a", text: "Blue" });
+			return goodAgent(run, s);
+		});
+		await sim.pass(12);
+		expect(runs(sim)).toEqual(["builder:first", "reviewer:review", "builder:wish", "reviewer:review"]);
+		expect(sim.changes.filter((change) => change.startsWith("push:"))).toEqual(["push:home:v2.2"]);
+	});
+
+	test("a wish wakes a story that stopped, and a lost builder is replaced by one with the same wish", async () => {
+		const sim = new Sim(ONE_REPO, (run, s) => (run.run === "1-builder" ? finished(s, "blocked") : run.run === "2-builder" ? { how: "lost", why: "died" } : goodAgent(run, s)));
+		await sim.pass(4);
+		expect(sim.story.stop).not.toBeNull();
+		sim.record({ type: "wished", from: "a", text: "Skip that part" });
+		await sim.pass(10);
+		expect(runs(sim)).toEqual(["builder:first", "builder:wish", "builder:wish", "reviewer:review"]);
+	});
+
+	test("a story stopped in the middle of a run rests, and goes on without paying for it", async () => {
+		const sim = new Sim(ONE_REPO);
+		sim.busy = true;
+		await sim.pass(2);
+		sim.record({ type: "stopped", reason: "you stopped it", by: "dev" });
+		await sim.pass(3);
+		expect(sim.story.runs.map((run) => run.end?.how)).toEqual(["lost"]);
+		expect(next(sim)).toEqual({ wait: { for: "dev", reason: "you stopped it" } });
+		sim.busy = false;
+		sim.record({ type: "resumed" });
+		await sim.pass(10);
+		expect(sim.story.runs.map((run) => run.retry)).toEqual([false, false, false]);
+		expect(next(sim)).toEqual({ over: "merged" });
+	});
+});
+
+describe("agents that die before they do anything", () => {
+	const dead = { how: "lost", why: "Please run /login", early: true } as const;
+
+	test("cost no retry, however long it takes, and are started less and less often", async () => {
+		let broken = true;
+		const sim = new Sim(ONE_REPO, (run, s) => (broken ? dead : goodAgent(run, s)));
+		await sim.pass(240);
+		expect(sim.story.stop).toBeNull();
+		expect(next(sim)).toMatchObject({ wait: { for: "agents", error: "Please run /login" } });
+		// 1, 2, 4 and 8 minutes, then every 15.
+		expect(sim.story.runs.length).toBeWithin(15, 21);
+		broken = false;
+		await sim.pass(30);
+		expect(next(sim)).toEqual({ over: "merged" });
+	});
+
+	test("a retry that dies like that is not counted, and an answer still goes to its session", async () => {
+		const sim = new Sim(ONE_REPO, (run, s) => (run.run === "1-builder" ? { how: "asked", question: "?" } : ["2-builder", "3-builder", "4-builder"].includes(run.run) ? dead : goodAgent(run, s)));
+		sim.reply = "Blue";
+		await sim.pass(20);
+		expect(sim.launched.get("5-builder")?.effect).toMatchObject({ resumes: "1-builder", retry: false });
+		expect(next(sim)).toEqual({ over: "merged" });
+	});
+
+	/** Several stories on one machine. */
+	const machine = (sims: readonly Sim[], cap = 6) => {
+		const of = (id: string): Sim => sims.find((s) => s.id === id) as Sim;
+		let now = 1_000 * MINUTE;
+		const deps = {
+			journal: { stories: () => sims.map((s) => s.id), read: (id: string) => of(id).journal.read(id), append: (id: string, f: never) => of(id).journal.append(id, f) },
+			world: { observe: (s: { id: string }) => of(s.id).observe(s as never), perform: (s: { id: string }, e: never) => of(s.id).perform(s as never, e) },
+			now: () => now,
+			cap,
+			log: () => {},
+		};
+		return {
+			pass: async (times: number) => {
+				for (let i = 0; i < times; i++) {
+					now += MINUTE;
+					await tick(deps);
+				}
+			},
+			trouble: () => outage(sims.map((s) => s.story), now),
+		};
+	};
+
+	test("one agent at a time tries whether it is over; then all go on", async () => {
+		let broken = true;
+		const sims = [1, 2, 3, 4].map((n) => new Sim(ONE_REPO, (run, s) => (broken ? dead : goodAgent(run, s)), `acme/home#${n}`));
+		const all = machine(sims);
+		await all.pass(60);
+		const started = sims.reduce((n, s) => n + s.story.runs.length, 0);
+		expect(started).toBeLessThan(16);
+		expect(all.trouble()).toMatchObject({ why: "Please run /login", probing: expect.any(Boolean) });
+		broken = false;
+		await all.pass(40);
+		expect(all.trouble()).toBeNull();
+		expect(sims.map(next)).toEqual(sims.map(() => ({ over: "merged" })));
+	});
+
+	test("a story whose own agents always die does not hold up the others", async () => {
+		const bad = new Sim(ONE_REPO, () => dead, "acme/home#1");
+		const good = [2, 3].map((n) => new Sim(ONE_REPO, goodAgent, `acme/home#${n}`));
+		// One place only: the bad one has been here longest, and must not take it again and again.
+		await machine([bad, ...good], 1).pass(40);
+		expect(good.map(next)).toEqual([{ over: "merged" }, { over: "merged" }]);
 	});
 });
 

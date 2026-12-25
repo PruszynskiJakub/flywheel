@@ -58,7 +58,11 @@ export type Cause =
 	| { readonly why: "review" }
 	| { readonly why: "findings"; readonly ids: readonly string[] }
 	| { readonly why: "repair"; readonly repairs: readonly Repair[] }
-	| { readonly why: "resumed" };
+	| { readonly why: "resumed" }
+	/** The dev went on with another spec than the one that was built. */
+	| { readonly why: "respec" }
+	/** The dev asked for changes, on the PR or the issue. */
+	| { readonly why: "wish"; readonly ids: readonly string[] };
 
 export interface Finding {
 	/** Stable across rounds. */
@@ -73,8 +77,8 @@ export type RunEnd =
 	/** `open` is every finding still open after this round, old and new. */
 	| { readonly how: "reviewed"; readonly open: readonly Finding[]; readonly revision: Revision }
 	| { readonly how: "asked"; readonly question: string }
-	/** Died, passed its deadline or went silent. */
-	| { readonly how: "lost"; readonly why: string };
+	/** Died, passed its deadline, went silent, or was ended because the dev said so. `early`: it died before it used a tool. */
+	| { readonly how: "lost"; readonly why: string; readonly early?: true };
 
 export interface Pr {
 	readonly number: number;
@@ -144,7 +148,10 @@ export type Effect = { readonly key: string } & (
 /** Facts that come from looking at the world. */
 export type Observation =
 	| { readonly type: "ended"; readonly run: RunId; readonly end: RunEnd }
-	| { readonly type: "answered"; readonly run: RunId; readonly text: string }
+	/** `from`: the comments it was taken from, so that none of them counts as a wish as well. */
+	| { readonly type: "answered"; readonly run: RunId; readonly text: string; readonly from?: readonly string[] }
+	/** A change the dev asked for in a comment or a review. `from` names it for good. */
+	| { readonly type: "wished"; readonly from: string; readonly text: string }
 	| { readonly type: "seen"; readonly repo: RepoName; readonly state: RepoState };
 
 export type Fact =
@@ -161,7 +168,10 @@ export type Fact =
 	| { readonly type: "done"; readonly key: string; readonly pr?: Pr }
 	| { readonly type: "failed"; readonly key: string; readonly kind: "unreachable" | "refused"; readonly error: string }
 	| Observation
-	| { readonly type: "stopped"; readonly reason: string }
+	/** `by`: the dev did, so that an agent may still be at work. */
+	| { readonly type: "stopped"; readonly reason: string; readonly by?: "dev" }
+	/** The dev's machine has told them that the story waits for them. `about` names what for. */
+	| { readonly type: "told"; readonly about: string }
 	/** The dev asked to go on. Budgets start again. `work` is there when the spec has changed, `repos` as the configs have them now. */
 	| { readonly type: "resumed"; readonly limits?: Limits; readonly work?: Work; readonly repos?: readonly RepoPlan[] };
 

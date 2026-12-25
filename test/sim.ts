@@ -104,6 +104,11 @@ export class Sim implements World {
 		const out: Observation[] = [];
 		for (const run of story.runs) {
 			const real = this.launched.get(run.id);
+			const pr = this.prs.get("home");
+			if (run.end === null && real && (story.stop || pr?.state === "closed")) {
+				out.push({ type: "ended", run: run.id, end: (real.end ??= { how: "lost", why: "halted" }) });
+				continue;
+			}
 			// An agent ends once and for all: its result is a file, read again until it is recorded.
 			if (run.end === null && real && !this.busy) out.push({ type: "ended", run: run.id, end: (real.end ??= await this.agent(real.effect, this)) });
 			if (run.end?.how === "asked" && this.reply !== null) out.push({ type: "answered", run: run.id, text: this.reply });

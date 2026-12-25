@@ -2,7 +2,7 @@
 import type { Exec, ExecResult } from "../exec.ts";
 import type { RepoState, Sha } from "../kernel/fact.ts";
 import { Unreachable } from "../kernel/tick.ts";
-import { checked, fit, type Pulls, type Slug } from "./pulls.ts";
+import { checked, fit, isMarked, type Pulls, type Slug, unmarked } from "./pulls.ts";
 
 export type GitLabApi = <T>(method: "GET" | "POST" | "PUT", path: string, body?: unknown) => Promise<T>;
 
@@ -71,6 +71,18 @@ export interface RawMerge {
 	readonly head_pipeline?: RawPipeline | null;
 }
 
+export interface RawNote {
+	readonly id: number;
+	readonly body: string;
+	/** Written by GitLab: who did what. */
+	readonly system: boolean;
+	readonly author: { readonly id: number };
+	/** For a comment on a line. */
+	readonly position?: { readonly new_path: string | null; readonly new_line: number | null } | null;
+}
+/** From this level on a member may push. */
+const DEVELOPER = 30;
+
 /** Everything else is still going, or waits for a person to press a button. */
 const PIPELINE: Readonly<Record<string, "green" | "red" | "none">> = { success: "green", failed: "red", canceled: "red", skipped: "none" };
 
@@ -134,6 +146,26 @@ export function gitlab(api: GitLabApi): Pulls {
 			const { title } = await api<RawMerge>("GET", path);
 			const { draft } = await api<RawMerge>("PUT", path, { title: undraft(title), description: bodyOf(body) });
 			if (draft) throw new Error(`GitLab still has ${target.slug}!${number} as a draft`);
+		},
+
+		/** By their mark only: that a reviewer requests changes is not told with the comments. */
+		async asked(repo, number) {
+			const notes = await api<readonly RawNote[]>("GET", `${at(repo)}/merge_requests/${number}/notes?sort=desc&per_page=100`);
+			const marked = notes.filter((note) => !note.system && isMarked(note.body)).reverse();
+			const mayPush = new Map<number, boolean>();
+			for (const { author } of marked) {
+				if (mayPush.has(author.id)) continue;
+				try {
+					mayPush.set(author.id, (await api<{ access_level: number }>("GET", `${at(repo)}/members/all/${author.id}`)).access_level >= DEVELOPER);
+				} catch (error) {
+					if (error instanceof Unreachable) throw error;
+					mayPush.set(author.id, false);
+				}
+			}
+			return marked
+				.filter(({ author }) => mayPush.get(author.id))
+				.map(({ id, body, position }) => ({ id: `note:${id}`, text: `${position?.new_path ? `\`${position.new_path}${position.new_line === null ? "" : `:${position.new_line}`}\`: ` : ""}${unmarked(body)}` }))
+				.filter(({ text }) => text !== "");
 		},
 
 		async mayPropose(repo) {

@@ -18,3 +18,5 @@ how it is built, and why not another way.
 | [7](0007-a-run-ends-in-one-of-four-ways.md) | A run ends in one of four ways | accepted |
 | [8](0008-the-kernel-imports-nothing.md) | The kernel imports nothing; it is tested by killing it | accepted |
 | [9](0009-issues-on-github-prs-where-the-repo-is.md) | Issues live on GitHub; a PR lives where its repo does | accepted |
+| [10](0010-the-devs-word-goes-first.md) | The dev's word goes before everything else | proposed |
+| [11](0011-agents-that-cannot-work-are-unreachable.md) | Agents that cannot work are like a forge that cannot be reached | proposed |

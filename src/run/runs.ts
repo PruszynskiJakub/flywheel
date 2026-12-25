@@ -1,5 +1,5 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type { Workspace, workspaces } from "../git/workspace.ts";
 import type { Effect, Millis, Observation, RepoName, Role, RunEnd, RunId, StoryId } from "../kernel/fact.ts";
 import { isMerged, lastRun, type Story } from "../kernel/story.ts";
@@ -129,19 +129,27 @@ export function runs({ home, assignment, w, now, self = [process.execPath, join(
 				specDir: a.specDir,
 				spec: a.spec?.sha ?? null,
 				stories: a.stories,
+				// This run is in the story already, as its last.
+				wishes: story.wishes.filter((wish) => wish.after < story.runs.length),
 				protected: [...BUILTIN_PROTECTED, ...a.protected],
 				sessionId: asked?.sessionId ?? crypto.randomUUID(),
 				startedAt,
 				deadline: startedAt + a.runMinutes * 60_000,
 				stallMinutes: a.stallMinutes,
 			};
-			const found = ctx.repos.filter((repo) => repo.writable).flatMap((repo) => RULE_FILES.filter((file) => existsSync(join(repo.path, file))).map((file) => `${repo.name}/${file}`));
-			const rules = [...new Set([...found, ...a.rules])];
+			// As the base has them: the branch may have changed the rules it is judged by.
+			const named = ctx.repos.filter((repo) => repo.writable).flatMap((repo) => RULE_FILES.map((file) => `${repo.name}/${file}`));
+			const rules: Record<string, string> = {};
+			for (const at of new Set([...named, ...a.rules])) {
+				const [repo = "", ...path] = at.split("/");
+				const text = await w.baseFile(ws, repo, path.join("/"));
+				if (text !== null) rules[at] = text;
+			}
 			const question = story.runs.find((run) => run.id === effect.resumes);
 			const message =
 				asked && question?.end?.how === "asked"
 					? answerMessage(question.end.question, question.answer ?? "")
-					: firstMessage({ ctx, cause: effect.cause, retry: effect.retry, story, heads: await w.heads(ws), merges, rules, order: a.order, ports: a.ports });
+					: firstMessage({ ctx, cause: effect.cause, story, heads: await w.heads(ws), merges, rules: Object.keys(rules), order: a.order, ports: a.ports });
 			const system = systemPrompt(effect.role);
 			const { argv, files } = claude(ctx, a.executors[effect.role], system, asked !== null);
 
@@ -155,6 +163,10 @@ export function runs({ home, assignment, w, now, self = [process.execPath, join(
 				...(effect.role === "reviewer" ? { [PROOF_FILE]: proofOf(ctx) } : {}),
 			};
 			for (const [name, text] of Object.entries(all)) writeFileSync(join(runDir, name), text);
+			for (const [at, text] of Object.entries(rules)) {
+				mkdirSync(dirname(join(runDir, RUN.rules, at)), { recursive: true });
+				writeFileSync(join(runDir, RUN.rules, at), `${text}\n`);
+			}
 			chmodSync(join(runDir, RUN.bin), 0o755);
 			writeJson(join(runDir, RUN.context), ctx);
 			await agent.launch(runDir, agentEnv(runDir, a.ports));
@@ -163,7 +175,18 @@ export function runs({ home, assignment, w, now, self = [process.execPath, join(
 		/** What the story's runs have proven, and the review findings still open. */
 		record(story: Story): { readonly book: ReadonlyMap<number, Evidence>; readonly open: readonly Finding[] } {
 			const earlier = story.runs.map((run) => dirOf(story.id, run.id));
-			return { book: evidenceBook({ earlier, spec: assignment(story.id).spec?.sha ?? null }), open: openAfter(earlierRounds({ earlier })) };
+			return { book: evidenceBook({ earlier, spec: assignment(story.id).spec?.sha ?? null }), open: openAfter(earlierRounds({ earlier }), story.wishes) };
+		},
+
+		/** Ends the current run now, whatever it is doing. What it finished before that counts. */
+		async halt(story: Story, why: string): Promise<Observation[]> {
+			const run = lastRun(story);
+			if (!run) return [];
+			const runDir = dirOf(story.id, run.id);
+			await agent.end(runDir);
+			// Ended already, or its effect is still pending: there is nothing to tell.
+			if (run.end || !agent.wasStarted(runDir)) return [];
+			return [{ type: "ended", run: run.id, end: readJson<RunEnd>(join(runDir, RUN.end)) ?? { how: "lost", why } }];
 		},
 
 		/** How the current run ended, if it has. Ends a process that is done, late or silent. */
@@ -174,10 +197,10 @@ export function runs({ home, assignment, w, now, self = [process.execPath, join(
 			// Not started yet: its effect is still pending.
 			if (!agent.wasStarted(runDir)) return [];
 			const result = (): RunEnd | null => readJson<RunEnd>(join(runDir, RUN.end));
-			const ended = async (lost: string): Promise<Observation[]> => {
+			const ended = async (lost: string, early = false): Promise<Observation[]> => {
 				await agent.end(runDir);
 				// It may have finished while we were looking.
-				return [{ type: "ended", run: run.id, end: result() ?? { how: "lost", why: lost } }];
+				return [{ type: "ended", run: run.id, end: result() ?? { how: "lost", why: lost, ...(early ? { early } : {}) } }];
 			};
 			if (result()) {
 				// Let it say its last words: they hold what the run cost, and a session that asked is resumed later.
@@ -186,7 +209,7 @@ export function runs({ home, assignment, w, now, self = [process.execPath, join(
 			}
 			const ctx = readJson<RunContext>(join(runDir, RUN.context));
 			if (!ctx) return ended("its folder has no run.json");
-			if (!(await agent.isAlive(runDir))) return ended(`it stopped without finishing${lastWords(runDir)}`);
+			if (!(await agent.isAlive(runDir))) return ended(`it stopped without finishing${lastWords(runDir)}`, !existsSync(join(runDir, RUN.activity)));
 			if (now() > ctx.deadline) return ended("it ran out of time");
 			const activity = join(runDir, RUN.activity);
 			const lastSign = Math.max(ctx.startedAt, existsSync(activity) ? statSync(activity).mtimeMs : 0);

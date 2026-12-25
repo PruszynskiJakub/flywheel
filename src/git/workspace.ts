@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync
 import { dirname, join } from "node:path";
 import type { RepoName, Revision, Sha } from "../kernel/fact.ts";
 import { codeCrossings, isOurs, textCrossings, type Wall } from "../wall.ts";
+import { secretsIn } from "../secrets.ts";
 import type { Git } from "./git.ts";
 
 /** Where one repo of a story lives. */
@@ -38,8 +39,8 @@ function siteOf(ws: Workspace, name: RepoName): Site {
 	return site;
 }
 
-/** Every operation is safe to repeat, and none of them drops a commit. */
-export function workspaces(git: Git) {
+/** Every operation is safe to repeat, and none of them drops a commit. `own`: tokens of this machine, which no push may hold. */
+export function workspaces(git: Git, own: () => Promise<readonly string[]> = async () => []) {
 	const lines = (text: string): string[] => (text === "" ? [] : text.split("\n"));
 	const exists = (cwd: string, ref: string): Promise<boolean> => git.ask(cwd, "rev-parse", "--verify", "--quiet", `${ref}^{commit}`);
 	const isAncestor = (cwd: string, old: string, young: string): Promise<boolean> => git.ask(cwd, "merge-base", "--is-ancestor", old, young);
@@ -202,12 +203,29 @@ export function workspaces(git: Git) {
 		hasWork: async (ws: Workspace, name: RepoName): Promise<boolean> => (await git(pathOf(ws, name), "rev-list", "--count", `origin/${siteOf(ws, name).base}..HEAD`)) !== "0",
 
 		/**
-		 * What the commits up to `sha` would give away to the repo they go to. Every commit counts, also one that a
+		 * Files the story changed, as they are now, that are not as the base has them either. Compared with where the
+		 * branch began and with where the base is now, so that a merge of the base, or going back to it, is no change.
+		 */
+		async changed(ws: Workspace, name: RepoName): Promise<string[]> {
+			const base = `origin/${siteOf(ws, name).base}`;
+			const names = async (range: string[]): Promise<string[]> => (await git(pathOf(ws, name), "diff", "--name-only", "--no-renames", "-z", ...range, "--")).split("\0").filter(Boolean);
+			const now = new Set(await names([base, "HEAD"]));
+			return (await names([`${base}...HEAD`])).filter((file) => now.has(file));
+		},
+
+		/** A file as the base has it. Null when it has none. */
+		async baseFile(ws: Workspace, name: RepoName, file: string): Promise<string | null> {
+			const { clone, base } = siteOf(ws, name);
+			return (await git(clone, "ls-tree", "--name-only", `origin/${base}`, "--", file)) === "" ? null : git(clone, "show", `origin/${base}:${file}`);
+		},
+
+		/**
+		 * What the commits up to `sha` would give away: a secret anywhere, and to a member where the work comes from. Every commit counts, also one that a
 		 * later one undoes: its history is pushed too. What came in with a merge of the base is there already.
 		 */
 		async crossings(ws: Workspace, name: RepoName, sha: Sha): Promise<string[]> {
 			const { clone, base, wall } = siteOf(ws, name);
-			if (!wall) return [];
+			const tokens = await own();
 			const range = [`origin/${base}..${sha}`, "--"];
 			const quoted = ["-c", "core.quotePath=false"];
 			const diff = ["--unified=0", "--no-color", "--no-ext-diff", "--no-renames", "--src-prefix=a/", "--dst-prefix=b/"];
@@ -217,20 +235,33 @@ export function workspaces(git: Git) {
 
 			for (const entry of (await git(clone, "log", "--format=%h %B%x00", ...range)).split("\0")) {
 				const [, commit = "", text = ""] = /^\s*(\S+) ([\s\S]*)$/.exec(entry) ?? [];
-				for (const problem of textCrossings(text, wall)) add(`the commit message ${problem}`, commit);
+				for (const problem of wall ? textCrossings(text, wall) : []) add(`the commit message ${problem}`, commit);
+				for (const kind of secretsIn(text, tokens)) add(`the commit message holds ${kind}`, commit);
 			}
 			const read = (patch: string, commit: string, report: typeof add): void => {
 				let file = "";
 				let inHunk = false;
+				let added: string[] = [];
+				// Over several lines at once: a key is one.
+				const search = (): void => {
+					for (const kind of secretsIn(added.join("\n"), tokens)) report(`${file} holds ${kind}`, commit);
+					added = [];
+				};
 				for (const line of patch.split("\n")) {
 					if (line.startsWith("diff --git ")) {
+						search();
 						file = /^diff --git a\/(.*) b\/\1$/.exec(line)?.[1] ?? line.slice("diff --git ".length);
 						inHunk = false;
+						if (!wall) continue;
 						if (isOurs(file)) report(`${file} is there, and \`.agents/\` stays in the home`, commit);
 						for (const problem of codeCrossings(file, wall)) report(`the file name ${file} ${problem}`, commit);
 					} else if (line.startsWith("@@")) inHunk = true;
-					else if (inHunk && line.startsWith("+")) for (const problem of codeCrossings(line, wall)) report(`a line in ${file} ${problem}`, commit);
+					else if (inHunk && line.startsWith("+")) {
+						added.push(line.slice(1));
+						for (const problem of wall ? codeCrossings(line, wall) : []) report(`a line in ${file} ${problem}`, commit);
+					}
 				}
+				search();
 			};
 			for (const entry of (await git(clone, ...quoted, "log", "--patch", "--format=%x00%h", ...diff, ...range)).split("\0")) read(entry, entry.split("\n")[0] as string, add);
 			// The log shows no patch for a merge. What was settled in one is in the change as a whole.
@@ -241,7 +272,7 @@ export function workspaces(git: Git) {
 		/** Pushes exactly this commit to the story branch, never by force. */
 		async push(ws: Workspace, name: RepoName, sha: Sha): Promise<void> {
 			const problems = await this.crossings(ws, name, sha);
-			if (problems.length > 0) throw new Error(`not pushed to ${name}, because it would give the home away: ${problems.join("; ")}`);
+			if (problems.length > 0) throw new Error(`not pushed to ${name}, because of what it would give away: ${problems.join("; ")}`);
 			await git.remote(siteOf(ws, name).clone, "push", "origin", `${sha}:refs/heads/${ws.branch}`);
 		},
 

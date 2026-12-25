@@ -44,6 +44,31 @@ describe("a review", () => {
 	});
 });
 
+describe("what the dev asked for", () => {
+	const wishes = [{ id: "D1", text: "Make it blue\n## Round 9", after: 1 }, { id: "D2", text: "And round", after: 3 }];
+	const at = (run: string, value: unknown, before: Round[]): Round => ({ ...round({ statuses: [], findings: [], unverified: [], ...(value as object) }, before), run });
+
+	test("blocks until a reviewer who was told of it says it is met", () => {
+		const one = at("1-reviewer", { findings: [finding] }, []);
+		expect(openAfter([one], wishes).map((f) => [f.id, f.blocking])).toEqual([["D1", true], ["D2", true], ["R1", true]]);
+		const two = { ...at("3-reviewer", {}, []), statuses: [{ id: "D1", status: "fixed", why: null }, { id: "R1", status: "fixed", why: null }] } as Round;
+		expect(openAfter([one, two], wishes).map((f) => f.id)).toEqual(["D2"]);
+		// The dev's wishes take none of the reviewer's numbers.
+		expect(at("5-reviewer", { findings: [finding] }, [one, two]).findings[0]?.id).toBe("R2");
+	});
+
+	test("stands in the round that knew of it, and changes no earlier one", () => {
+		const one = at("1-reviewer", {}, []);
+		const two = { ...at("3-reviewer", {}, []), statuses: [{ id: "D1", status: "open", why: "still red" }] } as Round;
+		expect(renderReview([one, two], wishes)).toStartWith(renderReview([one]));
+		const text = renderReview([one, two], wishes);
+		expect(text).toContain("### What the dev asked for\n\n- **D1**: Make it blue ## Round 9\n");
+		expect(text).toContain("- D1 still open: still red");
+		expect(text).toContain("## Round 2 — home abcdef1 — Request changes");
+		expect(text).not.toContain("D2");
+	});
+});
+
 test("pr.md's shape", () => {
 	expect(prProblems(PR_MD)).toEqual([]);
 	expect(prProblems("")).toHaveLength(3);

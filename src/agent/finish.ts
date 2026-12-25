@@ -1,8 +1,9 @@
+import { protectedGlob } from "./guard.ts";
 import type { Exec } from "../exec.ts";
 import type { workspaces } from "../git/workspace.ts";
 import type { Outcome } from "../kernel/fact.ts";
 import { textCrossings } from "../wall.ts";
-import { type Evidence, evidenceBook, homeOf, type RunContext, specFile, workspaceOf } from "../run/context.ts";
+import { type Evidence, evidenceBook, homeOf, ownFiles, type RunContext, specFile, workspaceOf } from "../run/context.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -57,6 +58,19 @@ function evidenceProblems(stories: readonly number[], book: ReadonlyMap<number, 
 	];
 }
 
+/** Protected files that the work changes all the same, as a script can. The rules it is judged by must not be its own. */
+async function protectedProblems(ctx: RunContext, w: ReturnType<typeof workspaces>): Promise<string[]> {
+	const out: string[] = [];
+	for (const repo of ctx.repos.filter((r) => r.writable)) {
+		// The spec comes from its own branch, and is brought in again before every run.
+		const code = repo.name === ctx.home ? [...ownFiles(ctx.specDir), specFile(ctx, "spec.md")] : [];
+		const held = (await w.changed(workspaceOf(ctx), repo.name)).filter((file) => !code.includes(file) && protectedGlob(join(repo.path, file), { worktree: repo.path, protected: ctx.protected }) !== null);
+		if (held.length === 0) continue;
+		out.push(`${repo.name}/ changes files that only the dev changes: ${held.join(", ")}. Put back what the base has, in ${repo.name}/, with \`git checkout origin/${repo.base} -- <file>\`, and take out a new one with \`git revert <commit>\`; then commit. If one of them has to change for this story, ask the dev.`);
+	}
+	return out;
+}
+
 /** Everything that keeps this run from ending with this outcome. Empty means it may. */
 export async function finishProblems(ctx: RunContext, outcome: Outcome, deps: { readonly exec: Exec; readonly w: ReturnType<typeof workspaces> }): Promise<string[]> {
 	const ws = workspaceOf(ctx);
@@ -74,6 +88,7 @@ export async function finishProblems(ctx: RunContext, outcome: Outcome, deps: { 
 			problems.push(`A check fails in ${repo.name}/. Fix the code until it passes:\n     $ ${check}  (${result.timedOut ? "timed out" : `exit ${result.code}`})\n${indent(tail)}`);
 		}
 	}
+	problems.push(...(await protectedProblems(ctx, deps.w)));
 	problems.push(...evidenceProblems(ctx.stories.map((s) => s.number), evidenceBook(ctx)));
 
 	const home = homeOf(ctx);
@@ -82,7 +97,7 @@ export async function finishProblems(ctx: RunContext, outcome: Outcome, deps: { 
 		if (head === undefined || !(await deps.w.hasWork(ws, repo.name))) problems.push(`${repo.name}/ has no commits, and the spec says that this story changes it. Build its part. If nothing has to change there, ask the dev.`);
 		else {
 			const crossings = await deps.w.crossings(ws, repo.name, head);
-			if (crossings.length > 0) problems.push(`${repo.name}/ would give away where the work comes from:\n${crossings.slice(0, 20).map((line) => `     - ${line}`).join("\n")}\n     Its whole history is pushed, so taking it out in a new commit is not enough: change the commits named here (\`git commit --amend\`, or \`git reset --soft\` to the commit before them and commit again).`);
+			if (crossings.length > 0) problems.push(`${repo.name}/ would give away what must not leave this machine or the home:\n${crossings.slice(0, 20).map((line) => `     - ${line}`).join("\n")}\n     Its whole history is pushed, so taking it out in a new commit is not enough: change the commits named here (\`git commit --amend\`, or \`git reset --soft\` to the commit before them and commit again).`);
 		}
 		const file = prFile(ctx, repo.name);
 		const at = join(home.path, file);

@@ -90,7 +90,7 @@ function relFolded(abs: string, ctx: Root): string | null {
 }
 
 /** The protected glob a worktree path falls under, or null. */
-function protectedGlob(abs: string, ctx: Root): string | null {
+export function protectedGlob(abs: string, ctx: Root): string | null {
 	const rel = relFolded(abs, ctx);
 	if (rel === null) return null;
 	return ctx.protected.find((g) => matchesGlob(rel, g.toLowerCase())) ?? null;
@@ -187,7 +187,7 @@ function guardWrite(call: ToolCall, ctx: RunContext): Denial {
 	return glob === null ? null : `${place.name}/${relative(place.root.worktree, abs)} is protected (${glob}); ${PROTECTED_HINT}`;
 }
 
-const RECORDS = new Set<string>([RUN.context, RUN.end, RUN.evidence, RUN.review, RUN.friction, RUN.activity, RUN.started, RUN.settings, RUN.bin, RUN.launch]);
+const RECORDS = new Set<string>([RUN.context, RUN.end, RUN.evidence, RUN.review, RUN.friction, RUN.activity, RUN.started, RUN.settings, RUN.bin, RUN.launch, RUN.rules]);
 
 /** The run's folder is free for scratch files, but not the records code keeps there: they are how a run is judged. */
 function changesRun(abs: string, ctx: RunContext): Denial {
@@ -332,6 +332,11 @@ function gitPathTargets(call: GitCall): string[] {
 		if (!a.startsWith("-")) out.push(a);
 	}
 	return out;
+}
+
+/** `git checkout origin/<base> -- <files>`: how a change to a protected file is taken back. */
+function putsBack({ sub, rest }: GitCall, base: string): boolean {
+	return sub === "checkout" && rest[0] === `origin/${base}` && rest[1] === "--";
 }
 
 function writeTargets(segment: string, cmd: { name: string; args: string[] } | null, line: CommandLine | null = null): string[] {
@@ -499,6 +504,7 @@ function guardScript(command: string, ctx: RunContext, start: string, vars: Map<
 				const place = placeOf(abs, ctx);
 				if (place === null) continue;
 				if ("denied" in place) return place.denied;
+				if (git !== null && !/[<>]/.test(masked) && putsBack(git, ctx.repos.find((repo) => repo.name === place.name)?.base ?? "") && gitPathTargets(git).some((t) => raw === t || raw === join(git.dir ?? "", t))) continue;
 				const held = protectedTree(abs, place.root);
 				if (held !== null) return `${place.name}/${relative(place.root.worktree, abs) || "."} is or holds a protected path (${held}); ${PROTECTED_HINT}`;
 			}

@@ -121,6 +121,8 @@ export function homeBody(input: BodyInput): string {
 		...(open.length > 0
 			? [`<details><summary>Open non-blocking findings: ${open.length}</summary>`, "", ...open.map((f) => `- **${f.id}** \`${f.file}${f.line === null ? "" : `:${f.line}`}\`: ${[f.evidence, f.consequence, f.fix].map(flat).filter(Boolean).join(" → ")}`), "", "</details>", ""]
 			: []),
+		"To ask for a change, request changes in a review, or write a comment that starts with `Flywheel:` here or on the issue.",
+		"",
 		`${reviewed} ${checks}`.trim(),
 		"",
 	].join("\n");

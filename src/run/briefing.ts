@@ -13,13 +13,12 @@ import { evidenceBook, homeOf, RUN, type RunContext, short, showHeads, specFile 
 export interface BriefingInput {
 	readonly ctx: RunContext;
 	readonly cause: Cause;
-	readonly retry: boolean;
 	/** As it was when this run was decided. This run is its last. */
 	readonly story: Story;
 	readonly heads: Readonly<Record<RepoName, string>>;
 	/** Per repo whose base code merged for a repair: the files left in conflict. */
 	readonly merges: Readonly<Record<RepoName, readonly string[]>>;
-	/** Rule files of the repos, as `<repo>/<path>`. */
+	/** Rule files of the repos, as `<repo>/<path>`. Their text from the base is in the run's folder. */
 	readonly rules: readonly string[];
 	/** In which people merge the PRs of the repos other than the home. */
 	readonly order: readonly RepoName[];
@@ -45,6 +44,8 @@ const inHome = (ctx: RunContext, file: string): string => `${ctx.home}/${specFil
 const exists = (ctx: RunContext, file: string): boolean => existsSync(join(homeOf(ctx).path, specFile(ctx, file)));
 const refs = (findings: readonly Finding[]): string => findings.map((f) => `${f.id} (${f.blocking ? "blocking" : "non-blocking"}, ${code(f.line === null ? f.file : `${f.file}:${f.line}`)})`).join(", ");
 
+const isWish = ({ wishes }: RunContext, { id }: Finding): boolean => wishes.some((wish) => wish.id === id);
+
 function task({ ctx, rules }: BriefingInput): string[] {
 	const { issue } = ctx;
 	return [
@@ -56,13 +57,16 @@ function task({ ctx, rules }: BriefingInput): string[] {
 		"",
 		...(issue ? [`- The issue: ${issue.url}. Read it with ${code(`gh issue view ${issue.number} --repo ${issue.repo} --json title,body,comments`)}.`] : ["- There is no GitHub issue for this one: the spec is all there is."]),
 		`- The spec, the whole scope: ${code(inHome(ctx, "spec.md"))} (${count(ctx.stories.length, "user story")})`,
-		...(rules.length > 0 ? [`- ${ctx.repos.length > 1 ? "Each repo's rules, for work in that repo" : "The repo's rules"}: ${rules.map(code).join(", ")}. Where they disagree with your system prompt, the system prompt holds.`] : []),
+		...(rules.length > 0 ? [`- ${ctx.repos.length > 1 ? "Each repo's rules, for work in that repo" : "The repo's rules"}: ${rules.map((at) => code(`$FLYWHEEL_RUN_DIR/${RUN.rules}/${at}`)).join(", ")}, as they are on the base branch. Paths in them are relative to the repo. Where they disagree with your system prompt, the system prompt holds.`] : []),
 	];
 }
 
-function whyThisRun({ cause, retry, story }: BriefingInput): string {
-	const before = story.runs.at(-2)?.end;
-	const lost = retry && before?.how === "lost" ? ` The run before this one was lost (${before.why}), so this one takes its place; it may have left uncommitted work.` : "";
+/** It died before it did anything: nothing to tell of it. */
+const isEarly = (run: Run): boolean => run.end?.how === "lost" && run.end.early === true;
+
+function whyThisRun({ cause, story }: BriefingInput): string {
+	const before = story.runs.slice(0, -1).findLast((run) => !isEarly(run))?.end;
+	const lost = before?.how === "lost" ? ` The run before this one was lost (${before.why}), so this one takes its place; it may have left uncommitted work.` : "";
 	switch (cause.why) {
 		case "first":
 			return `First attempt.${lost}`;
@@ -76,12 +80,16 @@ function whyThisRun({ cause, retry, story }: BriefingInput): string {
 			return `The PR cannot merge as it is: ${cause.repairs.map((r) => `${r.repo}: ${r.blocker === "checks" ? "CI failed" : r.blocker}`).join("; ")}.${lost}`;
 		case "resumed":
 			return `The story was stopped, and the dev said to go on.${lost}`;
+		case "respec":
+			return `The dev changed the spec after work had begun, and said to go on.${lost}`;
+		case "wish":
+			return `The dev asked for changes: ${cause.ids.join(", ")}.${lost}`;
 	}
 }
 
 function situation(input: BriefingInput): string[] {
 	const { ctx, cause, merges, story } = input;
-	const open = openAfter(earlierRounds(ctx));
+	const open = openAfter(earlierRounds(ctx), ctx.wishes);
 	const book = [...evidenceBook(ctx).values()];
 	const out = [`# This ${ctx.role === "builder" ? "attempt" : "review"}`, "", `Why this run: ${whyThisRun(input)}`, ""];
 	if (cause.why === "repair") {
@@ -93,7 +101,10 @@ function situation(input: BriefingInput): string[] {
 		}
 	}
 	if (exists(ctx, "handoffs.md")) out.push(`- The last builder's handoff: ${code(inHome(ctx, "handoffs.md"))}`);
-	if (open.length > 0) out.push(`- Open findings, in ${code(inHome(ctx, "review.md"))}: ${refs(open)}`);
+	const asked = open.filter((f) => isWish(ctx, f));
+	const found = open.filter((f) => !isWish(ctx, f));
+	if (found.length > 0) out.push(`- Open findings, in ${code(inHome(ctx, "review.md"))}: ${refs(found)}`);
+	if (asked.length > 0) out.push("- The dev has seen the work and asks for this. It counts as part of the spec, and where the two disagree, this is newer:", ...asked.map((f) => `  - ${f.id}: ${f.evidence.replace(/\n/g, "\n    ")}`));
 	if (ctx.role === "reviewer") {
 		out.push("- The builder's full proof per story: `$FLYWHEEL_RUN_DIR/proof.json`");
 		const last = earlierRounds(ctx).at(-1);
@@ -125,7 +136,7 @@ function line(run: Run): string {
 }
 
 function history({ ctx, story }: BriefingInput): string[] {
-	const earlier = story.runs.slice(0, -1);
+	const earlier = story.runs.slice(0, -1).filter((run) => !isEarly(run));
 	if (earlier.length === 0) return [];
 	const sentBack = earlier.filter((run) => run.end?.how === "reviewed" && run.end.open.some((f) => f.blocking)).length;
 	return ["# History", "", ...earlier.slice(-10).map(line), ...(sentBack >= 2 ? ["", prompt(`reconsider-${ctx.role}`)] : [])];
@@ -170,7 +181,7 @@ function walled({ repos, role, home, specDir }: RunContext): string[] {
 function budget(role: Role, story: Story, limits: Limits): string {
 	const counted = story.runs.filter((run) => run.startedAt >= story.resumedAt);
 	if (role === "reviewer") return `- Review round ${counted.filter((run) => run.end?.how === "reviewed").length + 1} of at most ${limits.reviewRounds}. Another round is not guaranteed.`;
-	const retries = limits.retries - counted.filter((run) => run.retry).length;
+	const retries = limits.retries - counted.filter((run) => run.retry && !isEarly(run)).length;
 	const continues = limits.continues - counted.filter((run) => run.end?.how === "finished" && run.end.outcome === "continue").length;
 	return `- Left for this story: ${retries} of ${limits.retries} retries, ${continues} of ${limits.continues} continues. Another run is not guaranteed: leave the branch and the handoff so that anyone can carry on.`;
 }
@@ -179,10 +190,10 @@ function now(input: BriefingInput): string[] {
 	const { ctx, cause, merges } = input;
 	const rounds = earlierRounds(ctx);
 	if (ctx.role === "reviewer") {
-		const open = openAfter(rounds);
+		const open = openAfter(rounds, ctx.wishes);
 		const last = rounds.at(-1);
 		return [
-			...(open.length > 0 ? [`Give ${open.map((f) => f.id).join(", ")} a status on this commit.`] : []),
+			...(open.length > 0 ? [`Give ${open.map((f) => f.id).join(", ")} a status on this commit.${open.some((f) => isWish(ctx, f)) ? " One that starts with D is what the dev asked for: it is `fixed` once you have seen that it is done." : ""}`] : []),
 			last
 				? `Review what changed since round ${rounds.length} (${showHeads(last.revision)}) and what it could break. Where that is a merge of the base, check that both sides still work. Check that \`pr.md\` still matches the code.`
 				: "Review the whole change on both axes: every story against the spec and its proof, the repo's checks, the repo's rules. Check the riskiest stories yourself in the running app.",
@@ -207,8 +218,12 @@ function now(input: BriefingInput): string[] {
 		}
 		case "findings":
 			return ["Read the blocking findings in `review.md` first. Fix each one, or, if you are sure one is wrong, leave the code and say why in your summary. Non-blocking findings are your call.", "Then prove again the stories your fixes touch, keep `pr.md` true, and finish `ready`."];
+		case "wish":
+			return ["Do what the dev asks for above, and nothing else. When you cannot tell what is meant, or it cannot be done, ask.", "Then prove again the stories your changes touch, keep `pr.md` true, and finish `ready`."];
+		case "respec":
+			return ["Read the spec again: it is not the one that was built. Compare it with the code, build what is new or different, and take out what it no longer asks for. No proof given for the old spec counts, so prove every story again. Rewrite `pr.md` to match, and finish."];
 		case "first":
-			return input.retry
+			return input.story.runs.slice(0, -1).some((run) => !isEarly(run))
 				? ["Look at what the lost run left (`git status`, `git log`), keep what is good, build the rest of the spec, prove each story, write `pr.md` and finish."]
 				: [`Build the spec's ${count(ctx.stories.length, "user story")}, prove each one in the running app, write \`pr.md\` and finish. Nothing has been built yet.`];
 		default:

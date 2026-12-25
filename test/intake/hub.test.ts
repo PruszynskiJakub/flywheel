@@ -33,7 +33,7 @@ esac`,
 
 	const run = join(runsOf(home, "acme/home#1"), "1-builder");
 	const refusal = readFileSync(join(run, "refusal"), "utf8");
-	for (const part of ["api/ would give away where the work comes from", "the commit message names the home's issue, #1", "app/ has no commits", "pr-app.md is missing", "a first line `# <title>`", "it names the home, acme/home"]) expect(refusal).toContain(part);
+	for (const part of ["api/ would give away what must not leave", "the commit message names the home's issue, #1", "app/ has no commits", "pr-app.md is missing", "a first line `# <title>`", "it names the home, acme/home"]) expect(refusal).toContain(part);
 	const prompt = readFileSync(join(run, "stdin"), "utf8");
 	for (const part of ["`api/`, `app/` may belong to people who must not learn", "merged in this order: `api/`, `app/`", "`guide/`: read only"]) expect(prompt).toContain(part);
 
@@ -95,7 +95,7 @@ test.concurrent("a member that cannot be cloned holds the story; other repos on 
 }, 60_000);
 
 test.concurrent("a member on a GitLab: its MR goes there, and the VPN may be off for a while", async () => {
-	const it = await watched(`case $run in *builder) ${MEMBERS}; ${BUILD};; *) ${APPROVE};; esac`, true, "gitlab.acme.test");
+	const it = await watched(`case $run in *builder) ${MEMBERS}; ${BUILD};; 4-reviewer) echo '{"statuses":[{"id":"D1","status":"fixed"}],"findings":[],"unverified":[]}' | review;; *) ${APPROVE};; esac`, true, "gitlab.acme.test");
 	const { github, gitlab, home } = it;
 	it.label();
 	await it.spec(SPEC + REPOS);
@@ -115,6 +115,16 @@ test.concurrent("a member on a GitLab: its MR goes there, and the VPN may be off
 	expect(github.pulls.map(({ repo, draft }) => [repo, draft])).toEqual([["acme/api", false], ["acme/home", true]]);
 	expect(github.pulls[1]?.body).toContain("- acme/mobile/app: https://gitlab.acme.test/acme/mobile/app/-/merge_requests/3");
 
+	// What the dev writes on the MR goes to a builder; what others write there does not.
+	gitlab.notes.push("Looks good", "Flywheel: use the short name\n");
+	gitlab.may = false;
+	await it.pass(2);
+	expect(it.waitsFor("merge")()).toBe(true);
+	gitlab.may = true;
+	await it.until(() => it.story().runs.length === 4);
+	expect(it.story().wishes).toEqual([{ id: "D1", text: "(on the app PR) use the short name", after: 2 }]);
+	await it.until(it.waitsFor("merge"));
+
 	// Out of reach while the story waits for people: that is no reason to stop.
 	const facts = it.journal.read("acme/home#1").length;
 	it.later(600);
@@ -132,5 +142,5 @@ test.concurrent("a member on a GitLab: its MR goes there, and the VPN may be off
 	await it.merge(1);
 	await it.until(() => "over" in it.next());
 	expect(it.next()).toEqual({ over: "merged" });
-	expect(gitlab.writes).toEqual(["open 3", "edit 3"]);
+	expect(gitlab.writes).toEqual(["open 3", "edit 3", "edit 3"]);
 }, 60_000);

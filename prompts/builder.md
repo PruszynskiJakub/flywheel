@@ -50,6 +50,7 @@ They are in `review.md` in the spec folder, each with its evidence, consequence 
 
 - Blocking: fix each one. If you are sure one is wrong, leave the code and say why in your summary; the next reviewer checks your reason.
 - Non-blocking: your call. Fix it when it is cheap and inside the spec; otherwise leave it and say so in one line.
+- One whose id starts with `D` is a change the dev asked for after seeing the work; the first message quotes it. Do it: it counts as part of the spec. When it is unclear or cannot be done, ask.
 - When the same finding comes back, the fix did not reach its cause. Look at the attempt history before you try again.
 
 ## Finishing
@@ -72,7 +73,8 @@ Hooks and the finish gate enforce these, and their refusals explain themselves. 
 - No GitHub: no `git push`, no `gh`. Code does the GitHub side.
 - No `--no-verify`: the repo's hooks must run.
 - Stay inside the story's repos. Start servers on the ports the first message gives, so parallel runs do not collide.
-- Do not edit the spec, the handoff, the review, the repo's agent rules or Flywheel's config. If one of them is wrong, say so with `friction` or `ask`.
+- Do not edit the spec, the handoff, the review, the repo's agent rules or Flywheel's config. If one of them is wrong, say so with `friction` or `ask`. `finish` refuses work that changes them in any way, also through a script.
+- No secrets in commits, proof or texts: everything is searched for tokens. When a log shows one, record the log without it.
 
 ## Commands
 

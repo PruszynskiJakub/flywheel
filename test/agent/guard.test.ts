@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { guard, hook, matchesGlob, type ToolCall } from "../../src/agent/guard.ts";
 import { BUILTIN_PROTECTED, ENV_RUN_DIR, RUN, type RunContext } from "../../src/run/context.ts";
 
-const repo = (name: string, path: string, writable = true) => ({ name, path, writable, clone: "/none", origin: null, wall: null, base: "main", own: [], checks: [] });
+const repo = (name: string, path: string, writable = true) => ({ name, path, writable, clone: "/none", origin: null, wall: null, base: "main", own: [], checks: [], gitlab: null });
 const ctx: RunContext = {
 	run: "1-builder",
 	story: "acme/app#42",
@@ -21,6 +21,7 @@ const ctx: RunContext = {
 	specDir: ".agents/specs/42-x",
 	spec: null,
 	stories: [],
+	wishes: [],
 	protected: [...BUILTIN_PROTECTED, "infra/**"],
 	sessionId: "s",
 	startedAt: 0,
@@ -134,6 +135,11 @@ describe("guardToolUse", () => {
 		expect(kind(bash("git checkout HEAD~1 -- .agents/specs/1-x/spec.md"))).toBe("deny");
 		expect(kind(bash("git checkout HEAD~1 .agents/specs/1-x/spec.md"))).toBe("deny");
 		expect(kind(bash("git restore --source HEAD~2 .claude"))).toBe("deny");
+		// Taking such a change back is what `finish` asks for.
+		expect(kind(bash("git checkout origin/main -- AGENTS.md .claude/settings.json"))).toBe("allow");
+		expect(kind(bash("git -C /w/slot-1 checkout origin/main -- AGENTS.md"))).toBe("allow");
+		expect(kind(bash("git checkout origin/other -- AGENTS.md"))).toBe("deny");
+		expect(kind(bash("git checkout origin/main -- AGENTS.md > CLAUDE.md"))).toBe("deny");
 		expect(kind(bash("git rm -r .agents/specs"))).toBe("deny");
 		expect(kind(bash("git checkout -- src/a.ts"))).toBe("allow");
 		expect(kind(bash("cp /tmp/a.ts ."))).toBe("allow");

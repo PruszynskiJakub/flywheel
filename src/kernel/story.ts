@@ -11,6 +11,17 @@ export interface Run {
 	readonly firstPass: boolean;
 	readonly end: (RunEnd & { readonly at: Millis }) | null;
 	readonly answer: string | null;
+	/** The run whose session it carries on. */
+	readonly resumes: RunId | null;
+}
+
+/** A change the dev asked for once work was under way. It is a blocking finding until a reviewer closes it. */
+export interface Wish {
+	/** `D1`, `D2`: never the id of a reviewer's finding. */
+	readonly id: string;
+	readonly text: string;
+	/** How many runs there were when it came. Only a later run was told of it. */
+	readonly after: number;
 }
 
 /** An effect that was started and is not known to have finished. */
@@ -36,13 +47,26 @@ export interface Story {
 	readonly done: ReadonlyMap<string, Millis>;
 	readonly prs: ReadonlyMap<RepoName, Pr>;
 	readonly seen: ReadonlyMap<RepoName, { readonly state: RepoState; readonly at: Millis }>;
-	readonly stop: { readonly reason: string; readonly at: Millis } | null;
+	readonly stop: { readonly reason: string; readonly at: Millis; readonly by?: "dev" } | null;
 	readonly stops: number;
 	/** When the dev last said to go on; 0 before that. Budgets count from here. */
 	readonly resumedAt: Millis;
+	readonly wishes: readonly Wish[];
+	/** Comments that were taken as an answer or a wish. */
+	readonly heard: ReadonlySet<string>;
+	/** What the dev asked for that no builder has been started on yet. It goes before everything else. */
+	readonly wanted: Cause | null;
+	/** What the dev has been told that the story waits for. */
+	readonly told: ReadonlySet<string>;
 }
 
 export const lastRun = (story: Story): Run | null => story.runs.at(-1) ?? null;
+
+/** How many of the last runs in a row died before they used a tool. */
+export function diedEarly(story: Story): number {
+	const last = story.runs.findLastIndex((run) => !(run.end?.how === "lost" && run.end.early));
+	return story.runs.length - 1 - last;
+}
 
 export const isMerged = (story: Story, repo: RepoName): boolean => story.seen.get(repo)?.state.is === "merged";
 
@@ -55,8 +79,9 @@ function intend(story: Story, effect: Effect, at: Millis): Story {
 	const next: Story = { ...story, pending: { effect, tries: 0, refusals: 0, lastTryAt: at, error: null } };
 	if (effect.do !== "run") return next;
 	const touched = story.runs.some((run) => run.end?.how === "reviewed") || [...story.done.keys()].some((key) => key.startsWith("push:"));
-	const run: Run = { id: effect.run, role: effect.role, cause: effect.cause, retry: effect.retry, startedAt: at, firstPass: !touched, end: null, answer: null };
-	return { ...next, runs: [...story.runs, run] };
+	const run: Run = { id: effect.run, role: effect.role, cause: effect.cause, retry: effect.retry, startedAt: at, firstPass: !touched, end: null, answer: null, resumes: effect.resumes };
+	// What is wanted goes before any other run, so this is the builder that is given it.
+	return { ...next, runs: [...story.runs, run], wanted: null };
 }
 
 function apply(story: Story, fact: Recorded): Story {
@@ -81,17 +106,33 @@ function apply(story: Story, fact: Recorded): Story {
 		case "ended":
 			return editRun(story, fact.run, { end: { ...fact.end, at } });
 		case "answered":
-			return editRun(story, fact.run, { answer: fact.text });
+			return { ...editRun(story, fact.run, { answer: fact.text }), heard: new Set([...story.heard, ...(fact.from ?? [])]) };
+		case "wished": {
+			const wish: Wish = { id: `D${story.wishes.length + 1}`, text: fact.text, after: story.runs.length };
+			const ids = [...(story.wanted?.why === "wish" ? story.wanted.ids : []), wish.id];
+			return {
+				...story,
+				wishes: [...story.wishes, wish],
+				heard: new Set(story.heard).add(fact.from),
+				wanted: story.wanted?.why === "respec" ? story.wanted : { why: "wish", ids },
+				// Asking for something is also saying to go on.
+				pending: story.stop ? null : story.pending,
+				stop: null,
+				resumedAt: at,
+			};
+		}
+		case "told":
+			return { ...story, told: new Set(story.told).add(fact.about) };
 		case "seen":
 			return { ...story, seen: new Map(story.seen).set(fact.repo, { state: fact.state, at }) };
 		case "stopped": {
 			// A run that never got off the ground is over too, or the story would wait for it forever.
 			const p = story.pending;
 			const base = p?.effect.do === "run" ? editRun(story, p.effect.run, { end: { how: "lost", why: p.error ?? "could not start", at } }) : story;
-			return { ...base, pending: null, stop: { reason: fact.reason, at }, stops: story.stops + 1 };
+			return { ...base, pending: null, stop: { reason: fact.reason, at, ...(fact.by ? { by: fact.by } : {}) }, stops: story.stops + 1 };
 		}
 		case "resumed":
-			return { ...story, pending: null, stop: null, resumedAt: at, limits: fact.limits ?? story.limits, repos: fact.repos ?? story.repos, work: fact.work ?? story.work };
+			return { ...story, pending: null, stop: null, resumedAt: at, limits: fact.limits ?? story.limits, repos: fact.repos ?? story.repos, work: fact.work ?? story.work, wanted: fact.work ? { why: "respec" } : story.wanted };
 	}
 }
 
@@ -113,6 +154,10 @@ export function fold(facts: readonly Recorded[]): Story {
 		stop: null,
 		stops: 0,
 		resumedAt: 0,
+		wishes: [],
+		heard: new Set(),
+		wanted: null,
+		told: new Set(),
 	};
 	return rest.reduce(apply, story);
 }
@@ -124,6 +169,8 @@ export function isNews(story: Story, o: Observation): boolean {
 			return story.runs.some((run) => run.id === o.run && run.end === null);
 		case "answered":
 			return story.runs.some((run) => run.id === o.run && run.end?.how === "asked" && run.answer === null);
+		case "wished":
+			return !story.heard.has(o.from);
 		case "seen":
 			return !isMerged(story, o.repo) && !isDeepStrictEqual(story.seen.get(o.repo)?.state, o.state);
 	}
