@@ -6,13 +6,13 @@ import { githubApi } from "./forge/api.ts";
 import { github } from "./forge/github.ts";
 import { gitWith } from "./git/git.ts";
 import { workspaces } from "./git/workspace.ts";
-import { type Home, loadMachine, type MachineConfig, type RepoConfig, rolesOf } from "./intake/config.ts";
-import { HOME, inbox, intake, isOver, repoOfStory } from "./intake/intake.ts";
+import { HOME, type Home, loadMachine, type MachineConfig, type RepoConfig, rolesOf } from "./intake/config.ts";
+import { inbox, intake, isOver, repoOfStory } from "./intake/intake.ts";
 import { issueLocks } from "./intake/lock.ts";
 import type { Millis, StoryId } from "./kernel/fact.ts";
 import { fold } from "./kernel/story.ts";
 import { type Journal, tick, type World } from "./kernel/tick.ts";
-import { type Assignment, runs, runsOf } from "./run/runs.ts";
+import { type Assignment, folderOf, runs, runsOf } from "./run/runs.ts";
 import { fileJournal } from "./store/file-journal.ts";
 import { world } from "./world.ts";
 
@@ -28,7 +28,7 @@ function machineId(home: string): string {
 
 /** A story's work, with the configs as they are now, so that a fixed check or another model counts from the next run. */
 function assignmentOf(home: string, id: StoryId, journal: Journal, machine: MachineConfig, configs: ReadonlyMap<string, RepoConfig>): Assignment {
-	const { work } = fold(journal.read(id));
+	const { work, repos: plans } = fold(journal.read(id));
 	const slug = repoOfStory(id);
 	const repo: Home | undefined = machine.repos.find((r) => r.slug === slug);
 	const config = configs.get(slug);
@@ -37,14 +37,22 @@ function assignmentOf(home: string, id: StoryId, journal: Journal, machine: Mach
 	if (!config) throw new Error(`the config of ${slug} cannot be read`);
 	const roles = rolesOf(config, machine);
 	if ("problems" in roles) throw new Error(roles.problems.join("; "));
+	const repos = plans.map(({ name }): Assignment["repos"][number] => {
+		if (name === HOME) return { name, slug, clone: repo.path, origin: null, base: config.base, checks: config.checks, wall: null };
+		const member = config.members.find((m) => m.name === name);
+		if (!member) throw new Error(`${name} is not a member of ${slug} any more`);
+		// The same place as the MVP's: one clone per repo, for every story and home on this machine.
+		return { name, slug: member.slug, clone: join(home, "clones", member.slug.replace("/", "__")), origin: member.origin, base: member.base, checks: member.checks, wall: { slug, issue: work.issue.number } };
+	});
 	const from = config.ports.base + (work.slot - 1) * config.ports.step;
 	return {
 		title: work.title,
 		issue: work.issue,
-		dir: join(home, "stories", id.replace("#", "-").replace("~", ".")),
+		dir: join(home, "stories", folderOf(id)),
 		branch: work.branch,
 		home: HOME,
-		repos: [{ name: HOME, slug, clone: repo.path, base: config.base, checks: config.checks }],
+		repos,
+		order: work.spec.order ?? [],
 		specDir: work.spec.dir,
 		spec: { branch: work.spec.branch, sha: work.spec.sha },
 		label: config.label,

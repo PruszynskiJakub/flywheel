@@ -8,7 +8,7 @@ import { fold, type Story } from "../../src/kernel/story.ts";
 import { journalOf, passes } from "../../src/watch.ts";
 import { FakeGitHub } from "../forge/fake-github.ts";
 import { commitAll, git, runSim, SPEC_DIR, write } from "../run/fixture.ts";
-import { ONE_REPO } from "../sim.ts";
+import { HUB, ONE_REPO } from "../sim.ts";
 
 export const SPEC = `# Login
 
@@ -45,9 +45,13 @@ None.
 None.
 `;
 
+/** Cloned by Flywheel itself, so none of them uses the fixture's own clones. */
+const members = (root: string): string =>
+	["api", "app", "guide"].map((name, i) => `${i === 0 ? "members:\n" : ""}  - { name: ${name}, repo: acme/${name}, remote: "${root}/origin/${name}", ${name === "guide" ? "reference: true" : 'checks: ["test -s app.txt"]'} }\n`).join("");
+
 /** The whole watch over real config files and repos. Not real: the model and GitHub's servers. */
-export async function watched(script: string) {
-	const { real, assignment } = await runSim(ONE_REPO, script);
+export async function watched(script: string, hub = false) {
+	const { real, assignment } = await runSim(hub ? HUB : ONE_REPO, script);
 	const home = join(real.root, "home");
 	const clone = real.at("clone", "home");
 	const mate = real.at("mate", "home");
@@ -57,9 +61,9 @@ export async function watched(script: string) {
 		join(home, "config.yaml"),
 		`executors:\n  strong: { harness: claude, model: big }\n  fast: { harness: claude, model: small }\nrepos:\n  - { slug: acme/home, path: ${clone} }\nbins: { claude: ${assignment.executors.builder.bin} }\n`,
 	);
-	await real.mateCommits("home", ".agents/flywheel.yaml", 'roles: { builder: [strong], reviewer: [strong, fast] }\nchecks: ["test -s app.txt"]\n');
+	await real.mateCommits("home", ".agents/flywheel.yaml", 'roles: { builder: [strong], reviewer: [strong, fast] }\nchecks: ["test -s app.txt"]\n' + (hub ? members(real.root) : ""));
 
-	const github = new FakeGitHub(() => origin);
+	const github = new FakeGitHub((slug) => real.at("origin", slug.split("/")[1] as string));
 	const logs: string[] = [];
 	let ahead = 0;
 	const now = (): number => Date.now() + ahead;
@@ -108,12 +112,14 @@ export async function watched(script: string) {
 		},
 		async merge(index = 0): Promise<void> {
 			const pull = github.pulls[index] as FakeGitHub["pulls"][number];
+			const name = pull.repo.split("/")[1] as string;
+			const mate = real.at("mate", name);
 			await git(mate, "fetch", "--quiet", "origin");
 			await git(mate, "checkout", "--quiet", "-B", "main", "origin/main");
 			await git(mate, "merge", "--quiet", "--no-edit", `origin/${pull.branch}`);
 			await git(mate, "push", "--quiet", "origin", "main");
 			Object.assign(pull, { state: "closed", merged: true });
-			Object.assign(github.issues.get(1) as object, { state: "closed" });
+			if (name === "home") Object.assign(github.issues.get(1) as object, { state: "closed" });
 		},
 		refs: async (): Promise<string[]> => (await git(origin, "for-each-ref", "--format=%(refname)")).split("\n"),
 		comments: (kind: string): string[] => github.comments.map((c) => c.body).filter((body) => body.includes(`<!-- flywheel:${kind}`)),

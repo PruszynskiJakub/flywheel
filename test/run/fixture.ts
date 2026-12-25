@@ -5,7 +5,7 @@ import { type Workspace, workspaces } from "../../src/git/workspace.ts";
 import { decide, type Decision } from "../../src/kernel/decide.ts";
 import type { Effect, Pr, RepoPlan } from "../../src/kernel/fact.ts";
 import { isMerged, type Story } from "../../src/kernel/story.ts";
-import { type Assignment, runs } from "../../src/run/runs.ts";
+import { type Assignment, runDirOf, runs } from "../../src/run/runs.ts";
 import { Sim } from "../sim.ts";
 
 export const SPEC_DIR = ".agents/specs/1-login";
@@ -42,7 +42,7 @@ export class RunSim extends Sim {
 		this.runs = runs({ home: join(real.root, "flywheel"), assignment: () => assignment, w, now: () => this.now });
 	}
 	runDir(id: string): string {
-		return join(this.real.root, "flywheel", "runs", encodeURIComponent(this.id), id);
+		return runDirOf(join(this.real.root, "flywheel"), this.id, id);
 	}
 	read(run: string, file: string): string {
 		return readFileSync(join(this.runDir(run), file), "utf8");
@@ -93,7 +93,8 @@ export async function runSim(plans: readonly RepoPlan[], script: string, over: P
 		dir: real.ws.dir,
 		branch: real.ws.branch,
 		home: "home",
-		repos: plans.map(({ name }) => ({ name, slug: `acme/${name}`, clone: real.at("clone", name), base: "main", checks: name === "home" ? ["test -s app.txt"] : [] })),
+		repos: plans.map(({ name }) => ({ name, slug: `acme/${name}`, clone: real.at("clone", name), origin: null, base: "main", wall: name === "home" ? null : { slug: "acme/home", issue: 7 }, checks: name === "home" ? ["test -s app.txt"] : [] })),
+		order: [],
 		specDir: SPEC_DIR,
 		spec: null,
 		label: null,

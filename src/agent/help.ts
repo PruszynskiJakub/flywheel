@@ -30,7 +30,7 @@ ${PR_SHAPE.map((line) => `- ${line}`).join("\n")}
 
 - Link evidence files by their path in the repo, e.g. \`![after](evidence/1a2b3c4d5e6f.png)\` for an image or \`[output](evidence/0f9e8d7c6b5a.txt)\` for a log. Flywheel turns image paths into links that display on GitHub.
 - Flywheel adds the line that closes the issue; do not add it yourself.
-- When the story changes other repos, each has its own pr-<repo>.md next to pr.md; its first \`# \` line is that PR's title.
+- When the story changes other repos, each has its own pr-<repo>.md next to pr.md; its first \`# \` line is that PR's title. It is read by people who know only that repo: say what changes there and what proves it, in that repo's terms. It must not name the home repo, its issue or an .agents/ path, and cannot link the proof files, which are in the home. Flywheel adds the links to the other PRs.
 - Say what was not proven, and why.
 - Commit it before finish.
 `,

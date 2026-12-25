@@ -91,10 +91,60 @@ export interface RepoConfig {
 	readonly stallMinutes: number;
 	readonly ports: { readonly base: number; readonly step: number };
 	readonly protected: readonly string[];
-	/** Rule files, as paths in the repo. The ones every repo may have are found by themselves. */
+	/** More rule files, as paths in the repo. The usual ones are found by themselves. */
 	readonly rules: readonly string[];
-	/** Whether a PR waits for CI. */
+	/** Whether a PR waits for CI. Without a word on it: yes, unless there are members. */
 	readonly ci: boolean;
+	/** The other repos that a story of this home may change or read. */
+	readonly members: readonly Member[];
+}
+
+export interface Member {
+	/** What specs call it, and its folder in a story. */
+	readonly name: string;
+	/** `owner/name` */
+	readonly slug: string;
+	/** Where to clone it from. Null in a parsed file that does not say; a loaded config always has it. */
+	readonly origin: string | null;
+	readonly base: string;
+	/** Only ever read. */
+	readonly reference: boolean;
+	readonly checks: readonly string[];
+	readonly ci: boolean;
+}
+
+/** The home's folder in a story, and its name among the story's repos. */
+export const HOME = "home";
+
+function membersOf(s: Shape, raw: unknown): Member[] {
+	if (raw && !Array.isArray(raw)) s.problems.push("members must be a list");
+	const members = (Array.isArray(raw) ? (raw as unknown[]) : []).map((entry, i): Member => {
+		const at = `members[${i}]`;
+		const fields = s.map(entry, at, ["name", "repo", "remote", "base", "reference", "checks", "ci"], ["web"]);
+		const name = s.text(fields.name, `${at}.name`);
+		const slug = s.text(fields.repo, `${at}.repo`);
+		// It is a folder next to the home's, and stands in file names and in specs.
+		if (name && (!/^[a-z0-9][a-z0-9_-]*$/.test(name) || name === HOME)) s.problems.push(`${at}.name must be lower case letters, digits, - and _, and not "${HOME}"`);
+		if (slug && !SLUG.test(slug)) s.problems.push(`${at}.repo must look like owner/name`);
+		return {
+			name,
+			slug,
+			origin: fields.remote === undefined ? null : s.text(fields.remote, `${at}.remote`),
+			base: s.text(fields.base, `${at}.base`, "main"),
+			reference: s.flag(fields.reference, `${at}.reference`, false),
+			checks: s.texts(fields.checks, `${at}.checks`),
+			ci: s.flag(fields.ci, `${at}.ci`, true),
+		};
+	});
+	for (const key of ["name", "slug"] as const) if (new Set(members.map((member) => member[key].toLowerCase())).size < members.length) s.problems.push(`members has the same ${key === "name" ? "name" : "repo"} twice`);
+	return members;
+}
+
+/** A member is taken to live where the home lives: the same host, reached the same way. */
+export function originFor(homeOrigin: string, home: string, member: string): string | null {
+	const at = homeOrigin.toLowerCase().lastIndexOf(home.toLowerCase());
+	const [before, after] = [homeOrigin.slice(0, at), homeOrigin.slice(at + home.length)];
+	return at > 0 && /[/:]$/.test(before) && /^(\.git)?\/?$/.test(after) ? `${before}${member}${after}` : null;
 }
 
 export function parseRepo(text: string): Checked<RepoConfig> {
@@ -111,8 +161,7 @@ export function parseRepo(text: string): Checked<RepoConfig> {
 	const limits = s.map(raw.limits, "limits", ["runMinutes", "stallMinutes", "retries", "continues", "reviewRounds", "sameFindingRounds", "ciMinutes", "silentMinutes"]);
 	const limit = (name: string, fallback: number, least = 1): number => s.count(limits[name], `limits.${name}`, fallback, least);
 	const ports = s.map(raw.ports, "ports", ["base", "step"]);
-	if (Array.isArray(raw.members) ? raw.members.length > 0 : raw.members) s.problems.push("it lists members: this version works on one repo at a time, and cannot keep a home's details out of the members' PRs yet");
-	if (raw.ci !== undefined && typeof raw.ci !== "boolean") s.problems.push("ci must be true or false");
+	const members = membersOf(s, raw.members);
 	return s.done({
 		label: s.text(raw.label, "label", "flywheel"),
 		base: s.text(raw.base, "base", "main"),
@@ -131,11 +180,11 @@ export function parseRepo(text: string): Checked<RepoConfig> {
 		ports: { base: s.count(ports.base, "ports.base", 3000), step: s.count(ports.step, "ports.step", 10) },
 		protected: s.texts(raw.protected, "protected"),
 		rules: s.texts(raw.rules, "rules"),
-		ci: raw.ci !== false,
+		// A home with members holds specs and proof, and has as a rule no CI to wait for.
+		ci: s.flag(raw.ci, "ci", members.length === 0),
+		members,
 	});
 }
-
-const RULE_FILES = ["AGENTS.md", "CLAUDE.md"];
 
 /** The config as committed, never the dev's own copy. Read from the last fetch, so it is there without a network. */
 export async function loadRepo(git: Git, { slug, path }: Home): Promise<Checked<RepoConfig>> {
@@ -161,9 +210,15 @@ export async function loadRepo(git: Git, { slug, path }: Home): Promise<Checked<
 		const own = base === ref ? text : await read(base);
 		if (own === null) return { problems: [`${slug}: ${REPO_FILE} names the base ${first.ok.base}, and ${base} has no ${REPO_FILE}`] };
 		const config = parse(own, base);
-		if ("problems" in config) return config;
-		const found = (await git(path, "ls-tree", "--name-only", base, ...RULE_FILES)).split("\n").filter(Boolean);
-		return { ok: { ...config.ok, rules: [...new Set([...found, ...config.ok.rules])] } };
+		if ("problems" in config || config.ok.members.length === 0) return config;
+		// As it is written down, before any `insteadOf`, which will be applied to the member's as well.
+		const homeOrigin = await git(path, "config", "--get", "remote.origin.url");
+		const members = config.ok.members.map((member) => ({ ...member, origin: member.origin ?? originFor(homeOrigin, slug, member.slug) }));
+		const problems = members.flatMap(({ name, origin, slug: own }) => [
+			...(origin === null ? [`${slug}: the member ${name} needs a \`remote\`, because ${homeOrigin} does not say where ${own} is`] : []),
+			...(own.toLowerCase() === slug.toLowerCase() ? [`${slug}: the member ${name} is the home itself`] : []),
+		]);
+		return problems.length > 0 ? { problems } : { ok: { ...config.ok, members } };
 	}
 	return { problems: [`${slug} has no ${REPO_FILE} on its default branch. The least it needs:\n\nroles: { builder: [strong], reviewer: [fast] }\nchecks: ["bun test"]`] };
 }

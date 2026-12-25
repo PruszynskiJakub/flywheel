@@ -190,7 +190,7 @@ function land(story: Story, open: readonly RepoPlan[], headOf: (repo: RepoPlan) 
 			continue;
 		}
 		if (!turn.includes(repo) || story.done.has(ready(repo.name, head).key)) continue;
-		if (state.ci === "none" && waited > silentMinutes * MINUTE) return { stop: `no CI showed up on the ${repo.name} PR in ${plural(silentMinutes, "minute")}` };
+		if (state.ci === "none" && waited > silentMinutes * MINUTE) return { stop: `no CI showed up on the ${repo.name} PR in ${plural(silentMinutes, "minute")}; if this repo has none, set \`ci: false\` for it in the config` };
 		if (waited > ciMinutes * MINUTE) return { stop: `CI on the ${repo.name} PR did not finish in ${plural(ciMinutes, "minute")}` };
 		settling.push(repo.name);
 	}

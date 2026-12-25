@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { prFile } from "../agent/finish.ts";
 import { earlierRounds, type Finding, openAfter } from "../agent/review.ts";
 import type { Cause, Limits, RepoName, Role } from "../kernel/fact.ts";
-import type { Run, Story } from "../kernel/story.ts";
+import { isMerged, type Run, type Story } from "../kernel/story.ts";
 import { evidenceBook, homeOf, RUN, type RunContext, short, showHeads, specFile } from "./context.ts";
 
 export interface BriefingInput {
@@ -21,6 +21,8 @@ export interface BriefingInput {
 	readonly merges: Readonly<Record<RepoName, readonly string[]>>;
 	/** Rule files of the repos, as `<repo>/<path>`. */
 	readonly rules: readonly string[];
+	/** In which people merge the PRs of the repos other than the home. */
+	readonly order: readonly RepoName[];
 	readonly ports: { readonly from: number; readonly to: number };
 }
 
@@ -54,7 +56,7 @@ function task({ ctx, rules }: BriefingInput): string[] {
 		"",
 		...(issue ? [`- The issue: ${issue.url}. Read it with ${code(`gh issue view ${issue.number} --repo ${issue.repo} --json title,body,comments`)}.`] : ["- There is no GitHub issue for this one: the spec is all there is."]),
 		`- The spec, the whole scope: ${code(inHome(ctx, "spec.md"))} (${count(ctx.stories.length, "user story")})`,
-		...(rules.length > 0 ? [`- The repo's rules: ${rules.map(code).join(", ")}. Where they disagree with your system prompt, the system prompt holds.`] : []),
+		...(rules.length > 0 ? [`- ${ctx.repos.length > 1 ? "Each repo's rules, for work in that repo" : "The repo's rules"}: ${rules.map(code).join(", ")}. Where they disagree with your system prompt, the system prompt holds.`] : []),
 	];
 }
 
@@ -129,7 +131,7 @@ function history({ ctx, story }: BriefingInput): string[] {
 	return ["# History", "", ...earlier.slice(-10).map(line), ...(sentBack >= 2 ? ["", prompt(`reconsider-${ctx.role}`)] : [])];
 }
 
-function facts({ ctx, heads, ports, story }: BriefingInput): string[] {
+function facts({ ctx, heads, ports, story, order }: BriefingInput): string[] {
 	const minutes = Math.round((ctx.deadline - ctx.startedAt) / 60_000);
 	const out = ["# Run", "", `- The story folder is ${code(ctx.dir)}. Each folder in it is a git repo of its own; you start in ${code(`${ctx.home}/`)}.`];
 	for (const repo of ctx.repos) {
@@ -137,12 +139,14 @@ function facts({ ctx, heads, ports, story }: BriefingInput): string[] {
 		out.push(
 			repo.writable
 				? `  - ${code(`${repo.name}/`)}: branch ${code(ctx.branch)} from ${code(`origin/${repo.base}`)}${head ? `, HEAD ${code(short(head))}` : ""}.${repo.checks.length > 0 ? ` Checks${ctx.role === "builder" ? " that `finish` runs" : ""}: ${repo.checks.map(code).join(", ")}.` : ""}`
-				: `  - ${code(`${repo.name}/`)}: read only, at ${code(`origin/${repo.base}`)}. Change nothing in it.`,
+				: `  - ${code(`${repo.name}/`)}: read only, at ${code(`origin/${repo.base}`)}${isMerged(story, repo.name) ? ", which holds this story's work: its PR has merged" : ""}. Change nothing in it.`,
 		);
 	}
+	if (order.length > 1) out.push(`- The PRs are merged in this order: ${order.map((name) => code(`${name}/`)).join(", ")}. Each repo has to keep working when only the ones before it have merged.`);
+	out.push(...walled(ctx));
 	if (ctx.role === "builder") {
 		const files = ctx.repos.filter((r) => r.writable).map((r) => code(`${ctx.home}/${prFile(ctx, r.name)}`));
-		out.push(`- PR descriptions to write and commit: ${files.join(", ")}. Commit in each repo you change.`);
+		out.push(`- PR descriptions to write and commit: ${files.join(", ")}. Commit in each repo you change.${ctx.repos.some((r) => r.writable && r.wall) ? " The first `# ` line of a `pr-<repo>.md` is that PR's title." : ""}`);
 	} else out.push(`- Scratch folder, the only place you may write: ${code("$FLYWHEEL_RUN_DIR")} (${code(ctx.runDir)})`, `- Start every finding's file with its repo's folder, such as ${code(`${ctx.home}/src/x.ts`)}.`);
 	out.push(
 		`- You have ${minutes} minutes, until ${new Date(ctx.deadline).toISOString().slice(11, 16)} UTC; then the process is stopped. So is a run in which no tool starts or finishes for ${ctx.stallMinutes} minutes: run long commands in the background and check on them.`,
@@ -150,6 +154,17 @@ function facts({ ctx, heads, ports, story }: BriefingInput): string[] {
 	);
 	out.push(budget(ctx.role, story, story.limits));
 	return out;
+}
+
+/** What the repos behind the client wall must not learn. */
+function walled({ repos, role, home, specDir }: RunContext): string[] {
+	const behind = repos.filter((repo) => repo.writable && repo.wall);
+	const wall = behind[0]?.wall;
+	if (!wall) return [];
+	const names = behind.map((repo) => code(`${repo.name}/`)).join(", ");
+	return [
+		`- ${names} may belong to people who must not learn where this work comes from. Nothing that ends up there may name ${code(wall.slug)}, its issue ${code(`#${wall.issue}`)} or a ${code(".agents/")} path: no code, no file, no commit message, and no ${code(`${home}/${specDir}/pr-<repo>.md`)}. Those texts speak of that repo in its own terms, and describe the proof instead of linking files of ${code(`${home}/`)}. ${role === "builder" ? "`finish` checks it." : "Code looks for the names; look for what it cannot see, such as a text that only makes sense to someone who knows the spec."}`,
+	];
 }
 
 function budget(role: Role, story: Story, limits: Limits): string {

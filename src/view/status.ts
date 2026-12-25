@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { decide, type Decision } from "../kernel/decide.ts";
-import type { Millis, RunEnd } from "../kernel/fact.ts";
+import type { Millis, RepoName, RunEnd } from "../kernel/fact.ts";
 import { lastRun, type Run, type Story } from "../kernel/story.ts";
 import { RUN } from "../run/context.ts";
 
@@ -21,6 +21,8 @@ const firstLine = (text: string, max = 160): string => {
 function doing(story: Story, next: Decision, now: Millis): string {
 	const run = lastRun(story);
 	const pr = story.prs.get(story.home)?.url;
+	/** The PRs of these repos: on the same line when there is one, else one below the other in merge order. */
+	const prs = (names: readonly RepoName[]): string => (names.length === 1 ? `  ${story.prs.get(names[0] as RepoName)?.url ?? ""}` : names.map((name) => `\n        ${name}  ${story.prs.get(name)?.url ?? ""}`).join(""));
 	if ("over" in next) return `${next.over}${pr ? `  ${pr}` : ""}`;
 	if ("stop" in next) return `stopping: ${firstLine(next.stop)}`;
 	if ("do" in next) return next.do.do !== "run" ? `about to ${next.do.do}` : story.pending ? `starting a ${next.do.role}` : `waiting for room to start a ${next.do.role}`;
@@ -33,9 +35,9 @@ function doing(story: Story, next: Decision, now: Millis): string {
 		case "dev":
 			return `STOPPED: ${firstLine(wait.reason)}`;
 		case "merge":
-			return `READY FOR YOU TO MERGE  ${pr ?? ""}`;
+			return `READY FOR YOU TO MERGE${wait.repos.length > 1 && story.work?.spec.order ? ", in this order" : ""}${prs(wait.repos)}`;
 		case "ci":
-			return `waiting for CI  ${pr ?? ""}`;
+			return `waiting for CI${prs(wait.repos)}`;
 		case "forge":
 			return `waiting for GitHub: ${firstLine(wait.cause)}`;
 		case "retry":

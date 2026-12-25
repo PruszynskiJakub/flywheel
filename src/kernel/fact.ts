@@ -93,6 +93,8 @@ export interface Work {
 		/** The spec as it was checked. Every run gets this one, also when the branch moves on. */
 		readonly sha: Sha;
 		readonly stories: readonly { readonly number: number; readonly text: string }[];
+		/** In which people merge the PRs, when it matters. */
+		readonly order?: readonly RepoName[];
 	};
 	/** Spaces out the ports of stories that are open at the same time. */
 	readonly slot: number;
@@ -160,7 +162,7 @@ export type Fact =
 	| { readonly type: "failed"; readonly key: string; readonly kind: "unreachable" | "refused"; readonly error: string }
 	| Observation
 	| { readonly type: "stopped"; readonly reason: string }
-	/** The dev asked to go on. Budgets start again. `work` is there when the spec has changed. */
-	| { readonly type: "resumed"; readonly limits?: Limits; readonly work?: Work };
+	/** The dev asked to go on. Budgets start again. `work` is there when the spec has changed, `repos` as the configs have them now. */
+	| { readonly type: "resumed"; readonly limits?: Limits; readonly work?: Work; readonly repos?: readonly RepoPlan[] };
 
 export type Recorded = Fact & { readonly at: Millis };

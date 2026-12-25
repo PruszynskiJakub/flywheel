@@ -51,7 +51,6 @@ const sim = new Live(ONE_REPO, real, {
 		{ number: 1, text: "As a user I can shout a greeting." },
 		{ number: 2, text: "As a user who forgets the name, I see the usage." },
 	],
-	rules: ["home/AGENTS.md"],
 	executors: { builder: executor, reviewer: executor },
 	runMinutes: 15,
 	stallMinutes: 5,

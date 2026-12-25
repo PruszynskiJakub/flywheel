@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { RepoName, Revision, Sha } from "../kernel/fact.ts";
+import { codeCrossings, isOurs, textCrossings, type Wall } from "../wall.ts";
 import type { Git } from "./git.ts";
 
 /** Where one repo of a story lives. */
@@ -9,12 +10,16 @@ export interface Site {
 	readonly name: RepoName;
 	/** A clone with an `origin`. The story gets a worktree of it; the clone's own checkout is not touched. */
 	readonly clone: string;
+	/** Where to clone it from when there is no clone yet. Null: the clone is the dev's, and has to be there. */
+	readonly origin: string | null;
 	/** The branch its PR targets. */
 	readonly base: string;
 	/** False for a reference, and for a repo whose PR has merged. */
 	readonly writable: boolean;
 	/** Files only code writes (handoffs.md, review.md). A revision's content leaves them out. */
 	readonly own: readonly string[];
+	/** What its commits must not give away. Null for the home itself. */
+	readonly wall: Wall | null;
 }
 
 /** A story's folder: one worktree per repo, `<dir>/<name>`. */
@@ -38,6 +43,21 @@ export function workspaces(git: Git) {
 	const lines = (text: string): string[] => (text === "" ? [] : text.split("\n"));
 	const exists = (cwd: string, ref: string): Promise<boolean> => git.ask(cwd, "rev-parse", "--verify", "--quiet", `${ref}^{commit}`);
 	const isAncestor = (cwd: string, old: string, young: string): Promise<boolean> => git.ask(cwd, "merge-base", "--is-ancestor", old, young);
+
+	/** Cloned next door and then moved, so a clone that is there is a whole one. The dev commits as in the home. */
+	async function haveClone({ clone, origin, name }: Site, ws: Workspace): Promise<void> {
+		if (existsSync(clone)) return;
+		if (origin === null) throw new Error(`${clone} does not exist`);
+		const fresh = `${clone}.new`;
+		rmSync(fresh, { recursive: true, force: true });
+		mkdirSync(dirname(clone), { recursive: true });
+		await git.remote(dirname(clone), "clone", "--quiet", "--no-checkout", origin, fresh);
+		const other = ws.sites.find((site) => site.name !== name && site.origin === null)?.clone;
+		for (const key of other ? ["user.name", "user.email"] : []) {
+			if (await git.ask(other as string, "config", "--get", key)) await git(fresh, "config", key, await git(other as string, "config", "--get", key));
+		}
+		renameSync(fresh, clone);
+	}
 
 	async function dropWorktree(clone: string, path: string): Promise<void> {
 		rmSync(path, { recursive: true, force: true });
@@ -89,6 +109,7 @@ export function workspaces(git: Git) {
 		/** Fetches every repo and checks each out: writable ones on the story branch, the others at their base. */
 		async prepare(ws: Workspace): Promise<void> {
 			for (const site of ws.sites) {
+				await haveClone(site, ws);
 				await git.remote(site.clone, "fetch", "origin", "--prune");
 				await checkOut(ws, site);
 			}
@@ -177,8 +198,50 @@ export function workspaces(git: Git) {
 		/** A committed file. Read from the clone, so it is there after the worktrees are gone. */
 		fileAt: (ws: Workspace, name: RepoName, sha: Sha, file: string): Promise<string> => git(siteOf(ws, name).clone, "show", `${sha}:${file}`),
 
+		/** Whether the story branch has any commit of its own. */
+		hasWork: async (ws: Workspace, name: RepoName): Promise<boolean> => (await git(pathOf(ws, name), "rev-list", "--count", `origin/${siteOf(ws, name).base}..HEAD`)) !== "0",
+
+		/**
+		 * What the commits up to `sha` would give away to the repo they go to. Every commit counts, also one that a
+		 * later one undoes: its history is pushed too. What came in with a merge of the base is there already.
+		 */
+		async crossings(ws: Workspace, name: RepoName, sha: Sha): Promise<string[]> {
+			const { clone, base, wall } = siteOf(ws, name);
+			if (!wall) return [];
+			const range = [`origin/${base}..${sha}`, "--"];
+			const quoted = ["-c", "core.quotePath=false"];
+			const diff = ["--unified=0", "--no-color", "--no-ext-diff", "--no-renames", "--src-prefix=a/", "--dst-prefix=b/"];
+			/** Each problem, and the commits it is in. */
+			const found = new Map<string, Set<string>>();
+			const add = (problem: string, commit: string): void => void found.set(problem, (found.get(problem) ?? new Set()).add(commit));
+
+			for (const entry of (await git(clone, "log", "--format=%h %B%x00", ...range)).split("\0")) {
+				const [, commit = "", text = ""] = /^\s*(\S+) ([\s\S]*)$/.exec(entry) ?? [];
+				for (const problem of textCrossings(text, wall)) add(`the commit message ${problem}`, commit);
+			}
+			const read = (patch: string, commit: string, report: typeof add): void => {
+				let file = "";
+				let inHunk = false;
+				for (const line of patch.split("\n")) {
+					if (line.startsWith("diff --git ")) {
+						file = /^diff --git a\/(.*) b\/\1$/.exec(line)?.[1] ?? line.slice("diff --git ".length);
+						inHunk = false;
+						if (isOurs(file)) report(`${file} is there, and \`.agents/\` stays in the home`, commit);
+						for (const problem of codeCrossings(file, wall)) report(`the file name ${file} ${problem}`, commit);
+					} else if (line.startsWith("@@")) inHunk = true;
+					else if (inHunk && line.startsWith("+")) for (const problem of codeCrossings(line, wall)) report(`a line in ${file} ${problem}`, commit);
+				}
+			};
+			for (const entry of (await git(clone, ...quoted, "log", "--patch", "--format=%x00%h", ...diff, ...range)).split("\0")) read(entry, entry.split("\n")[0] as string, add);
+			// The log shows no patch for a merge. What was settled in one is in the change as a whole.
+			read(await git(clone, ...quoted, "diff", ...diff, `origin/${base}...${sha}`, "--"), "a merge", (problem, commit) => found.has(problem) || add(problem, commit));
+			return [...found].map(([problem, commits]) => `${problem} (${[...commits].join(", ")})`);
+		},
+
 		/** Pushes exactly this commit to the story branch, never by force. */
 		async push(ws: Workspace, name: RepoName, sha: Sha): Promise<void> {
+			const problems = await this.crossings(ws, name, sha);
+			if (problems.length > 0) throw new Error(`not pushed to ${name}, because it would give the home away: ${problems.join("; ")}`);
 			await git.remote(siteOf(ws, name).clone, "push", "origin", `${sha}:refs/heads/${ws.branch}`);
 		},
 
