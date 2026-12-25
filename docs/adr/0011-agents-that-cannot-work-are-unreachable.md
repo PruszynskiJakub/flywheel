@@ -1,6 +1,6 @@
 # 11. Agents that cannot work are like a forge that cannot be reached
 
-Status: proposed · 2026-12-25
+Status: accepted · 2026-12-25
 
 ## What we saw
 

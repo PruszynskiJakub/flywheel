@@ -1,6 +1,6 @@
 # 10. The dev's word goes before everything else
 
-Status: proposed · 2026-12-25
+Status: accepted · 2026-12-25
 
 ## What we saw
 
