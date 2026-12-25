@@ -1,6 +1,6 @@
 # 12. Going on takes in what others pushed
 
-Status: proposed · 2026-12-25
+Status: accepted · 2026-12-25
 
 ## What we saw
 
