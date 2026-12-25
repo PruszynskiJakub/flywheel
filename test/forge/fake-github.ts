@@ -27,6 +27,7 @@ export const OWN_TOKEN = "0a1b2c3d4e5f60718293";
 export class FakeGitHub {
 	readonly comments: Remark[] = [];
 	readonly reviews: Review[] = [];
+	isPublic = false;
 	readonly pulls: Pull[] = [];
 	readonly issues = new Map<number, { title: string; state: "open" | "closed"; labels: string[] }>();
 	/** Writes that changed something, in order. */
@@ -93,7 +94,8 @@ export class FakeGitHub {
 	private async get(path: string, query: string): Promise<unknown> {
 		const [, owner, name, kind, id, more] = path.split("/");
 		const slug = `${owner}/${name}`;
-		if (kind === "issues" && more === "comments") return this.comments.filter((comment) => comment.issue === Number(id));
+		if (kind === undefined) return { private: !this.isPublic, permissions: { push: true } };
+		if (kind === "issues" && more === "comments") return this.comments.filter((comment) => comment.issue === Number(id)).map((c) => ({ ...c, user: { ...c.user, login: "ada" }, html_url: `https://github.com/${slug}/issues/${id}#issuecomment-${c.id}`, created_at: new Date(c.at).toISOString() }));
 		const shown = (number: number) => {
 			const issue = this.issues.get(number);
 			return issue ? { number, title: issue.title, html_url: `https://github.com/${slug}/issues/${number}`, state: issue.state, labels: issue.labels.map((label) => ({ name: label })) } : null;

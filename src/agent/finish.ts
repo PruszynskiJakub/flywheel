@@ -49,10 +49,12 @@ const indent = (text: string): string => text.replace(/^/gm, "     ");
 function evidenceProblems(stories: readonly number[], book: ReadonlyMap<number, Evidence>): string[] {
 	const having = (test: (e: Evidence) => boolean): number[] => stories.filter((n) => book.has(n) && test(book.get(n) as Evidence));
 	const missing = stories.filter((n) => !book.has(n));
+	const failed = having((e) => e.verdict === "fail");
 	const noRepro = having((e) => e.verdict === "fail" && !e.repro);
 	const noFile = having((e) => (e.verdict === "pass" || e.verdict === "fail") && e.files.length === 0);
 	return [
 		...(missing.length > 0 ? [`These user stories have no evidence: ${numbers(missing)}. Verify each one and record it with \`$FLYWHEEL_BIN agent evidence\`.`] : []),
+		...(failed.length > 0 ? [`These stories are recorded as fail: ${numbers(failed)}. That is not ready: fix them and record them again, or finish with --outcome continue, or blocked when you cannot.`] : []),
 		...(noRepro.length > 0 ? [`A fail needs --repro "<exact steps>". Record these again: ${numbers(noRepro)}.`] : []),
 		...(noFile.length > 0 ? [`A pass or fail needs a proof file. Record these again with --file <path>: ${numbers(noFile)}.`] : []),
 	];

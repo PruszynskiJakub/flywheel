@@ -28,7 +28,7 @@ The spec is the scope. Build what it asks, the way its Implementation and Testin
 A story is proven when you watched it work through the real interface, the way its user would: the page in a browser, the HTTP API, the CLI. Tests show the code is right; they do not show the story is done.
 
 - `pass`: you did it and saw the result the story asks for. The proof says what you did and what you saw, concretely enough to repeat: "uploaded a 12 MB PNG: the form said 'Photo must be at most 10 MB' and the old photo stayed". Not "works".
-- `fail`: you saw it not work and could not fix it. Give the exact steps to reproduce it.
+- `fail`: you saw it not work and could not fix it. Give the exact steps to reproduce it. With a fail the work is not `ready`: finish `continue` or `blocked`.
 - `person`: only a person can check it, for example a real phone camera. Say what they should do.
 - `unverified`: you could have checked it and did not. Say why. It stands out in the PR, so use it rarely and honestly.
 - Every pass and fail comes with at least one file that shows what the proof claims. Pick the kind that shows it best, from what the project and this machine offer: a screenshot of the screen, the saved request and response of an API call, the output of a command or a log. A picture of the home page does not prove an error message; a green test run does not prove a screen. A video is welcome when movement is the point, with a screenshot of its key moment: the reviewer cannot watch video.

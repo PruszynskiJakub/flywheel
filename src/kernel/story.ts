@@ -70,6 +70,9 @@ export function diedEarly(story: Story): number {
 
 export const isMerged = (story: Story, repo: RepoName): boolean => story.seen.get(repo)?.state.is === "merged";
 
+/** Repos whose PR is at a commit that Flywheel never pushed. */
+export const pushedByOthers = (story: Story): RepoName[] => [...story.seen].flatMap(([repo, { state }]) => (state.is === "open" && !story.done.has(`push:${repo}:${state.head}`) ? [repo] : []));
+
 const editRun = (story: Story, id: RunId, patch: Partial<Run>): Story => ({
 	...story,
 	runs: story.runs.map((run) => (run.id === id ? { ...run, ...patch } : run)),
@@ -131,8 +134,11 @@ function apply(story: Story, fact: Recorded): Story {
 			const base = p?.effect.do === "run" ? editRun(story, p.effect.run, { end: { how: "lost", why: p.error ?? "could not start", at } }) : story;
 			return { ...base, pending: null, stop: { reason: fact.reason, at, ...(fact.by ? { by: fact.by } : {}) }, stops: story.stops + 1 };
 		}
-		case "resumed":
-			return { ...story, pending: null, stop: null, resumedAt: at, limits: fact.limits ?? story.limits, repos: fact.repos ?? story.repos, work: fact.work ?? story.work, wanted: fact.work ? { why: "respec" } : story.wanted };
+		case "resumed": {
+			const theirs = pushedByOthers(story);
+			const wanted: Cause | null = fact.work ? { why: "respec" } : (story.wanted ?? (theirs.length > 0 ? { why: "pushed", repos: theirs } : null));
+			return { ...story, pending: null, stop: null, resumedAt: at, limits: fact.limits ?? story.limits, repos: fact.repos ?? story.repos, work: fact.work ?? story.work, wanted };
+		}
 	}
 }
 

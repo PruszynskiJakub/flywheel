@@ -40,6 +40,8 @@ the machine's cap: work under way goes first, then the oldest. Nothing is kept i
 | `src/exec.ts` | Running a command to its end | built |
 | `src/git/` | Workspaces, revisions, base merges, pushes | built |
 | `src/forge/` | Issues on GitHub over `gh`, PRs there or on a GitLab over `glab`, and the texts people read there | built |
+| `src/disk.ts` | How much room is left | built |
+| `src/service.ts` | The launchd file that keeps the watch running | built |
 | `src/secrets.ts` | Tokens in what is about to leave the machine | built |
 | `src/notify.ts` | Telling the dev that something waits for them | built |
 | `src/wall.ts` | The client wall: what a member repo must not learn. Asked by git's push and by the forge | built |
@@ -79,11 +81,13 @@ Each step ends with something that can be shown to work.
 ended. The agent's commands write the end, and the watch only reads it, so a watch that restarts misses nothing.
 The `started/` folder decides who runs: whoever makes it is the agent, and a second start leaves.
 
-An agent gets the environment without the watch's credentials, and only the MCP servers its repos set up. It
-does load the dev's own Claude Code plugins and settings. The guard is a rule, not a sandbox.
+An agent gets the environment without the watch's credentials, and only the MCP servers its repos set up. The
+dev's own Claude Code settings, skills, plugins and memory are off, unless the machine config says `personal: true`. The
+guard is a rule, not a sandbox.
 
 The repos' rule files are read from the base branch and copied to `rules/`, so a story is not judged by rules it
-changed itself. `finish` refuses `ready` when a protected file has changed, however that came about.
+changed itself. `finish` refuses `ready` when a protected file has changed, however that came about,
+or when a story is recorded as `fail`.
 
 An agent that dies before it used a tool costs no retry, and holds back all others on the machine until one gets
 through ([record 11](adr/0011-agents-that-cannot-work-are-unreachable.md)).
@@ -107,11 +111,30 @@ notify: osascript -e 'display notification (system attribute "FLYWHEEL_TEXT") wi
 
 The journal says what the dev has been told, so a restart repeats nothing. A command that fails is tried three times.
 
+## When the machine has trouble
+
+- **A config that cannot be read.** The watch goes on with the config as it was before, says so once, and starts
+  nothing new on it. Only a watch that has just started has nothing to go back to; it waits until the config is fixed.
+- **A full disk.** Below `minFreePercent` (5) no new story starts. Work under way goes on, and requests are kept.
+- **The watch dies.** Agents live on, and the next watch finds them. To have macOS start it at login and again when it
+  dies:
+
+  ```sh
+  flywheel service > ~/Library/LaunchAgents/local.flywheel.watch.plist
+  launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.flywheel.watch.plist   # start
+  launchctl bootout gui/$(id -u)/local.flywheel.watch                                  # stop
+  ```
+
+  The file holds the PATH of the shell that wrote it, so write it again when tools move.
+- **Another machine is gone** and still holds an issue: `flywheel doctor` lists such locks, and `flywheel unlock <issue>`
+  frees one. Work that the other machine did not push is only there.
+
 ## On GitHub
 
 - Flywheel posts as the dev. A hidden mark in each comment names the effect and the story, which tells the two
   apart and keeps a comment from being posted twice.
 - An answer counts only from someone with a role in the repo (owner, member or collaborator), never from a bot.
+- A public home is served only when its config says `public: true`: agents read what anyone writes on the issue.
 - Trouble while looking at a PR is recorded as something seen, so it holds up nothing else.
 
 ## From issue to story
@@ -126,6 +149,10 @@ The journal says what the dev has been told, so a restart repeats nothing. A com
   no longer counts. A builder always works on it before anything ships.
 - To ask for a change, request changes on the PR, or start a comment with `Flywheel:` there or on the issue. A builder
   gets it when the run under way has ended, and a reviewer has to confirm it ([record 10](adr/0010-the-devs-word-goes-first.md)).
+- Any other comment on the issue or the home's PR by someone with a role is shown to the next run of each kind. It asks
+  for nothing by itself, and an agent that is at work does not see it.
+- Commits that someone else pushes to a PR stop the story. `flywheel run` takes them in and has all of it reviewed
+  ([record 12](adr/0012-going-on-takes-in-what-others-pushed.md)).
 - `flywheel stop` ends a story's agent on the next pass, and `flywheel run` goes on with it.
 - Closing the issue ends the story, and its agent with it. The spec branch goes only once its spec is merged.
 - An issue has one story at a time; `owner/name#42~2` is its second. A lock on origin keeps other machines away.

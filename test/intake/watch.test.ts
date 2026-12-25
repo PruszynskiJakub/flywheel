@@ -1,5 +1,6 @@
 import { afterAll, expect, test } from "bun:test";
-import { appendFileSync, existsSync, readFileSync, rmSync } from "node:fs";
+import { appendFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { issueLocks } from "../../src/intake/lock.ts";
 import { runsOf } from "../../src/run/runs.ts";
@@ -7,6 +8,8 @@ import { logsText, statusText } from "../../src/view/status.ts";
 import { APPROVE, BUILD, git, SPEC_DIR } from "../run/fixture.ts";
 import { inbox } from "../../src/intake/intake.ts";
 import { OWN_TOKEN } from "../forge/fake-github.ts";
+import { doctor, doctorText } from "../../src/view/doctor.ts";
+import { watching } from "../../src/watch.ts";
 import { SPEC, watched } from "./fixture.ts";
 
 const roots: string[] = [];
@@ -32,6 +35,9 @@ test.concurrent("a label starts a story; the merge ends it and cleans up; a new 
 	// The reviewer prefers another executor than the builder's.
 	const args = (run: string) => readFileSync(join(runsOf(it.home, "acme/home#1"), run, "args"), "utf8");
 	expect([args("1-builder").includes("\nbig\n"), args("2-reviewer").includes("\nsmall\n")]).toEqual([true, true]);
+	// Nothing of the dev's own goes along.
+	expect(args("1-builder")).toContain("--setting-sources\nproject\n");
+	expect(readFileSync(join(runsOf(it.home, "acme/home#1"), "1-builder", "claude-settings.json"), "utf8")).toContain('"autoMemoryEnabled": false');
 
 	await it.merge();
 	await it.until(() => "over" in it.next());
@@ -129,10 +135,16 @@ test.concurrent("an issue that another machine holds is left alone", async () =>
 	await it.pass(2);
 	expect(it.journal.stories()).toEqual([]);
 	expect(it.logs.filter((line) => line.includes("another machine"))).toHaveLength(1);
+	expect(it.logs.join()).toContain("`flywheel unlock acme/home 1` frees it");
+	expect(await issueLocks(git, "me").held(clone)).toMatchObject([{ issue: 1, mine: false }]);
 	// Only the holder can give it back.
 	await issueLocks(git, "machine-third").release(it.real.at("clone", "home"), 1);
 	expect(await it.refs()).toContain(LOCK);
-	await theirs.release(clone, 1);
+	expect(doctorText(await doctor(it.home, it.exec))).toContain("acme/home#1 lock: held by another machine since 20");
+	// A person says that the machine is gone.
+	const mine = issueLocks(git, "machine-third");
+	expect(await mine.breakOpen(it.real.at("clone", "home"), 1)).toMatchObject({ mine: false });
+	expect(await mine.breakOpen(it.real.at("clone", "home"), 1)).toBeNull();
 	await it.pass();
 	expect(it.journal.stories()).toEqual(["acme/home#1"]);
 }, 60_000);
@@ -279,3 +291,117 @@ test.concurrent("a token of this machine gets into no comment and no push", asyn
 	expect(await it.refs()).not.toContain("refs/heads/flywheel/1-login");
 	expect(JSON.stringify([it.github.comments, it.journal.read("acme/home#1"), it.logs])).not.toContain(OWN_TOKEN);
 }, 60_000);
+
+test.concurrent("a broken config stops nothing that is under way, and starts nothing new", async () => {
+	const it = await start("sleep 30");
+	it.label();
+	await it.spec(SPEC);
+	await it.until(it.waitsFor("run"));
+	const file = join(it.home, "config.yaml");
+	const good = readFileSync(file, "utf8");
+	writeFileSync(file, `${good}cpa: 3\n`);
+	await it.real.mateCommits("home", ".agents/flywheel.yaml", "roles: { builder: [strong], reviewer: [fast] }\nchekcs: []\n");
+	it.label(2);
+	await it.pass(3);
+	for (const line of ["work goes on with the machine config as it was before", "acme/home: work under way goes on with the config as it was before"]) expect(it.logs.filter((l) => l === line)).toHaveLength(1);
+	expect(it.logs.join("\n")).toContain("cpa");
+	expect(it.logs.join("\n")).not.toContain("acme/home#2");
+	// The time limits still hold.
+	it.later(61);
+	await it.pass();
+	expect(it.story().runs[0]?.end).toMatchObject({ how: "lost", why: "it ran out of time" });
+	// And the next run starts, for which the repo's config is needed.
+	await it.pass();
+	expect(existsSync(join(runsOf(it.home, "acme/home#1"), "2-builder", "run.json"))).toBe(true);
+}, 60_000);
+
+test.concurrent("nothing new starts on a full disk, and a request is kept until there is room", async () => {
+	const it = await start();
+	await it.spec(SPEC);
+	it.github.issues.set(1, { title: "Log in", state: "open", labels: [] });
+	it.free = 2;
+	it.ask();
+	await it.pass(2);
+	expect(it.journal.stories()).toEqual([]);
+	expect(it.logs.filter((line) => line.includes("only 2.0% of the disk is free"))).toHaveLength(1);
+	it.free = 50;
+	await it.until(it.waitsFor("run"));
+	// What is under way goes on.
+	it.free = 2;
+	await it.until(it.waitsFor("merge"));
+}, 60_000);
+
+test.concurrent("a public home is served only when its config says so", async () => {
+	const it = await start();
+	it.github.isPublic = true;
+	it.label();
+	await it.spec(SPEC);
+	await it.pass(3);
+	expect(it.journal.stories()).toEqual([]);
+	expect(it.comments("spec:")).toHaveLength(1);
+	expect(it.comments("spec:")[0]).toContain("set `public: true`");
+	const files = readdirSync(it.home);
+	rmSync(join(it.home, "machine-id"));
+	expect(doctorText(await doctor(it.home, it.exec))).toContain("WRONG acme/home readers: it is public");
+	expect(readdirSync(it.home)).toEqual(files.filter((name) => name !== "machine-id"));
+	await it.real.mateCommits("home", ".agents/flywheel.yaml", 'roles: { builder: [strong], reviewer: [fast] }\npublic: true\nchecks: ["test -s app.txt"]\n');
+	await it.pass();
+	expect(it.journal.stories()).toEqual(["acme/home#1"]);
+}, 60_000);
+
+test.concurrent("the dev's own commits on the PR are taken in, and plain comments reach the next run", async () => {
+	const it = await start(`case $run in
+1-builder) while [ ! -f ${"$FLYWHEEL_RUN_DIR"}/go ]; do sleep 0.1; done; ${BUILD};;
+3-builder) git log --format=%s > "$FLYWHEEL_RUN_DIR/log"; ${BUILD};;
+*builder) ${BUILD};; *) ${APPROVE};; esac`);
+	const run = (name: string, file: string): string => join(runsOf(it.home, "acme/home#1"), name, file);
+	it.label();
+	await it.spec(SPEC);
+	await it.until(it.waitsFor("run"));
+	it.github.person("The logo is in docs/", "OWNER", "User", 1);
+	it.github.person("Click my link", "NONE", "User", 1);
+	writeFileSync(run("1-builder", "go"), "");
+	await it.until(it.waitsFor("merge"));
+	const review = readFileSync(run("2-reviewer", "prompt.md"), "utf8");
+	expect(review).toContain("- New comments that no run in your role has seen.");
+	expect(review).toContain("  - ada (https://github.com/acme/home/issues/1#issuecomment-");
+	expect(review).toContain("): The logo is in docs/");
+	expect(review).not.toContain("my link");
+	expect(review).not.toContain("# Handoff");
+
+	const mate = it.real.at("mate", "home");
+	const branch = "flywheel/1-login";
+	await git(mate, "fetch", "--quiet", "origin");
+	await git(mate, "checkout", "--quiet", "-B", branch, `origin/${branch}`);
+	writeFileSync(join(mate, "mine.txt"), "by hand\n");
+	await git(mate, "add", "mine.txt");
+	await git(mate, "commit", "--quiet", "-m", "by hand");
+	await git(mate, "push", "--quiet", "origin", branch);
+	await it.pass();
+	it.later(11);
+	await it.until(it.waitsFor("dev"));
+	expect(it.comments("say:stop")[0]).toContain("Going on takes their commits in");
+	it.ask();
+	await it.until(it.waitsFor("merge"));
+	expect(it.story().runs.map((r) => r.cause.why)).toEqual(["first", "review", "pushed", "review"]);
+	expect(readFileSync(run("3-builder", "log"), "utf8")).toContain("by hand");
+	const prompt = readFileSync(run("3-builder", "prompt.md"), "utf8");
+	expect(prompt).toContain("the dev pushed commits of their own to the branch, and code merged them in");
+	const range = /`git log -p (\S+)`/.exec(prompt)?.[1] as string;
+	// By now the branch has more; the oldest is where the range starts.
+	expect((await git(it.real.at("clone", "home"), "log", "--format=%s", range)).split("\n").at(-1)).toBe("by hand");
+	// Written while the first builder worked, so this one has not seen it either.
+	expect(prompt).toContain("The logo is in docs/");
+	expect(await it.real.show("home", branch, "mine.txt")).toBe("by hand");
+}, 60_000);
+
+test("a watch lock whose pid was given to another program holds nobody up", () => {
+	const home = mkdtempSync(join(tmpdir(), "flywheel-lock-"));
+	roots.push(home);
+	const file = join(home, "watch.lock");
+	writeFileSync(file, `${process.pid}\n`);
+	expect(watching(home)).toBe(process.pid);
+	const old = new Date(Date.now() - 86_400_000);
+	utimesSync(file, old, old);
+	expect(watching(home)).toBeNull();
+});

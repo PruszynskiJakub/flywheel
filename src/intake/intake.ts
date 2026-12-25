@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { github, Issue } from "../forge/github.ts";
 import type { Slug } from "../forge/pulls.ts";
-import { rejectedText } from "../forge/text.ts";
+import { publicText, rejectedText } from "../forge/text.ts";
 import type { Git } from "../git/git.ts";
 import { decide } from "../kernel/decide.ts";
 import type { Fact, Millis, RepoPlan, StoryId, Work } from "../kernel/fact.ts";
@@ -73,6 +73,10 @@ export interface IntakeDeps {
 	readonly log: (line: string) => void;
 	/** Refusals already on their issue. Only saves asking GitHub again. */
 	readonly told: Set<string>;
+	/** The configs as they were when they could last be read. */
+	readonly lastGood: Map<Slug, RepoConfig>;
+	/** Why no new story may start, such as a full disk. */
+	readonly full: string | null;
 }
 
 type Spec = { readonly spec: Work["spec"]; readonly repos: readonly RepoPlan[] };
@@ -119,11 +123,11 @@ export async function intake(deps: IntakeDeps): Promise<ReadonlyMap<Slug, RepoCo
 		return slot;
 	};
 
-	async function reject(repo: Slug, issue: number, problems: readonly string[], sha: string | null): Promise<void> {
+	async function reject(repo: Slug, issue: number, problems: readonly string[], sha: string | null, text = rejectedText(problems)): Promise<void> {
 		const mark = `<!-- flywheel:spec:${createHash("sha256").update(JSON.stringify([sha, problems])).digest("hex").slice(0, 12)} -->`;
 		log(`${repo}#${issue} cannot start: ${problems.join(" ")}`);
 		if (deps.told.has(`${repo}#${issue}${mark}`)) return;
-		await forge.say(repo, issue, mark, rejectedText(problems));
+		await forge.say(repo, issue, mark, text);
 		deps.told.add(`${repo}#${issue}${mark}`);
 	}
 
@@ -146,9 +150,12 @@ export async function intake(deps: IntakeDeps): Promise<ReadonlyMap<Slug, RepoCo
 		const issue: Issue | null = await forge.issue(home.slug, number);
 		if (!issue?.open) return byLabel ? undefined : log(`${home.slug}#${number} is ${issue ? "closed" : "a PR, not an issue"}: nothing to start`);
 		if (byLabel && !issue.labels.includes(config.label)) return;
+		if (!config.public && (await forge.isPublic(home.slug))) return reject(home.slug, number, [`${home.slug} is public, and its config does not say \`public: true\``], null, publicText);
+		// Thrown, so that a request stays and is taken up once there is room.
+		if (deps.full !== null) throw new Error(deps.full);
 		const { sha, spec } = await specOf(git, home.path, number, config);
 		if ("problems" in spec) return reject(home.slug, number, spec.problems, sha);
-		if (!(await locks.take(home.path, number))) return log(`${home.slug}#${number} is worked on by another machine`);
+		if (!(await locks.take(home.path, number))) return log(`${home.slug}#${number} is worked on by another machine; if that one is gone, \`flywheel unlock ${home.slug} ${number}\` frees it`);
 		const time = times + 1;
 		const id = idOf(home.slug, number, time);
 		const work: Work = {
@@ -170,8 +177,16 @@ export async function intake(deps: IntakeDeps): Promise<ReadonlyMap<Slug, RepoCo
 			log(`${home.slug}: ${message(error)}`);
 		}
 		const loaded = await loadRepo(git, home);
-		if ("problems" in loaded) return loaded.problems.forEach(log);
+		if ("problems" in loaded) {
+			loaded.problems.forEach(log);
+			const before = deps.lastGood.get(home.slug);
+			if (!before) return;
+			// Work under way goes on, and its time limits hold. Nothing new starts on a config that is out of date.
+			log(`${home.slug}: work under way goes on with the config as it was before`);
+			return void configs.set(home.slug, before);
+		}
 		const config = loaded.ok;
+		deps.lastGood.set(home.slug, config);
 		configs.set(home.slug, config);
 
 		const asked = deps.inbox.asked("go").flatMap(({ repo, issue }) => (repo === home.slug ? [issue] : []));

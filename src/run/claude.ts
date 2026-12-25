@@ -7,6 +7,8 @@ export interface Executor {
 	readonly harness: "claude";
 	readonly model: string;
 	readonly effort: "low" | "medium" | "high" | "xhigh" | "max";
+	/** Whether agents load the dev's own settings, skills, plugins and memory. Default false: the same run on every machine. */
+	readonly personal?: boolean;
 	/** The program. Default `claude`. */
 	readonly bin?: string;
 }
@@ -42,10 +44,11 @@ export function claude(ctx: RunContext, executor: Executor, system: string, resu
 			...["--permission-mode", "auto"],
 			...["--plugin-dir", PACKAGE],
 			...["--add-dir", ctx.dir, ctx.runDir],
+			...(executor.personal ? [] : ["--setting-sources", "project"]),
 			"--strict-mcp-config",
 			...servers.flatMap((path) => ["--mcp-config", path]),
 			...["--output-format", "stream-json", "--verbose"],
 		],
-		files: { [RUN.settings]: `${JSON.stringify({ hooks: { PreToolUse: onEvent("pre-tool-use"), PostToolUse: onEvent("post-tool-use") } }, null, "\t")}\n` },
+		files: { [RUN.settings]: `${JSON.stringify({ ...(executor.personal ? {} : { autoMemoryEnabled: false }), hooks: { PreToolUse: onEvent("pre-tool-use"), PostToolUse: onEvent("post-tool-use") } }, null, "\t")}\n` },
 	};
 }

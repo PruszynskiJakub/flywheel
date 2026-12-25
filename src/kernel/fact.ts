@@ -61,6 +61,8 @@ export type Cause =
 	| { readonly why: "resumed" }
 	/** The dev went on with another spec than the one that was built. */
 	| { readonly why: "respec" }
+	/** Someone pushed to the PR, and the dev said to go on: their commits are part of the work now. */
+	| { readonly why: "pushed"; readonly repos: readonly RepoName[] }
 	/** The dev asked for changes, on the PR or the issue. */
 	| { readonly why: "wish"; readonly ids: readonly string[] };
 

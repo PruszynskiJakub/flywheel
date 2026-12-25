@@ -66,18 +66,20 @@ export function workspaces(git: Git, own: () => Promise<readonly string[]> = asy
 	}
 
 	/** Points the clone's story branch at the furthest work known: here, on origin, or a fresh start from the base. */
-	async function placeBranch(site: Site, branch: string): Promise<void> {
+	async function placeBranch(site: Site, branch: string, takesTheirs: boolean): Promise<void> {
 		const { clone, base } = site;
 		const remote = `origin/${branch}`;
 		const [here, there] = [await exists(clone, `refs/heads/${branch}`), await exists(clone, `refs/remotes/${remote}`)];
 		if (!here) await git(clone, "branch", "--no-track", branch, there ? remote : `origin/${base}`);
 		else if (there && !(await isAncestor(clone, remote, branch))) {
+			// Left for `mergeTheirs`, which tells what came in.
+			if (takesTheirs) return;
 			if (!(await isAncestor(clone, branch, remote))) throw new Error(`${site.name}: ${branch} and ${remote} have gone different ways`);
 			await git(clone, "branch", "--force", "--no-track", branch, remote);
 		}
 	}
 
-	async function checkOut(ws: Workspace, site: Site): Promise<void> {
+	async function checkOut(ws: Workspace, site: Site, takesTheirs: boolean): Promise<void> {
 		const path = pathOf(ws, site.name);
 		if (site.writable && existsSync(path)) {
 			// The worktree carries the story's work, committed or not. Leave it as it is.
@@ -92,7 +94,7 @@ export function workspaces(git: Git, own: () => Promise<readonly string[]> = asy
 		await dropWorktree(site.clone, fresh);
 		mkdirSync(ws.dir, { recursive: true });
 		if (site.writable) {
-			await placeBranch(site, ws.branch);
+			await placeBranch(site, ws.branch, takesTheirs);
 			await git(site.clone, "worktree", "add", fresh, ws.branch);
 		} else await git(site.clone, "worktree", "add", "--detach", fresh, `origin/${site.base}`);
 		await git(site.clone, "worktree", "move", fresh, path);
@@ -106,13 +108,29 @@ export function workspaces(git: Git, own: () => Promise<readonly string[]> = asy
 
 	const unmerged = async (path: string): Promise<string[]> => lines(await git(path, "diff", "--name-only", "--diff-filter=U"));
 
+	/** Merges a ref into the story branch. Returns the files left in conflict, with the merge open for the builder to finish. */
+	async function merge(path: string, ref: string): Promise<string[]> {
+		if ((await exists(path, "MERGE_HEAD")) || (await isAncestor(path, ref, "HEAD"))) return unmerged(path);
+		try {
+			await git(path, "merge", "--no-edit", ref);
+			return [];
+		} catch (error) {
+			const conflicts = await unmerged(path);
+			if (conflicts.length === 0) throw error;
+			return conflicts;
+		}
+	}
+
 	return {
-		/** Fetches every repo and checks each out: writable ones on the story branch, the others at their base. */
-		async prepare(ws: Workspace): Promise<void> {
+		/**
+		 * Fetches every repo and checks each out: writable ones on the story branch, the others at their base.
+		 * `takesTheirs`: `mergeTheirs` comes next, so a branch that others pushed to is no trouble.
+		 */
+		async prepare(ws: Workspace, takesTheirs = false): Promise<void> {
 			for (const site of ws.sites) {
 				await haveClone(site, ws);
 				await git.remote(site.clone, "fetch", "origin", "--prune");
-				await checkOut(ws, site);
+				await checkOut(ws, site, takesTheirs);
 			}
 		},
 
@@ -121,17 +139,13 @@ export function workspaces(git: Git, own: () => Promise<readonly string[]> = asy
 		 * the merge open for the builder to finish. A merge that is already open is left as it is.
 		 */
 		async mergeBase(ws: Workspace, name: RepoName): Promise<string[]> {
-			const path = pathOf(ws, name);
-			const base = `origin/${siteOf(ws, name).base}`;
-			if ((await exists(path, "MERGE_HEAD")) || (await isAncestor(path, base, "HEAD"))) return unmerged(path);
-			try {
-				await git(path, "merge", "--no-edit", base);
-				return [];
-			} catch (error) {
-				const conflicts = await unmerged(path);
-				if (conflicts.length === 0) throw error;
-				return conflicts;
-			}
+			return merge(pathOf(ws, name), `origin/${siteOf(ws, name).base}`);
+		},
+
+		/** Takes in what others pushed to the story branch, in the same way. Null when they pushed nothing. */
+		async mergeTheirs(ws: Workspace, name: RepoName): Promise<string[] | null> {
+			const [path, theirs] = [pathOf(ws, name), `origin/${ws.branch}`];
+			return !(await exists(path, `refs/remotes/${theirs}`)) || (await isAncestor(path, theirs, "HEAD")) ? null : merge(path, theirs);
 		},
 
 		/** Changed, untracked and unmerged files in the writable repos, as `<repo>/<path>`. */

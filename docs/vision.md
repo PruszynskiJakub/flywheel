@@ -243,7 +243,7 @@ Rules:
 - Code enforces a hard size cap. Too big means the run stops.
 - Each attempt gets a fresh session. A session is resumed only after an answer.
 - Caching is a minor concern: each run is a fresh session, and roles run on different models. Only the system prompt is kept constant.
-- **TBD:** turn off the dev's personal skills during runs.
+- The dev's personal settings, skills, plugins and memory are off during runs, so a run is the same on every machine. `personal: true` in the machine config turns them on.
 
 ## Learning loop
 
@@ -276,7 +276,7 @@ Follows limen's approach:
 
 - **The home's tracker is the main surface.** Questions, handoffs, reviews and the home PR land there. The dev answers there.
 - Member forges get only their PRs, in the client's terms.
-- Local CLI: `flywheel status`, `flywheel logs <issue>`.
+- Local CLI: `flywheel status`, `logs`, `run`, `stop`, `unlock`, `doctor`, `service`.
 - No dashboard for now.
 
 ## Success measures
@@ -310,7 +310,6 @@ Shown by `flywheel status --stats`, per project:
 - Whether home skills, member skills and Flywheel's own skills can conflict, and which one wins. Today a home may carry a hand-copied fork of a shared template.
 - Whether the home PR should wait for every member PR, or merge when the spec is accepted.
 - Whether a monorepo needs members as paths inside one repo.
-- Whether to turn off the dev's personal skills during runs.
 - Whether cross-project mining is allowed.
 - Which project loops ship by default.
 - Whether the standing instructions should also be visible in the first message. Today they are the system prompt (`--append-system-prompt`, used in both headless and herdr runs), which the Claude Code window does not show.

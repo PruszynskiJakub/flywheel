@@ -1,10 +1,13 @@
 import { existsSync } from "node:fs";
+import { diskText, freePercent } from "../disk.ts";
 import type { Exec } from "../exec.ts";
 import { githubApi } from "../forge/api.ts";
 import { gitWith } from "../git/git.ts";
 import { type Home, loadMachine, loadRepo, machineFile, type Member, rolesOf } from "../intake/config.ts";
+import { isOver, latest } from "../intake/intake.ts";
+import type { Millis } from "../kernel/fact.ts";
 import { isTelling } from "../wall.ts";
-import { pullsWith, watching } from "../watch.ts";
+import { journalOf, locksSeenBy, pullsWith, watching } from "../watch.ts";
 
 export interface Check {
 	readonly what: string;
@@ -12,6 +15,8 @@ export interface Check {
 	readonly is: "ok" | "note" | "wrong";
 	readonly detail: string;
 }
+
+export const day = (at: Millis): string => new Date(at).toISOString().slice(0, 10);
 
 const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
@@ -26,6 +31,10 @@ export async function doctor(home: string, exec: Exec): Promise<Check[]> {
 	out.push({ what: "watch", is: pid ? "ok" : "note", detail: pid ? `running (pid ${pid})` : "not running: start it with `flywheel watch`" });
 
 	out.push({ what: "notify", is: machine.notify ? "ok" : "note", detail: machine.notify ?? "not set, so nobody tells you when a story waits for you" });
+
+	const free = freePercent(home);
+	const full = diskText(free, machine.minFreePercent);
+	out.push({ what: "disk", is: full ? "wrong" : "ok", detail: full ?? `${free.toFixed(0)}% free` });
 
 	const git = gitWith(exec, machine.bins.git);
 	const api = githubApi(exec, machine.bins.gh);
@@ -60,6 +69,16 @@ export async function doctor(home: string, exec: Exec): Promise<Check[]> {
 		];
 	}
 
+	/** Issues held without a story of this machine: another one works on them, or one that is gone. */
+	async function lockChecks({ slug, path }: Home): Promise<Check[]> {
+		const locks = await locksSeenBy(home, git).held(path);
+		return locks.flatMap(({ issue, mine, at }): Check[] => {
+			const { story } = latest(journalOf(home), slug, issue);
+			if (mine && story && !isOver(story, Date.now())) return [];
+			return [{ what: `${slug}#${issue} lock`, is: "note", detail: `held by ${mine ? "this machine, without a story here," : "another machine"} since ${day(at)}. If nobody works on it any more: \`flywheel unlock ${slug} ${issue}\`` }];
+		});
+	}
+
 	const repos = machine.repos.map(async (repo): Promise<Check[]> => {
 		if (!existsSync(repo.path)) return [{ what: repo.slug, is: "wrong", detail: `${repo.path} does not exist` }];
 		const reach = await attempt(`${repo.slug} origin`, async () => {
@@ -69,9 +88,16 @@ export async function doctor(home: string, exec: Exec): Promise<Check[]> {
 		const config = await loadRepo(git, repo).catch((error: unknown) => ({ problems: [message(error)] }));
 		if ("problems" in config) return [reach, ...config.problems.map((detail): Check => ({ what: `${repo.slug} config`, is: "wrong", detail }))];
 		const { label, checks, members } = config.ok;
+		const visible = await attempt(`${repo.slug} readers`, async () => {
+			const open = !(await api<{ private: boolean }>("GET", `repos/${repo.slug}`)).private;
+			if (open && !config.ok.public) throw new Error("it is public, and strangers can write to your agents there. Set `public: true` in its config if that is fine; until then nothing starts");
+			return open ? "public, and its config allows it" : "private";
+		});
 		const roles = rolesOf(config.ok, machine);
 		return [
 			reach,
+			visible,
+			...(reach.is === "ok" ? await lockChecks(repo).catch((error: unknown): Check[] => [{ what: `${repo.slug} locks`, is: "wrong", detail: message(error) }]) : []),
 			{ what: `${repo.slug} config`, is: "ok", detail: `base ${config.ok.base}${members.length > 0 ? `, members ${members.map((m) => m.name).join(", ")}` : ""}` },
 			"ok" in roles
 				? { what: `${repo.slug} roles`, is: "ok", detail: `builder ${roles.ok.builder.model}, reviewer ${roles.ok.reviewer.model}` }

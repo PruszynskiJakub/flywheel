@@ -1,6 +1,7 @@
 import { prFile } from "./agent/finish.ts";
 import type { github } from "./forge/github.ts";
-import type { Pulls, Target } from "./forge/pulls.ts";
+import { isMarked, type Pulls, type Target } from "./forge/pulls.ts";
+import type { Remark } from "./run/briefing.ts";
 import { homeBody, lastRound, memberBody, questionText, type Sibling, splitTitle, stopText } from "./forge/text.ts";
 import type { workspaces } from "./git/workspace.ts";
 import { withoutSecrets } from "./secrets.ts";
@@ -75,6 +76,27 @@ export function world({ assignment, runs, w, forge, pullsAt, locks, own = async 
 			}),
 		);
 		return found.flat();
+	}
+
+	/** Comments that a run in this role has not seen: not an answer, not a wish, and otherwise nobody would hear of them. */
+	async function remarks(story: Story, { run, role }: Extract<Effect, { do: "run" }>): Promise<Remark[]> {
+		const { issue } = assignment(story.id);
+		const earlier = story.runs.filter(({ id }) => id !== run);
+		// The first run reads the issue as it is.
+		if (!issue || earlier.length === 0) return [];
+		const since = earlier.findLast((r) => r.role === role && !(r.end?.how === "lost" && r.end.early))?.startedAt ?? story.openedAt;
+		const pr = story.prs.get(story.home);
+		try {
+			const said = await Promise.all([issue.number, ...(pr ? [pr.number] : [])].map((number) => forge.comments(issue.repo, number)));
+			return said
+				.flat()
+				.filter(({ id, body, at, trusted }) => trusted && at >= since && body.trim() !== "" && !body.includes(PREFIX) && !isMarked(body) && !story.heard.has(`issue/comment:${id}`))
+				.sort((a, b) => a.at - b.at)
+				.map(({ by, url, body }) => ({ by, url, text: body.trim() }));
+		} catch (error) {
+			log(`${story.id}: ${run} starts without the new comments: ${message(error)}`);
+			return [];
+		}
 	}
 
 	/** The dev closed the issue: the way to say that the work is not wanted any more. */
@@ -167,7 +189,7 @@ export function world({ assignment, runs, w, forge, pullsAt, locks, own = async 
 			const a = assignment(story.id);
 			switch (effect.do) {
 				case "run":
-					return runs.start(story, effect);
+					return runs.start(story, effect, await remarks(story, effect));
 				case "say":
 					if (a.issue) await forge.say(a.issue.repo, a.issue.number, markOf(story, effect.key), withoutSecrets(await noteText(story, effect, a.issue), await own()));
 					return;

@@ -6,6 +6,9 @@ import { type Asked, checked, fit, isMarked, type Proposal, type Pulls, type Slu
 export interface Comment {
 	readonly id: number;
 	readonly body: string;
+	readonly by: string;
+	readonly url: string;
+	readonly at: number;
 	/** Written by a person who may push to the repo. On a public repo anyone can comment. */
 	readonly trusted: boolean;
 }
@@ -121,9 +124,9 @@ export function github(api: Api) {
 		return raw.pull_request ? null : issueOf(raw);
 	};
 	const comments = async (repo: Slug, issue: number): Promise<Comment[]> => {
-		const raw = await api.all<{ id: number; body: string | null; author_association: string; user: { type: string } | null }>(`repos/${repo}/issues/${issue}/comments`);
+		const raw = await api.all<{ id: number; body: string | null; author_association: string; user: { type: string; login: string } | null; html_url: string; created_at: string }>(`repos/${repo}/issues/${issue}/comments`);
 		return raw
-			.map(({ id, body, author_association, user }) => ({ id, body: body ?? "", trusted: ROLES.includes(author_association) && user?.type !== "Bot" }))
+			.map(({ id, body, author_association, user, html_url, created_at }) => ({ id, body: body ?? "", by: user?.login ?? "someone", url: html_url, at: Date.parse(created_at), trusted: ROLES.includes(author_association) && user?.type !== "Bot" }))
 			.sort((a, b) => a.id - b.id);
 	};
 
@@ -151,6 +154,11 @@ export function github(api: Api) {
 		async say(repo: Slug, issue: number, mark: string, text: string): Promise<void> {
 			if ((await comments(repo, issue)).some((comment) => comment.body.includes(mark))) return;
 			await api("POST", `repos/${repo}/issues/${issue}/comments`, { body: bodyOf(`${mark}\n${text}`) });
+		},
+
+		/** Anyone can read it, and comment on its issues. */
+		async isPublic(repo: Slug): Promise<boolean> {
+			return !(await api<{ private: boolean }>("GET", `repos/${repo}`)).private;
 		},
 
 		async mayPropose(repo: Slug): Promise<boolean> {
