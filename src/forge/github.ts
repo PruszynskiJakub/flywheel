@@ -1,29 +1,13 @@
 /** Issues and pull requests on GitHub. Every write looks first, so each is safe to repeat. */
 import type { Pr, RepoState, Sha } from "../kernel/fact.ts";
-import { textCrossings, type Wall } from "../wall.ts";
 import type { Api } from "./api.ts";
-
-/** `owner/name` */
-export type Slug = string;
-
-/** A repo that gets a PR, and what the PR must not give away. */
-export interface Target {
-	readonly slug: Slug;
-	readonly wall: Wall | null;
-}
+import { checked, fit, type Proposal, type Pulls, type Slug, type Target } from "./pulls.ts";
 
 export interface Comment {
 	readonly id: number;
 	readonly body: string;
 	/** Written by a person who may push to the repo. On a public repo anyone can comment. */
 	readonly trusted: boolean;
-}
-
-export interface Proposal {
-	readonly branch: string;
-	readonly base: string;
-	readonly title: string;
-	readonly body: string;
 }
 
 export interface Issue {
@@ -90,13 +74,7 @@ function mergeOf(pull: RawPull): "clean" | "conflict" | "behind" | "unknown" {
 
 /** GitHub refuses anything longer. */
 const MAX_BODY = 65_000;
-const CUT = "\n\n_Cut here: too long for GitHub._";
-const fit = (body: string): string => (body.length <= MAX_BODY ? body : `${body.slice(0, MAX_BODY - CUT.length)}${CUT}`);
-
-function checked({ slug, wall }: Target, text: string): void {
-	const problems = wall ? textCrossings(text, wall) : [];
-	if (problems.length > 0) throw new Error(`the PR text for ${slug} was not sent, because it would give the home away: it ${problems.join(", ")}`);
-}
+const bodyOf = (text: string): string => fit(text, MAX_BODY, "GitHub");
 
 const issueOf = (raw: RawIssue): Issue => ({ number: raw.number, title: raw.title, url: raw.html_url, open: raw.state === "open", labels: raw.labels.map((label) => label.name) });
 
@@ -129,7 +107,11 @@ export function github(api: Api) {
 		/** Posts a comment unless one with this mark is there already. */
 		async say(repo: Slug, issue: number, mark: string, text: string): Promise<void> {
 			if ((await comments(repo, issue)).some((comment) => comment.body.includes(mark))) return;
-			await api("POST", `repos/${repo}/issues/${issue}/comments`, { body: fit(`${mark}\n${text}`) });
+			await api("POST", `repos/${repo}/issues/${issue}/comments`, { body: bodyOf(`${mark}\n${text}`) });
+		},
+
+		async mayPropose(repo: Slug): Promise<boolean> {
+			return (await api<{ permissions?: { push?: boolean } }>("GET", `repos/${repo}`)).permissions?.push === true;
 		},
 
 		async look(repo: Slug, number: number): Promise<RepoState> {
@@ -144,27 +126,25 @@ export function github(api: Api) {
 			return { is: "open", head: sha, merge: mergeOf(pull), ...ciOf(runs.flatMap((page) => page.check_runs), combined.statuses) };
 		},
 
-		/** The branch's open PR gets this body; when there is none, a draft is opened. */
 		async propose(target: Target, { branch, base, title, body }: Proposal): Promise<Pr> {
 			checked(target, `${title}\n${body}`);
 			const repo = target.slug;
 			const owner = repo.split("/")[0];
 			const [open] = await api<readonly RawPull[]>("GET", `repos/${repo}/pulls?state=open&head=${encodeURIComponent(`${owner}:${branch}`)}`);
-			const text = fit(body);
+			const text = bodyOf(body);
 			if (open && open.body !== text) await api("PATCH", `repos/${repo}/pulls/${open.number}`, { body: text });
 			const pull = open ?? (await api<RawPull>("POST", `repos/${repo}/pulls`, { head: branch, base, title, body: text, draft: true }));
 			return { number: pull.number, url: pull.html_url };
 		},
 
-		/** Gives the PR its last body and takes it out of draft. */
 		async ready(target: Target, number: number, body: string): Promise<void> {
 			checked(target, body);
-			const pull = await api<RawPull>("PATCH", `repos/${target.slug}/pulls/${number}`, { body: fit(body) });
+			const pull = await api<RawPull>("PATCH", `repos/${target.slug}/pulls/${number}`, { body: bodyOf(body) });
 			if (!pull.draft) return;
 			await api("POST", "graphql", {
 				query: "mutation($id: ID!) { markPullRequestReadyForReview(input: { pullRequestId: $id }) { pullRequest { isDraft } } }",
 				variables: { id: pull.node_id },
 			});
 		},
-	};
+	} satisfies Pulls & Record<string, unknown>;
 }

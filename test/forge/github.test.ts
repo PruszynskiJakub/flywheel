@@ -75,7 +75,7 @@ test("a comment is posted once, and one too long for GitHub is cut", async () =>
 test("a PR text that gives the home away is not sent", async () => {
 	const fake = new FakeGitHub(() => "");
 	const forge = github(githubApi(fake.exec));
-	const target = { slug: "acme/api", wall: { slug: "me/acme-home", issue: 7 } };
+	const target = { slug: "acme/api", gitlab: null, wall: { slug: "me/acme-home", issue: 7 } };
 	const proposal = { branch: "b", base: "main", title: "Log in", body: "Fine" };
 	expect(String(await forge.propose(target, { ...proposal, title: "Log in (#7)" }).catch(String))).toContain("names the home's issue, #7");
 	expect(String(await forge.propose(target, { ...proposal, body: "See me/acme-home" }).catch(String))).toContain("names the home, me/acme-home");

@@ -59,7 +59,7 @@ console.log(issue.html_url);
 const branch = `flywheel/${issue.number}-login`;
 
 class Live extends RunSim {
-	readonly world = world({ assignment: () => this.assignment, runs: this.runs, w: workspaces(git), forge: github(api), locks: issueLocks(git, "live-test") });
+	readonly world = world({ assignment: () => this.assignment, runs: this.runs, w: workspaces(git), forge: github(api), pullsAt: () => github(api), locks: issueLocks(git, "live-test") });
 	override observe = async (story: Story) => [...(await this.world.observe(story))];
 	override perform = (story: Story, effect: Effect) => {
 		console.log(`${new Date().toISOString().slice(11, 19)} ${effect.key}`);

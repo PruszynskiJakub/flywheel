@@ -79,6 +79,7 @@ describe("guardToolUse", () => {
 		expect(push.kind).toBe("deny");
 		if (push.kind === "deny") expect(push.reason).toContain("Flywheel pushes for you");
 		expect(kind(bash("gh pr create"))).toBe("deny");
+		expect(kind(bash("cd api && glab mr create"))).toBe("deny");
 		expect(kind(bash("echo $(gh auth token)"))).toBe("deny");
 		expect(kind(bash("/usr/local/bin/gh issue list"))).toBe("deny");
 		expect(kind(bash("git commit --no-verify -m x"))).toBe("deny");

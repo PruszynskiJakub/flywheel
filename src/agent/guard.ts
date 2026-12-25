@@ -476,6 +476,7 @@ function guardScript(command: string, ctx: RunContext, start: string, vars: Map<
 		if (cmd?.name === "gh" && !(ctx.issue && readsIssue(cmd.args, ctx.issue.repo))) {
 			return `Flywheel does the GitHub side: it comments, pushes and opens the PR.${ctx.issue ? ` The one command you may run reads the issue: \`gh issue view ${ctx.issue.number} --repo ${ctx.issue.repo} --json title,body,comments\`.` : " This story has no issue: the spec is all there is."} To ask the dev, call \`$FLYWHEEL_BIN agent ask --question ...\`.`;
 		}
+		if (cmd?.name === "glab") return "Flywheel does the GitLab side: it pushes and opens the MR. To ask the dev, call `$FLYWHEEL_BIN agent ask --question ...`.";
 		// The reviewer may change its own clone in the run dir, nothing else.
 		const ownClone = git !== null && [...cwds].every((cwd) => within(ctx.runDir, git.dir === null ? cwd : resolve(cwd, expandVars(git.dir, vars))));
 		if (ctx.role === "reviewer" && git !== null && GIT_MUTATING.has(git.sub) && !ownClone && !onlyLists(git)) {

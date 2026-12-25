@@ -17,3 +17,4 @@ how it is built, and why not another way.
 | [6](0006-proof-belongs-to-a-revision.md) | Proof belongs to a revision | accepted |
 | [7](0007-a-run-ends-in-one-of-four-ways.md) | A run ends in one of four ways | accepted |
 | [8](0008-the-kernel-imports-nothing.md) | The kernel imports nothing; it is tested by killing it | accepted |
+| [9](0009-issues-on-github-prs-where-the-repo-is.md) | Issues live on GitHub; a PR lives where its repo does | proposed |

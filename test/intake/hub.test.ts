@@ -93,3 +93,44 @@ test.concurrent("a member that cannot be cloned holds the story; other repos on 
 	expect(it.waitsFor("dev")()).toBe(true);
 	expect(it.comments("spec:")[0]).toContain("other repos (api changes, app changes) than the story began with (api changes, app changes, guide reads)");
 }, 60_000);
+
+test.concurrent("a member on a GitLab: its MR goes there, and the VPN may be off for a while", async () => {
+	const it = await watched(`case $run in *builder) ${MEMBERS}; ${BUILD};; *) ${APPROVE};; esac`, true, "gitlab.acme.test");
+	const { github, gitlab, home } = it;
+	it.label();
+	await it.spec(SPEC + REPOS);
+	await it.until(() => it.journal.stories().length > 0 && it.story().runs.length === 2);
+	gitlab.down = 'Get "https://gitlab.acme.test/api/v4/x": dial tcp: lookup gitlab.acme.test: no such host';
+	await it.until(it.waitsFor("retry"));
+	expect(it.next()).toMatchObject({ wait: { error: expect.stringContaining("no such host") } });
+	expect(it.story().stop).toBeNull();
+	gitlab.down = null;
+	it.later(10);
+	await it.until(it.waitsFor("merge"));
+
+	expect(existsSync(join(home, "clones", "gitlab.acme.test__acme__mobile__app"))).toBe(true);
+	expect([...gitlab.hosts]).toEqual(["gitlab.acme.test"]);
+	expect(gitlab.merges.map(({ repo, title, base, branch }) => [repo, title, base, branch])).toEqual([["acme/mobile/app", "Log in to app", "main", "flywheel/1-login"]]);
+	expect(gitlab.merges[0]?.body).toBe("Users can log in.\n\n---\n\n**Related:**\n\n- acme/api: https://github.com/acme/api/pull/10\n\n**Merge order:** acme/api → acme/mobile/app\n");
+	expect(github.pulls.map(({ repo, draft }) => [repo, draft])).toEqual([["acme/api", false], ["acme/home", true]]);
+	expect(github.pulls[1]?.body).toContain("- acme/mobile/app: https://gitlab.acme.test/acme/mobile/app/-/merge_requests/3");
+
+	// Out of reach while the story waits for people: that is no reason to stop.
+	const facts = it.journal.read("acme/home#1").length;
+	it.later(600);
+	for (const port of [50001, 50002, 50003]) {
+		gitlab.down = `read tcp 10.0.0.2:${port}->10.0.0.9:443: connection reset by peer`;
+		await it.pass();
+	}
+	expect(it.waitsFor("forge")()).toBe(true);
+	expect(it.journal.read("acme/home#1")).toHaveLength(facts + 1);
+	gitlab.down = null;
+	await it.merge(0);
+	await it.mergeOnGitLab();
+	await it.until(() => github.pulls[1]?.draft === false);
+	await it.until(it.waitsFor("merge"));
+	await it.merge(1);
+	await it.until(() => "over" in it.next());
+	expect(it.next()).toEqual({ over: "merged" });
+	expect(gitlab.writes).toEqual(["open 3", "edit 3"]);
+}, 60_000);

@@ -39,9 +39,9 @@ the machine's cap: work under way goes first, then the oldest. Nothing is kept i
 | `src/store/` | The journal on disk | built |
 | `src/exec.ts` | Running a command to its end | built |
 | `src/git/` | Workspaces, revisions, base merges, pushes | built |
-| `src/forge/` | Issues and PRs on GitHub over `gh`, and the texts people read there; later `glab` | built |
+| `src/forge/` | Issues on GitHub over `gh`, PRs there or on a GitLab over `glab`, and the texts people read there | built |
 | `src/wall.ts` | The client wall: what a member repo must not learn. Asked by git's push and by the forge | built |
-| `src/world.ts` | Agents, git and GitHub put together: what the kernel sees and does | built |
+| `src/world.ts` | Agents, git and the forges put together: what the kernel sees and does | built |
 | `src/run/` | Starting, watching and ending agents; the briefing; the Claude Code harness | built |
 | `src/agent/` | The agent's commands, the finish gate, the review ledger, the guard | built |
 | `prompts/`, `skills/` | What agents are told; the skills reach them as a Claude Code plugin | built |
@@ -67,7 +67,8 @@ Each step ends with something that can be shown to work.
    setup PR, and `status --stats`.
 6. **Hub.** Done: a story changed the API and the app of the seedling repos, and three PRs merged, with real agents.
    The kernel's rules did not change. One fact grew: going on after a stop takes over what the configs now say about
-   each repo's CI. GitLab is not there yet.
+   each repo's CI.
+   Members on a GitLab: built, and run against a stand-in for GitLab. Not tried on a real one yet.
 7. **Readers.** Tracing, dashboard and the reviewer evals from their branches, over the journal.
 
 ## A run's folder
@@ -115,6 +116,14 @@ and that is the only difference.
 - A home with members waits for no CI on its own PR, unless its config says `ci: true`.
 - A changed spec may not change the list of repos of a story under way.
 
+**A member on a GitLab** says so in the home's config: `{ name: api, repo: group/sub/api, gitlab: gitlab.example.com }`.
+It is cloned from `git@<host>:<repo>.git` unless `remote` says otherwise, and `glab` must be signed in to that host.
+
+- While the host cannot be reached, the story waits, and goes on by itself when the VPN is back.
+- CI is the MR's latest pipeline. One that waits for a manual job counts as not finished.
+- Missing approvals do not hold a story up: they are for people to give.
+- GitLab carries out lines such as `/merge` in a text. Flywheel puts a space in front of them.
+
 **The client wall.** Nothing that goes to a member may name the home, its issue or `.agents/`. Every push looks at all
 new commits (messages, file names, added lines), and every PR text is looked at before it is sent. `finish` asks the
 same questions first, so that the agent fixes it. What it cannot see:
@@ -125,7 +134,7 @@ same questions first, so that the agent fixes it. What it cannot see:
 - a text that gives the home away in other words. The reviewer is asked to look for that.
 
 Not there yet, though the vision has it: a member's screenshots and final review on its own PR, a team that marks
-its PRs ready itself, GitLab, and shared resources that one run at a time may hold.
+its PRs ready itself, a home on GitLab, and shared resources that one run at a time may hold.
 
 ## Checks
 

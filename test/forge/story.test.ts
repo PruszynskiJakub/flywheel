@@ -20,7 +20,7 @@ afterAll(() => {
 /** Everything real but the model and GitHub's servers. */
 class ForgeSim extends RunSim {
 	readonly github = new FakeGitHub((slug) => this.real.at("origin", slug.split("/")[1] as string));
-	readonly world: World = world({ assignment: () => this.assignment, runs: this.runs, w: workspaces(git), forge: github(githubApi(this.github.exec)), locks: issueLocks(git, "test") });
+	readonly world: World = world({ assignment: () => this.assignment, runs: this.runs, w: workspaces(git), forge: github(githubApi(this.github.exec)), pullsAt: () => github(githubApi(this.github.exec)), locks: issueLocks(git, "test") });
 	override observe = async (story: Story) => [...(await this.world.observe(story))];
 	override perform = (story: Story, effect: Effect) => this.world.perform(story, effect);
 

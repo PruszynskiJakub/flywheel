@@ -93,7 +93,7 @@ export async function runSim(plans: readonly RepoPlan[], script: string, over: P
 		dir: real.ws.dir,
 		branch: real.ws.branch,
 		home: "home",
-		repos: plans.map(({ name }) => ({ name, slug: `acme/${name}`, clone: real.at("clone", name), origin: null, base: "main", wall: name === "home" ? null : { slug: "acme/home", issue: 7 }, checks: name === "home" ? ["test -s app.txt"] : [] })),
+		repos: plans.map(({ name }) => ({ name, slug: `acme/${name}`, gitlab: null, clone: real.at("clone", name), origin: null, base: "main", wall: name === "home" ? null : { slug: "acme/home", issue: 7 }, checks: name === "home" ? ["test -s app.txt"] : [] })),
 		order: [],
 		specDir: SPEC_DIR,
 		spec: null,

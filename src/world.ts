@@ -1,5 +1,6 @@
 import { prFile } from "./agent/finish.ts";
-import type { github, Target } from "./forge/github.ts";
+import type { github } from "./forge/github.ts";
+import type { Pulls, Target } from "./forge/pulls.ts";
 import { homeBody, lastRound, memberBody, questionText, type Sibling, splitTitle, stopText } from "./forge/text.ts";
 import type { workspaces } from "./git/workspace.ts";
 import type { Effect, Observation, Pr, RepoName, Sha, StoryId } from "./kernel/fact.ts";
@@ -13,7 +14,10 @@ export interface WorldDeps {
 	readonly assignment: (story: StoryId) => Assignment;
 	readonly runs: ReturnType<typeof runs>;
 	readonly w: ReturnType<typeof workspaces>;
+	/** Where the issues are. */
 	readonly forge: ReturnType<typeof github>;
+	/** Where a repo's PRs are. */
+	readonly pullsAt: (repo: Pick<Target, "gitlab">) => Pulls;
 	readonly locks: ReturnType<typeof issueLocks>;
 }
 
@@ -23,12 +27,12 @@ const markOf = (story: Story, key: string): string => `${PREFIX}${key}@${story.o
 
 const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
-/** The real world: agents, git and GitHub. */
-export function world({ assignment, runs, w, forge, locks }: WorldDeps): World {
+/** The real world: agents, git and the forges. */
+export function world({ assignment, runs, w, forge, pullsAt, locks }: WorldDeps): World {
 	const targetOf = (story: Story, repo: RepoName): Target => {
 		const found = assignment(story.id).repos.find((r) => r.name === repo);
 		if (!found) throw new Error(`${story.id} has no repo ${repo}`);
-		return { slug: found.slug, wall: found.wall };
+		return { slug: found.slug, gitlab: found.gitlab, wall: found.wall };
 	};
 	const siblingOf = (story: Story, repo: RepoName): Sibling => ({ slug: targetOf(story, repo).slug, url: story.prs.get(repo)?.url ?? null, merged: isMerged(story, repo) });
 	const fileAt = async (story: Story, sha: Sha, file: string): Promise<string> => w.fileAt(runs.workspace(story), story.home, sha, file);
@@ -57,12 +61,13 @@ export function world({ assignment, runs, w, forge, locks }: WorldDeps): World {
 		}
 	};
 
-	/** Trouble with one forge is something seen, so it holds up nothing else. */
+	/** Trouble with one forge is something seen, so it holds up nothing else. Its own port, another each time, would make it news each time. */
 	const look = async (story: Story, repo: RepoName, pr: Pr): Promise<Observation> => {
 		try {
-			return { type: "seen", repo, state: await forge.look(targetOf(story, repo).slug, pr.number) };
+			const target = targetOf(story, repo);
+			return { type: "seen", repo, state: await pullsAt(target).look(target.slug, pr.number) };
 		} catch (error) {
-			return { type: "seen", repo, state: { is: "unreachable", cause: message(error) } };
+			return { type: "seen", repo, state: { is: "unreachable", cause: message(error).replace(/\S+:\d+->/g, "") } };
 		}
 	};
 
@@ -112,7 +117,7 @@ export function world({ assignment, runs, w, forge, locks }: WorldDeps): World {
 
 	return {
 		async observe(story) {
-			// How a run ended is on this machine. It is taken first, and no trouble with GitHub may hide it.
+			// How a run ended is on this machine. It is taken first, and no trouble with a forge may hide it.
 			const ended = await runs.observe(story);
 			if (ended.length > 0) return ended;
 			const watched = [...story.prs].filter(([repo]) => !isMerged(story, repo));
@@ -136,12 +141,14 @@ export function world({ assignment, runs, w, forge, locks }: WorldDeps): World {
 					return w.push(runs.workspace(story), effect.repo, effect.sha);
 				case "propose": {
 					const base = a.repos.find((r) => r.name === effect.repo)?.base ?? "main";
-					return { pr: await forge.propose(targetOf(story, effect.repo), { branch: a.branch, base, ...(await prText(story, effect.repo, effect.sha, true)) }) };
+					const target = targetOf(story, effect.repo);
+					return { pr: await pullsAt(target).propose(target, { branch: a.branch, base, ...(await prText(story, effect.repo, effect.sha, true)) }) };
 				}
 				case "ready": {
 					const pr = story.prs.get(effect.repo);
 					if (!pr) throw new Error(`${effect.repo} has no PR`);
-					return forge.ready(targetOf(story, effect.repo), pr.number, (await prText(story, effect.repo, effect.sha, false)).body);
+					const target = targetOf(story, effect.repo);
+					return pullsAt(target).ready(target, pr.number, (await prText(story, effect.repo, effect.sha, false)).body);
 				}
 				case "release": {
 					await w.release(runs.workspace(story));

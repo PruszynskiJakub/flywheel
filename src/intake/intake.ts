@@ -2,7 +2,8 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import type { github, Issue, Slug } from "../forge/github.ts";
+import type { github, Issue } from "../forge/github.ts";
+import type { Slug } from "../forge/pulls.ts";
 import { rejectedText } from "../forge/text.ts";
 import type { Git } from "../git/git.ts";
 import { decide } from "../kernel/decide.ts";

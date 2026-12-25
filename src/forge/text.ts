@@ -2,7 +2,7 @@
 import type { Finding } from "../agent/review.ts";
 import type { Sha } from "../kernel/fact.ts";
 import { type Evidence, type IssueRef, short, type UserStory } from "../run/context.ts";
-import type { Slug } from "./github.ts";
+import type { Slug } from "./pulls.ts";
 
 export interface BodyInput {
 	readonly repo: Slug;
