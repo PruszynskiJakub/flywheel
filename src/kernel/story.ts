@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import type { Cause, Effect, Limits, Millis, Observation, Pr, Recorded, RepoName, RepoPlan, RepoState, Role, RunEnd, RunId, StoryId } from "./fact.ts";
+import type { Cause, Effect, Limits, Millis, Observation, Pr, Recorded, RepoName, RepoPlan, RepoState, Role, RunEnd, RunId, StoryId, Work } from "./fact.ts";
 
 export interface Run {
 	readonly id: RunId;
@@ -28,6 +28,7 @@ export interface Story {
 	readonly home: RepoName;
 	readonly repos: readonly RepoPlan[];
 	readonly limits: Limits;
+	readonly work: Work | null;
 	readonly openedAt: Millis;
 	readonly runs: readonly Run[];
 	readonly pending: Pending | null;
@@ -90,7 +91,7 @@ function apply(story: Story, fact: Recorded): Story {
 			return { ...base, pending: null, stop: { reason: fact.reason, at }, stops: story.stops + 1 };
 		}
 		case "resumed":
-			return { ...story, pending: null, stop: null, resumedAt: at, limits: fact.limits ?? story.limits };
+			return { ...story, pending: null, stop: null, resumedAt: at, limits: fact.limits ?? story.limits, work: fact.work ?? story.work };
 	}
 }
 
@@ -102,6 +103,7 @@ export function fold(facts: readonly Recorded[]): Story {
 		home: first.home,
 		repos: first.repos,
 		limits: first.limits,
+		work: first.work ?? null,
 		openedAt: first.at,
 		runs: [],
 		pending: null,

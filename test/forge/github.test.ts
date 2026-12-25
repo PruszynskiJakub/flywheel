@@ -73,7 +73,7 @@ test("a comment is posted once, and one too long for GitHub is cut", async () =>
 });
 
 describe("texts", () => {
-	const base = { repo: "acme/home", issue: { repo: "acme/home", number: 7, url: "" }, sha: "abcdef123456", specDir: ".agents/specs/1-x", text: "# Login\n\n## Summary\n![after](evidence/a.png)", stories: [{ number: 1, text: "I log in" }, { number: 2, text: "I log out" }], book: new Map([[1, { story: 1, verdict: "pass", proof: "p", repro: null, files: [".agents/specs/1-x/evidence/a.png"] } as const]]), open: [], rounds: 1, ci: "green" } as const;
+	const base = { repo: "acme/home", issue: { repo: "acme/home", number: 7, url: "" }, sha: "abcdef123456", specDir: ".agents/specs/1-x", text: "# Login\n\n## Summary\n![after](evidence/a.png)", stories: [{ number: 1, text: "I log in" }, { number: 2, text: "I log out" }], book: new Map([[1, { spec: null, story: 1, verdict: "pass", proof: "p", repro: null, files: [".agents/specs/1-x/evidence/a.png"] } as const]]), open: [], rounds: 1, ci: "green" } as const;
 
 	test("the home PR", () => {
 		const body = homeBody(base);

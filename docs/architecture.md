@@ -44,8 +44,9 @@ the machine's cap: work under way goes first, then the oldest. Nothing is kept i
 | `src/run/` | Starting, watching and ending agents; the briefing; the Claude Code harness | built |
 | `src/agent/` | The agent's commands, the finish gate, the review ledger, the guard | built |
 | `prompts/`, `skills/` | What agents are told; the skills reach them as a Claude Code plugin | built |
-| `src/intake/` | Config, spec gate, issue lock, label, opening a story | next |
-| `src/view/` | Status, dashboard, tracing: readers of the journal | planned |
+| `src/intake/` | Configs, the spec check, the issue lock, opening a story | built |
+| `src/watch.ts` | The long-running process: intake, then a tick | built |
+| `src/view/` | Status, logs, doctor; later the dashboard and tracing: readers of the journal | built in part |
 
 ## Build order
 
@@ -60,7 +61,9 @@ Each step ends with something that can be shown to work.
    not been tried live.
 4. **Forge.** Done: scripted agents took a story through a real GitHub repo, with a question answered on the
    issue, a red CI run and a conflict repaired, and the merge.
-5. **Intake and CLI.** Label or command to story. `doctor`, `status`, `logs`.
+5. **Intake and CLI.** Done: `flywheel watch` took a labelled issue on a real repo to a merged PR, with real
+   agents and a review finding fixed on the way. `run`, `status`, `logs`, `doctor`. Not there yet: `repo add` with its
+   setup PR, and `status --stats`.
 6. **Hub.** The client wall and member forges, live on the seedling repos. No kernel change expected; if one
    is needed, record 5 was wrong.
 7. **Readers.** Tracing, dashboard and the reviewer evals from their branches, over the journal.
@@ -80,12 +83,25 @@ does load the dev's own Claude Code plugins and settings. The guard is a rule, n
   apart and keeps a comment from being posted twice.
 - An answer counts only from someone with a role in the repo (owner, member or collaborator), never from a bot.
 - Trouble while looking at a PR is recorded as something seen, so it holds up nothing else.
-- Taking and freeing the issue lock and the label belongs to intake. Until the hub step brings the client wall,
-  do not point this at a client's repo.
+- Until the hub step brings the client wall, a home that lists members is refused.
+
+## From issue to story
+
+- `flywheel watch` looks at each repo in `~/.flywheel/config.yaml`: issues with the label, and requests that
+  `flywheel run` left in `inbox/`. The watch is the only writer of journals.
+- The spec is read from the branch `spec/<issue>-<slug>`. When it is not ready, the issue says why, once per version,
+  and the story starts by itself once it is fixed.
+- The issue, branch and spec version are written in the journal when the story opens. Configs are read again on
+  every pass, so a changed check or model counts from the next run.
+- `flywheel run` on a stopped story goes on with it. A spec that changed since is taken, and proof for the old one
+  no longer counts.
+- Closing the issue ends the story. The spec branch goes only once its spec is merged.
+- An issue has one story at a time; `owner/name#42~2` is its second. A lock on origin keeps other machines away.
+- The MVP uses the same home folder, watch lock and issue locks, so the two never work side by side.
 
 ## Checks
 
-`bun run check` runs the type check and every test file at the same time. A test file must not depend on
+`bun run check` runs the type check and the test files, a few at a time. A test file must not depend on
 another one, and a test that needs repositories takes its own copy (`test/git/repos.ts`).
 
 `bun test/run/live.ts [model]` takes one small story through real agents. It costs about two agent runs, so it is
@@ -93,3 +109,6 @@ started by hand.
 
 `bun test/forge/live.ts <owner/name>` takes a story through the real GitHub with scripted agents, and costs no
 model use. It starts `main` over in that repo, so it accepts only a name that ends in `-test`.
+
+`bun test/intake/live.ts <owner/name>` is the whole thing for real: the watch, GitHub and Claude Code. It costs two
+to four agent runs, and has the same rule for the repo's name.

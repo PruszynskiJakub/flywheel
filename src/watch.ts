@@ -1,0 +1,177 @@
+/** The one long-running process: every pass takes in new work, then moves every story on. */
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync, writeSync } from "node:fs";
+import { join } from "node:path";
+import type { Exec } from "./exec.ts";
+import { githubApi } from "./forge/api.ts";
+import { github } from "./forge/github.ts";
+import { gitWith } from "./git/git.ts";
+import { workspaces } from "./git/workspace.ts";
+import { type Home, loadMachine, type MachineConfig, type RepoConfig, rolesOf } from "./intake/config.ts";
+import { HOME, inbox, intake, isOver, repoOfStory } from "./intake/intake.ts";
+import { issueLocks } from "./intake/lock.ts";
+import type { Millis, StoryId } from "./kernel/fact.ts";
+import { fold } from "./kernel/story.ts";
+import { type Journal, tick, type World } from "./kernel/tick.ts";
+import { type Assignment, runs, runsOf } from "./run/runs.ts";
+import { fileJournal } from "./store/file-journal.ts";
+import { world } from "./world.ts";
+
+export const flywheelHome = (env: Readonly<Record<string, string | undefined>> = process.env): string => env.FLYWHEEL_HOME || join(env.HOME ?? "", ".flywheel");
+export const journalOf = (home: string): Journal => fileJournal(join(home, "journal"));
+
+/** Names this machine in the locks it takes. Random: it ends up on GitHub, and a host name is nobody's business. */
+function machineId(home: string): string {
+	const file = join(home, "machine-id");
+	if (!existsSync(file)) writeFileSync(file, `machine-${crypto.randomUUID()}\n`);
+	return readFileSync(file, "utf8").trim();
+}
+
+/** A story's work, with the configs as they are now, so that a fixed check or another model counts from the next run. */
+function assignmentOf(home: string, id: StoryId, journal: Journal, machine: MachineConfig, configs: ReadonlyMap<string, RepoConfig>): Assignment {
+	const { work } = fold(journal.read(id));
+	const slug = repoOfStory(id);
+	const repo: Home | undefined = machine.repos.find((r) => r.slug === slug);
+	const config = configs.get(slug);
+	if (!work) throw new Error("its journal does not say what the work is");
+	if (!repo) throw new Error(`${slug} is not in the machine config any more`);
+	if (!config) throw new Error(`the config of ${slug} cannot be read`);
+	const roles = rolesOf(config, machine);
+	if ("problems" in roles) throw new Error(roles.problems.join("; "));
+	const from = config.ports.base + (work.slot - 1) * config.ports.step;
+	return {
+		title: work.title,
+		issue: work.issue,
+		dir: join(home, "stories", id.replace("#", "-").replace("~", ".")),
+		branch: work.branch,
+		home: HOME,
+		repos: [{ name: HOME, slug, clone: repo.path, base: config.base, checks: config.checks }],
+		specDir: work.spec.dir,
+		spec: { branch: work.spec.branch, sha: work.spec.sha },
+		label: config.label,
+		stories: work.spec.stories,
+		protected: config.protected,
+		rules: config.rules.map((file) => `${HOME}/${file}`),
+		executors: roles.ok,
+		runMinutes: config.runMinutes,
+		stallMinutes: config.stallMinutes,
+		ports: { from, to: from + config.ports.step - 1 },
+	};
+}
+
+export interface WatchDeps {
+	readonly home: string;
+	readonly exec: Exec;
+	readonly now: () => Millis;
+	readonly log: (line: string) => void;
+	/** How agents call Flywheel. */
+	readonly self?: readonly string[];
+}
+
+const DAY = 24 * 60 * 60_000;
+
+/** One pass. The configs are read each time, so a change needs no restart. */
+export function passes({ home, exec, now, log, self }: WatchDeps): () => Promise<{ readonly pollSeconds: number }> {
+	mkdirSync(home, { recursive: true });
+	const journal = journalOf(home);
+	const told = new Set<string>();
+	/** A trouble that lasts is told once, not on every pass. */
+	let before = new Set<string>();
+
+	return async () => {
+		const lines = new Set<string>();
+		const tell = (line: string): void => {
+			if (!before.has(line) && !lines.has(line)) log(line);
+			lines.add(line);
+		};
+		try {
+			const loaded = loadMachine(home);
+			if ("problems" in loaded) {
+				loaded.problems.forEach(tell);
+				return { pollSeconds: 30 };
+			}
+			const machine = loaded.ok;
+			const git = gitWith(exec, machine.bins.git);
+			const w = workspaces(git);
+			const forge = github(githubApi(exec, machine.bins.gh));
+			const locks = issueLocks(git, machineId(home));
+			const configs = await intake({ machine, git, forge, locks, journal, inbox: inbox(home), now, log: tell, told });
+			const assignment = (id: StoryId): Assignment => assignmentOf(home, id, journal, machine, configs);
+			const real = world({ assignment, w, forge, locks, runs: runs({ home, assignment, w, now, ...(self ? { self } : {}) }) });
+			const heard: World = {
+				observe: real.observe,
+				perform(story, effect) {
+					log(`${story.id} ${effect.key}`);
+					return real.perform(story, effect);
+				},
+			};
+			await tick({ journal, world: heard, now, cap: machine.cap, log: tell });
+			for (const id of journal.stories()) {
+				const facts = journal.read(id);
+				// The journal stays: it is small, and it is the only record of how the work went.
+				if (now() - (facts.at(-1)?.at ?? 0) > machine.retentionDays * DAY && isOver(fold(facts), now())) rmSync(runsOf(home, id), { recursive: true, force: true });
+			}
+			return { pollSeconds: machine.pollSeconds };
+		} catch (error) {
+			tell(`this pass failed: ${error instanceof Error ? error.message : String(error)}`);
+			return { pollSeconds: 30 };
+		} finally {
+			before = lines;
+		}
+	};
+}
+
+/** The MVP keeps its pid in the same file, so the two never run at once. */
+const lockFile = (home: string): string => join(home, "watch.lock");
+
+/** The pid of the watch that is running, if one is. */
+export function watching(home: string): number | null {
+	const file = lockFile(home);
+	const pid = existsSync(file) ? Number.parseInt(readFileSync(file, "utf8"), 10) : Number.NaN;
+	if (!(pid > 0)) return null;
+	try {
+		process.kill(pid, 0);
+		return pid;
+	} catch (error) {
+		return (error as NodeJS.ErrnoException).code === "EPERM" ? pid : null;
+	}
+}
+
+function takeWatch(home: string): boolean {
+	mkdirSync(home, { recursive: true });
+	for (let attempt = 0; attempt < 2; attempt++) {
+		try {
+			const fd = openSync(lockFile(home), "wx");
+			writeSync(fd, `${process.pid}\n`);
+			closeSync(fd);
+			return true;
+		} catch (error) {
+			if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+		}
+		if (watching(home) !== null) return false;
+		rmSync(lockFile(home), { force: true });
+	}
+	return false;
+}
+
+export async function watch(deps: Omit<WatchDeps, "log" | "now">, once: boolean, stop: AbortSignal): Promise<void> {
+	const { home } = deps;
+	if (!takeWatch(home)) throw new Error(`another watch is running (pid ${watching(home)})`);
+	const log = (line: string): void => {
+		const text = `${new Date().toISOString().slice(0, 19)}Z ${line}`;
+		console.log(text);
+		appendFileSync(join(home, "watch.log"), `${text}\n`);
+	};
+	try {
+		const pass = passes({ ...deps, now: Date.now, log });
+		do {
+			const { pollSeconds } = await pass();
+			if (once || stop.aborted) break;
+			await new Promise<void>((done) => {
+				const timer = setTimeout(done, pollSeconds * 1000);
+				stop.addEventListener("abort", () => (clearTimeout(timer), done()), { once: true });
+			});
+		} while (!stop.aborted);
+	} finally {
+		rmSync(lockFile(home), { force: true });
+	}
+}

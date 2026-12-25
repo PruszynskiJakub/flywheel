@@ -2,6 +2,7 @@ import { afterAll, expect, test } from "bun:test";
 import { rmSync } from "node:fs";
 import { githubApi } from "../../src/forge/api.ts";
 import { github } from "../../src/forge/github.ts";
+import { issueLocks } from "../../src/intake/lock.ts";
 import { workspaces } from "../../src/git/workspace.ts";
 import type { Effect } from "../../src/kernel/fact.ts";
 import type { Story } from "../../src/kernel/story.ts";
@@ -19,7 +20,7 @@ afterAll(() => {
 /** Everything real but the model and GitHub's servers. */
 class ForgeSim extends RunSim {
 	readonly github = new FakeGitHub((slug) => this.real.at("origin", slug.split("/")[1] as string));
-	readonly world: World = world({ assignment: () => this.assignment, runs: this.runs, w: workspaces(git), forge: github(githubApi(this.github.exec)) });
+	readonly world: World = world({ assignment: () => this.assignment, runs: this.runs, w: workspaces(git), forge: github(githubApi(this.github.exec)), locks: issueLocks(git, "test") });
 	override observe = async (story: Story) => [...(await this.world.observe(story))];
 	override perform = (story: Story, effect: Effect) => this.world.perform(story, effect);
 

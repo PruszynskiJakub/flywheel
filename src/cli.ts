@@ -1,11 +1,79 @@
 #!/usr/bin/env bun
+import { resolve, sep } from "node:path";
 import { agentCommand } from "./agent/commands.ts";
 import { hook } from "./agent/guard.ts";
 import { exec } from "./exec.ts";
 import { gitWith } from "./git/git.ts";
+import { loadMachine } from "./intake/config.ts";
+import { inbox, isOver, latest } from "./intake/intake.ts";
+import { fold } from "./kernel/story.ts";
+import { runDirOf } from "./run/runs.ts";
+import { doctor, doctorText } from "./view/doctor.ts";
+import { logsText, statusText } from "./view/status.ts";
+import { flywheelHome, journalOf, watch, watching } from "./watch.ts";
+
+const USAGE = `Usage: flywheel <command>
+
+  watch [--once]               take in labelled issues and move every story on; one per machine
+  run [<owner/name>] <issue>   start on an issue, or go on with a story that stopped
+  status                       what every story is doing
+  logs [<owner/name>] <issue>  a story's runs, and the last of what its agent did
+  doctor                       check this machine and its repos
+
+The repo may be left out in its own folder, or when there is only one.`;
+
+const home = flywheelHome();
+const fail = (text: string): never => {
+	console.error(text);
+	process.exit(1);
+};
+
+function target(args: readonly string[]): { readonly repo: string; readonly issue: number } {
+	const issue = Number(args.at(-1)?.replace(/^#/, ""));
+	if (args.length === 0 || args.length > 2 || !Number.isInteger(issue) || issue < 1) return fail(USAGE);
+	const loaded = loadMachine(home);
+	if ("problems" in loaded) return fail(loaded.problems.join("\n"));
+	const { repos } = loaded.ok;
+	const here = process.cwd();
+	const repo = args.length === 2 ? repos.find((r) => r.slug === args[0]) : (repos.find((r) => here === resolve(r.path) || here.startsWith(resolve(r.path) + sep)) ?? (repos.length === 1 ? repos[0] : undefined));
+	return repo ? { repo: repo.slug, issue } : fail(`Name one of the repos in the machine config: ${repos.map((r) => r.slug).join(", ") || "there are none"}`);
+}
 
 const [area, ...args] = process.argv.slice(2);
 switch (area) {
+	case "watch": {
+		const stop = new AbortController();
+		for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => stop.abort());
+		await watch({ home, exec }, args.includes("--once"), stop.signal).catch((error: Error) => fail(error.message));
+		break;
+	}
+	case "run": {
+		const { repo, issue } = target(args);
+		const { story } = latest(journalOf(home), repo, issue);
+		const open = story !== null && !isOver(story, Date.now());
+		if (open && !story.stop) fail(`Already under way.\n${statusText([story], Date.now())}`);
+		inbox(home).ask(repo, issue);
+		console.log(`${open ? "Going on with" : "Asked for"} ${repo}#${issue}. ${watching(home) ? "The watch picks it up on its next pass." : "No watch is running: start it with `flywheel watch`."}`);
+		break;
+	}
+	case "status": {
+		const journal = journalOf(home);
+		console.log(statusText(journal.stories().map((id) => fold(journal.read(id))), Date.now()));
+		if (!watching(home)) console.log("\nNo watch is running: start it with `flywheel watch`.");
+		break;
+	}
+	case "logs": {
+		const { repo, issue } = target(args);
+		const { story } = latest(journalOf(home), repo, issue);
+		console.log(story ? logsText(story, Date.now(), (run) => runDirOf(home, story.id, run.id)) : `${repo}#${issue} has no story.`);
+		break;
+	}
+	case "doctor": {
+		const checks = await doctor(home, exec);
+		console.log(doctorText(checks));
+		process.exit(checks.some((check) => check.is === "wrong") ? 1 : 0);
+		break;
+	}
 	case "agent": {
 		const reply = await agentCommand(args, { env: process.env, cwd: process.cwd(), exec, git: gitWith(exec), stdin: () => Bun.stdin.text() });
 		console.log(reply.text);
@@ -17,7 +85,11 @@ switch (area) {
 		if (out) console.log(out);
 		break;
 	}
+	case "help":
+	case "--help":
+	case undefined:
+		console.log(USAGE);
+		break;
 	default:
-		console.error("Usage: flywheel agent <command> | flywheel hook <event>");
-		process.exit(1);
+		fail(`There is no command "${area}".\n\n${USAGE}`);
 }

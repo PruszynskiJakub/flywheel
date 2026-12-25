@@ -1,0 +1,182 @@
+/** From an issue to an open story: a label or a command, a spec that passes, and the issue's lock. */
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import type { github, Issue, Slug } from "../forge/github.ts";
+import { rejectedText } from "../forge/text.ts";
+import type { Git } from "../git/git.ts";
+import { decide } from "../kernel/decide.ts";
+import type { Fact, Millis, StoryId, Work } from "../kernel/fact.ts";
+import { fold, type Story } from "../kernel/story.ts";
+import type { Journal } from "../kernel/tick.ts";
+import { writeJson } from "../run/context.ts";
+import { type Home, loadRepo, type MachineConfig, type RepoConfig } from "./config.ts";
+import type { issueLocks } from "./lock.ts";
+import type { Checked } from "./shape.ts";
+import { checkSpec, SPEC_BRANCH, SPECS } from "./spec.ts";
+
+/** The one repo of a story that has no members. */
+export const HOME = "home";
+
+/** `owner/name#42`, and `owner/name#42~2` when the issue is worked on again after its first story is over. */
+const idOf = (repo: Slug, issue: number, time: number): StoryId => `${repo}#${issue}${time === 1 ? "" : `~${time}`}`;
+export const issueOfStory = (id: StoryId): string => id.replace(/~\d+$/, "");
+export const repoOfStory = (id: StoryId): Slug => id.slice(0, id.indexOf("#"));
+
+export const isOver = (story: Story, now: Millis): boolean => "over" in decide(story, now);
+
+/** The issue's latest story, and how many it has had. */
+export function latest(journal: Journal, repo: Slug, issue: number): { readonly story: Story | null; readonly times: number } {
+	const known = new Set(journal.stories());
+	let times = 0;
+	while (known.has(idOf(repo, issue, times + 1))) times++;
+	return { times, story: times === 0 ? null : fold(journal.read(idOf(repo, issue, times))) };
+}
+
+/** Requests from the command line. The watch is the only one that writes journals, so a command leaves a file. */
+export function inbox(home: string) {
+	const dir = join(home, "inbox");
+	const file = (repo: Slug, issue: number): string => join(dir, `${encodeURIComponent(`${repo}#${issue}`)}.json`);
+	return {
+		ask(repo: Slug, issue: number): void {
+			mkdirSync(dir, { recursive: true });
+			writeJson(file(repo, issue), { repo, issue });
+		},
+		asked: (repo: Slug): number[] =>
+			(existsSync(dir) ? readdirSync(dir) : [])
+				.map((name) => /^(.+)#(\d+)$/.exec(decodeURIComponent(name.replace(/\.json$/, ""))))
+				.flatMap((match) => (match?.[1] === repo ? [Number(match[2])] : []))
+				.sort((a, b) => a - b),
+		clear: (repo: Slug, issue: number): void => rmSync(file(repo, issue), { force: true }),
+	};
+}
+
+export interface IntakeDeps {
+	readonly machine: MachineConfig;
+	readonly git: Git;
+	readonly forge: ReturnType<typeof github>;
+	readonly locks: ReturnType<typeof issueLocks>;
+	readonly journal: Journal;
+	readonly inbox: ReturnType<typeof inbox>;
+	readonly now: () => Millis;
+	readonly log: (line: string) => void;
+	/** Refusals already on their issue. Only saves asking GitHub again. */
+	readonly told: Set<string>;
+}
+
+type Spec = Work["spec"];
+const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
+/** The issue's spec, from its own branch. `sha` is null when there is no one branch to read. */
+async function specOf(git: Git, clone: string, issue: number): Promise<{ readonly sha: string | null; readonly spec: Checked<Spec> }> {
+	const refs = (await git(clone, "for-each-ref", "--format=%(refname:lstrip=3)", `refs/remotes/origin/${SPEC_BRANCH}${issue}-*`)).split("\n").filter(Boolean);
+	const [branch] = refs;
+	const none = (problem: string) => ({ sha: null, spec: { problems: [problem] } });
+	if (!branch) return none(`There is no spec: push it on a branch \`${SPEC_BRANCH}${issue}-<slug>\`, as \`${SPECS}/${issue}-<slug>/spec.md\`.`);
+	if (refs.length > 1) return none(`There is more than one spec branch (${refs.map((ref) => `\`${ref}\``).join(", ")}): keep one.`);
+	const sha = await git(clone, "rev-parse", `refs/remotes/origin/${branch}`);
+	const dir = `${SPECS}/${branch.slice(SPEC_BRANCH.length)}`;
+	const file = `${dir}/spec.md`;
+	if (!(await git(clone, "ls-tree", "--name-only", sha, file))) return { sha, spec: { problems: [`The branch \`${branch}\` has no \`${file}\`.`] } };
+	const checked = checkSpec(await git(clone, "show", `${sha}:${file}`));
+	return { sha, spec: "ok" in checked ? { ok: { dir, branch, sha, stories: checked.ok } } : checked };
+}
+
+/** One pass over every repo. Gives the configs that were readable. */
+export async function intake(deps: IntakeDeps): Promise<ReadonlyMap<Slug, RepoConfig>> {
+	const { machine, git, forge, locks, journal, now, log } = deps;
+	const configs = new Map<Slug, RepoConfig>();
+	const append = (id: StoryId, fact: Fact): void => journal.append(id, { ...fact, at: now() });
+
+	const freeSlot = (): number => {
+		const taken = new Set(
+			journal.stories().flatMap((id) => {
+				try {
+					const story = fold(journal.read(id));
+					return isOver(story, now()) ? [] : [story.work?.slot];
+				} catch {
+					return [];
+				}
+			}),
+		);
+		let slot = 1;
+		while (taken.has(slot)) slot++;
+		return slot;
+	};
+
+	async function reject(repo: Slug, issue: number, problems: readonly string[], sha: string | null): Promise<void> {
+		const mark = `<!-- flywheel:spec:${createHash("sha256").update(JSON.stringify([sha, problems])).digest("hex").slice(0, 12)} -->`;
+		log(`${repo}#${issue} cannot start: ${problems.join(" ")}`);
+		if (deps.told.has(`${repo}#${issue}${mark}`)) return;
+		await forge.say(repo, issue, mark, rejectedText(problems));
+		deps.told.add(`${repo}#${issue}${mark}`);
+	}
+
+	async function goOn(story: Story, home: Home, config: RepoConfig, issue: number): Promise<void> {
+		if (!story.stop || !story.work) return;
+		const { sha, spec } = await specOf(git, home.path, issue);
+		// Without a branch to read, the spec it has still holds.
+		const changed = sha !== null && sha !== story.work.spec.sha;
+		if (changed && "problems" in spec) return reject(home.slug, issue, spec.problems, sha);
+		append(story.id, { type: "resumed", limits: config.limits, ...(changed && "ok" in spec ? { work: { ...story.work, spec: spec.ok } } : {}) });
+		log(`${story.id} goes on${changed ? " with the changed spec" : ""}`);
+	}
+
+	async function open(home: Home, config: RepoConfig, number: number, byLabel: boolean, times: number): Promise<void> {
+		// Asked for again: the list may be older than what this machine has just done to the issue.
+		const issue: Issue | null = await forge.issue(home.slug, number);
+		if (!issue?.open) return byLabel ? undefined : log(`${home.slug}#${number} is ${issue ? "closed" : "a PR, not an issue"}: nothing to start`);
+		if (byLabel && !issue.labels.includes(config.label)) return;
+		const { sha, spec } = await specOf(git, home.path, number);
+		if ("problems" in spec) return reject(home.slug, number, spec.problems, sha);
+		if (!(await locks.take(home.path, number))) return log(`${home.slug}#${number} is worked on by another machine`);
+		const time = times + 1;
+		const id = idOf(home.slug, number, time);
+		const work: Work = {
+			issue: { repo: home.slug, number, url: issue.url },
+			title: issue.title,
+			branch: `flywheel/${spec.ok.branch.slice(SPEC_BRANCH.length)}${time === 1 ? "" : `-${time}`}`,
+			spec: spec.ok,
+			slot: freeSlot(),
+		};
+		append(id, { type: "opened", story: id, home: HOME, repos: [{ name: HOME, access: "changes", after: [], ci: config.ci }], limits: config.limits, work });
+		log(`${id} opened: ${issue.title}`);
+	}
+
+	async function serve(home: Home): Promise<void> {
+		try {
+			await git.remote(home.path, "fetch", "--quiet", "origin", "--prune");
+		} catch (error) {
+			// The last fetch still says how the repo is set up, so work under way goes on.
+			log(`${home.slug}: ${message(error)}`);
+		}
+		const loaded = await loadRepo(git, home);
+		if ("problems" in loaded) return loaded.problems.forEach(log);
+		const config = loaded.ok;
+		configs.set(home.slug, config);
+
+		const asked = deps.inbox.asked(home.slug);
+		let labelled: number[] = [];
+		try {
+			labelled = (await forge.labelled(home.slug, config.label)).map((issue) => issue.number).sort((a, b) => a - b);
+		} catch (error) {
+			log(message(error));
+		}
+		for (const issue of new Set([...asked, ...labelled])) {
+			try {
+				const { story, times } = latest(journal, home.slug, issue);
+				const byLabel = !asked.includes(issue);
+				if (!story || isOver(story, now())) await open(home, config, issue, byLabel, times);
+				else if (!byLabel) await goOn(story, home, config, issue);
+				// A request is dropped once it is dealt with; trouble on the way keeps it.
+				deps.inbox.clear(home.slug, issue);
+			} catch (error) {
+				log(`${home.slug}#${issue}: ${message(error)}`);
+			}
+		}
+	}
+
+	// Repos wait for the network, not for each other. Opening is still one at a time: it appends to disk and picks a slot without waiting in between.
+	await Promise.all(machine.repos.map((home) => serve(home).catch((error) => log(`${home.slug}: ${message(error)}`))));
+	return configs;
+}

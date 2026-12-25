@@ -81,6 +81,23 @@ export interface Pr {
 	readonly url: string;
 }
 
+/** What was asked for. The kernel carries it for the others and decides nothing by it. */
+export interface Work {
+	readonly issue: { readonly repo: string; readonly number: number; readonly url: string };
+	readonly title: string;
+	readonly branch: string;
+	readonly spec: {
+		/** In the home. */
+		readonly dir: string;
+		readonly branch: string;
+		/** The spec as it was checked. Every run gets this one, also when the branch moves on. */
+		readonly sha: Sha;
+		readonly stories: readonly { readonly number: number; readonly text: string }[];
+	};
+	/** Spaces out the ports of stories that are open at the same time. */
+	readonly slot: number;
+}
+
 /** What a repo's forge says about the story's PR. */
 export type RepoState =
 	| { readonly is: "unreachable"; readonly cause: string }
@@ -136,13 +153,14 @@ export type Fact =
 			readonly home: RepoName;
 			readonly repos: readonly RepoPlan[];
 			readonly limits: Limits;
+			readonly work?: Work;
 	  }
 	| { readonly type: "intended"; readonly effect: Effect }
 	| { readonly type: "done"; readonly key: string; readonly pr?: Pr }
 	| { readonly type: "failed"; readonly key: string; readonly kind: "unreachable" | "refused"; readonly error: string }
 	| Observation
 	| { readonly type: "stopped"; readonly reason: string }
-	/** The dev asked to go on. Budgets start again. */
-	| { readonly type: "resumed"; readonly limits?: Limits };
+	/** The dev asked to go on. Budgets start again. `work` is there when the spec has changed. */
+	| { readonly type: "resumed"; readonly limits?: Limits; readonly work?: Work };
 
 export type Recorded = Fact & { readonly at: Millis };

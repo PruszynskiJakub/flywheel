@@ -95,6 +95,8 @@ export async function runSim(plans: readonly RepoPlan[], script: string, over: P
 		home: "home",
 		repos: plans.map(({ name }) => ({ name, slug: `acme/${name}`, clone: real.at("clone", name), base: "main", checks: name === "home" ? ["test -s app.txt"] : [] })),
 		specDir: SPEC_DIR,
+		spec: null,
+		label: null,
 		stories: [{ number: 1, text: "As a user I can log in." }],
 		protected: [],
 		rules: [],

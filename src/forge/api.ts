@@ -3,7 +3,7 @@ import { Unreachable } from "../kernel/tick.ts";
 
 /** GitHub's REST API, one JSON request at a time. */
 export interface Api {
-	<T>(method: "GET" | "POST" | "PATCH", path: string, body?: unknown): Promise<T>;
+	<T>(method: "GET" | "POST" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<T>;
 	/** Every page of a list. */
 	all<T>(path: string): Promise<T[]>;
 }
