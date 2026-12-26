@@ -1,3 +1,4 @@
+import { skillName } from "../run/skills.ts";
 import { existsSync } from "node:fs";
 import { diskText, freePercent } from "../disk.ts";
 import type { Exec } from "../exec.ts";
@@ -38,6 +39,8 @@ export async function doctor(home: string, exec: Exec): Promise<Check[]> {
 		is: canHide() && machine.mayRead.length === 0 ? "ok" : "note",
 		detail: canHide() ? (machine.mayRead.length > 0 ? `agents may read ${machine.mayRead.join(", ")}` : "kept from agents by macOS") : "only macOS can keep files from agents: here they can read your logins",
 	});
+
+	out.push({ what: "skills", is: machine.skills.length > 0 ? "ok" : "note", detail: machine.skills.map(skillName).join(", ") || "none: `skills` in the machine config names folders of them" });
 
 	const free = freePercent(home);
 	const full = diskText(free, machine.minFreePercent);

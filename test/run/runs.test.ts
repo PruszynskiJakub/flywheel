@@ -1,5 +1,7 @@
 import { afterAll, expect, test } from "bun:test";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { canHide } from "../../src/run/credentials.ts";
 import { passedChecks } from "../../src/run/runs.ts";
 import { HUB, ONE_REPO } from "../sim.ts";
@@ -96,11 +98,36 @@ test.concurrent("the agent gets no tokens, no session of ours and no personal MC
 	expect(env).not.toMatch(/^(GH_TOKEN|CLAUDECODE|ACME_API_KEY)=/m);
 	expect(env).toContain("FLYWHEEL_PORT_BASE=3000");
 	expect(sim.read("1-builder", "args")).toContain("--strict-mcp-config");
+	// No skills in the config: none are loaded, and none are spoken of.
+	expect(sim.read("1-builder", "args")).not.toContain("--plugin-dir");
+	expect(sim.read("1-builder", "prompt.md")).not.toContain("# Skills");
 	await sim.until(sim.over);
 	if (canHide()) {
 		expect(env).toContain(`NPM_CONFIG_USERCONFIG=${sim.runDir("1-builder")}/npmrc`);
 		// Inside a sandbox no other can be started, so this shows that both roles are in one.
 		for (const run of ["1-builder", "2-reviewer"]) expect(sim.read(run, "nested")).toContain("Operation not permitted");
+	}
+}, 60_000);
+
+test.concurrent("every agent gets all the skills, as they were when the run began", async () => {
+	const dir = mkdtempSync(join(tmpdir(), "flywheel-skills-"));
+	roots.push(dir);
+	const skill = (name: string): string => {
+		mkdirSync(join(dir, name, "scripts"), { recursive: true });
+		writeFileSync(join(dir, name, "SKILL.md"), `---\nname: ${name}\ndescription: Use for ${name}.\n---\nas it was\n`);
+		writeFileSync(join(dir, name, "scripts/x.sh"), "echo hi\n");
+		return join(dir, name);
+	};
+	const sim = await start(ONE_REPO, `case $run in *builder) ${BUILD};; *) ${APPROVE};; esac`, { skills: [skill("jobs"), skill("review")] });
+	await sim.until(() => sim.has("1-builder", "args"));
+	writeFileSync(join(dir, "jobs/SKILL.md"), "---\ndescription: Use for jobs.\n---\nchanged\n");
+	expect(sim.read("1-builder", "skills/skills/jobs/SKILL.md")).toContain("as it was");
+	expect(sim.has("1-builder", "skills/skills/jobs/scripts/x.sh")).toBe(true);
+	expect(sim.read("1-builder", "args")).toContain(`--plugin-dir\n${sim.runDir("1-builder")}/skills\n`);
+	await sim.until(sim.over);
+	for (const run of ["1-builder", "2-reviewer"]) {
+		for (const name of ["jobs", "review"]) expect(sim.has(run, `skills/skills/${name}/SKILL.md`)).toBe(true);
+		expect(sim.read(run, "prompt.md")).toContain("- `flywheel:jobs`: Use for jobs.\n- `flywheel:review`: Use for review.\n");
 	}
 }, 60_000);
 

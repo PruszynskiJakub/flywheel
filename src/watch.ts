@@ -68,6 +68,7 @@ function assignmentOf(home: string, id: StoryId, journal: Journal, machine: Mach
 		protected: config.protected,
 		rules: config.rules.map((file) => `${HOME}/${file}`),
 		executors: roles.ok,
+		skills: machine.skills,
 		runMinutes: config.runMinutes,
 		stallMinutes: config.stallMinutes,
 		ports: { from, to: from + config.ports.step - 1 },

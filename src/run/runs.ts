@@ -9,6 +9,7 @@ import { claude, type Executor, PACKAGE, shellJoin } from "./claude.ts";
 import { earlierRounds, type Finding, openAfter } from "../agent/review.ts";
 import { BUILTIN_PROTECTED, type CheckRun, ENV_RUN_DIR, type Evidence, evidenceBook, type IssueRef, ownFiles, readJson, RUN, type RunContext, type RunRepo, type UserStory, writeJson } from "./context.ts";
 import * as agent from "./process.ts";
+import { aboutSkill, packSkills } from "./skills.ts";
 import type { Failure } from "../forge/pulls.ts";
 import type { Wall } from "../wall.ts";
 
@@ -33,6 +34,8 @@ export interface Assignment {
 	/** Rule files to read, as `<repo>/<path>`. The ones any repo may have are found by themselves. */
 	readonly rules: readonly string[];
 	readonly executors: Readonly<Record<Role, Executor>>;
+	/** Folders of the skills that every agent chooses from. */
+	readonly skills: readonly string[];
 	readonly runMinutes: number;
 	readonly stallMinutes: number;
 	readonly ports: { readonly from: number; readonly to: number };
@@ -186,15 +189,15 @@ export function runs({ home, assignment, w, now, self = [process.execPath, join(
 					? answerMessage(before.end.question, before.answer ?? "", remarks)
 					: asked
 					? remindMessage(effect.role)
-					: firstMessage({ ctx, cause: effect.cause, story, heads, merges, theirs, remarks, logs: Object.keys(ci), passed: passed.map(({ run }) => run), rules: Object.keys(rules), order: a.order, ports: a.ports });
+					: firstMessage({ ctx, cause: effect.cause, story, heads, merges, theirs, remarks, logs: Object.keys(ci), passed: passed.map(({ run }) => run), rules: Object.keys(rules), skills: a.skills.map(aboutSkill), order: a.order, ports: a.ports });
 			const system = systemPrompt(effect.role);
 			const executor = a.executors[effect.role];
-			const { argv, files } = claude(ctx, executor, system, asked !== null);
+			mkdirSync(runDir, { recursive: true });
+			const { argv, files } = claude(ctx, executor, system, asked !== null, packSkills(runDir, a.skills));
 			const hidden = canHide() ? hiddenFiles(executor.mayRead) : [];
 			// Without a file that npm may read, yarn stops at the one it may not.
 			const hidesNpmrc = hidden.some((path) => path.endsWith("/.npmrc"));
 
-			mkdirSync(runDir, { recursive: true });
 			const all: Record<string, string> = {
 				...files,
 				[RUN.prompt]: message,

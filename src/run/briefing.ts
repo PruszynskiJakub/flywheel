@@ -35,6 +35,8 @@ export interface BriefingInput {
 	readonly passed: readonly CheckRun[];
 	/** Rule files of the repos, as `<repo>/<path>`. Their text from the base is in the run's folder. */
 	readonly rules: readonly string[];
+	/** What this run can choose from: what to call each by, and what it says of itself. */
+	readonly skills: readonly { readonly name: string; readonly about: string }[];
 	/** In which people merge the PRs of the repos other than the home. */
 	readonly order: readonly RepoName[];
 	readonly ports: { readonly from: number; readonly to: number };
@@ -73,6 +75,24 @@ function task({ ctx, rules }: BriefingInput): string[] {
 		...(issue ? [`- The issue: ${issue.url}. Read it with ${code(`gh issue view ${issue.number} --repo ${issue.repo} --json title,body,comments`)}.`] : ["- There is no GitHub issue for this one: the spec is all there is."]),
 		`- The spec, the whole scope: ${code(inHome(ctx, "spec.md"))} (${count(ctx.stories.length, "user story")})`,
 		...(rules.length > 0 ? [`- ${ctx.repos.length > 1 ? "Each repo's rules, for work in that repo" : "The repo's rules"}: ${rules.map((at) => code(`$FLYWHEEL_RUN_DIR/${RUN.rules}/${at}`)).join(", ")}, as they are on the base branch. Paths in them are relative to the repo. Where they disagree with your system prompt, the system prompt holds.`] : []),
+	];
+}
+
+/** All of them, as their folder has them: which one fits is for the agent to see. Agents who were only told that there are skills did not look. */
+function skillsOf({ ctx, skills }: BriefingInput): string[] {
+	if (skills.length === 0) return [];
+	return [
+		"# Skills",
+		"",
+		"The dev has written down how they want work done. When you come to work that one of these is about, load it with the Skill tool before you start on that work, not after. Choose by the situation you are in, and choose again when it changes. Leave out the ones that are about something else.",
+		"",
+		...skills.map(({ name, about }) => `- ${code(name)}: ${about}`),
+		"",
+		"They were written for work with a person at hand, and nobody is here:",
+		"",
+		`- Where a skill says to ask, show or wait for the user, take the way you would recommend, say so in ${ctx.role === "builder" ? "your summary" : "your review"}, and carry on.${ctx.role === "builder" ? " `$FLYWHEEL_BIN agent ask` stays for what your system prompt says to ask." : ""}`,
+		"- What a skill needs a yes for, you do not have a yes for.",
+		"- What you hand over, in which form and through which command, stays as your system prompt says. A skill may add to it.",
 	];
 }
 
@@ -279,7 +299,7 @@ function now(input: BriefingInput): string[] {
 }
 
 export function firstMessage(input: BriefingInput): string {
-	const parts = [["# Role", "", ROLE[input.ctx.role]], task(input), situation(input), history(input), facts(input), ["# Now", "", ...now(input)]];
+	const parts = [["# Role", "", ROLE[input.ctx.role]], task(input), skillsOf(input), situation(input), history(input), facts(input), ["# Now", "", ...now(input)]];
 	const message = `${parts.filter((part) => part.length > 0).map((part) => part.join("\n")).join("\n\n")}\n`;
 	if (Buffer.byteLength(message) > MAX_BYTES) throw new Error(`the briefing is over ${MAX_BYTES} bytes`);
 	return message;

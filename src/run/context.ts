@@ -80,6 +80,8 @@ export const RUN = {
 	/** What the checks printed when `finish` ran them, and a list of them. Of a run that finished `ready`, all have passed. */
 	checks: "checks",
 	checkList: "checks.json",
+	/** The skills this run was given, as a Claude Code plugin. */
+	skills: "skills",
 	/** What macOS keeps the agent from. */
 	sandbox: "sandbox.sb",
 	npmrc: "npmrc",
