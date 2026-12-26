@@ -4,7 +4,7 @@ import type { workspaces } from "../git/workspace.ts";
 import type { Outcome } from "../kernel/fact.ts";
 import { textCrossings } from "../wall.ts";
 import { plainLog } from "../forge/pulls.ts";
-import { type CheckRun, type Evidence, evidenceBook, homeOf, ownFiles, RUN, type RunContext, specFile, workspaceOf, writeJson } from "../run/context.ts";
+import { type CheckRun, type Evidence, evidenceBook, homeOf, ownFiles, RUN, type RunContext, SLICES, slicesOf, specFile, workspaceOf, writeJson } from "../run/context.ts";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -74,11 +74,25 @@ export async function protectedProblems(ctx: RunContext, w: ReturnType<typeof wo
 	return out;
 }
 
+/** Slices are reviewed before anything is built on them, so with them comes nothing else. */
+async function slicesProblems(ctx: RunContext, w: ReturnType<typeof workspaces>): Promise<string[]> {
+	const out: string[] = [];
+	const at = `${ctx.home}/${specFile(ctx, SLICES)}/`;
+	const found = slicesOf(ctx).length;
+	if (found < 2) out.push(`${at} holds ${found === 0 ? "no slice" : "one slice"}. Write one markdown file per slice there and commit them. A spec that is one slice needs none: build it.`);
+	for (const repo of ctx.repos.filter((r) => r.writable)) {
+		const code = (await w.changed(workspaceOf(ctx), repo.name)).filter((file) => repo.name !== ctx.home || !file.startsWith(`${ctx.specDir}/`));
+		if (code.length > 0) out.push(`${repo.name}/ has work in it already: ${code.slice(0, 10).join(", ")}${code.length > 10 ? `, and ${code.length - 10} more` : ""}. Slices are checked before anything is built. Go on building, and finish ready or continue.`);
+	}
+	return out;
+}
+
 /** Everything that keeps this run from ending with this outcome. Empty means it may. `exec` runs in the sandbox: the checks are the agent's own code. */
 export async function finishProblems(ctx: RunContext, outcome: Outcome, deps: { readonly exec: Exec; readonly w: ReturnType<typeof workspaces> }): Promise<string[]> {
 	const ws = workspaceOf(ctx);
 	const unclean = await deps.w.unclean(ws);
 	const problems = unclean.length > 0 ? [`Not everything is committed. Commit your work or remove these files (Flywheel commits handoffs.md itself):\n${unclean.slice(0, 40).map((f) => `     ${f}`).join("\n")}`] : [];
+	if (outcome === "sliced") return [...problems, ...(await slicesProblems(ctx, deps.w))];
 	if (outcome !== "ready" && outcome !== "ready-fast") return problems;
 
 	const writable = ctx.repos.filter((repo) => repo.writable);

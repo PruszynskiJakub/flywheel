@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Site, Workspace } from "../git/workspace.ts";
 import type { Box } from "./sandbox.ts";
@@ -50,6 +50,8 @@ export interface RunContext {
 	readonly wishes: readonly Wish[];
 	/** Globs, relative to each repo, that no agent may write. */
 	readonly protected: readonly string[];
+	/** This run reviews the slices, not work. */
+	readonly ofSlices?: true;
 	readonly sessionId: string;
 	readonly startedAt: Millis;
 	readonly deadline: Millis;
@@ -68,6 +70,8 @@ export const RUN = {
 	friction: "friction.jsonl",
 	/** Touched by the hooks on every tool call: its time is the last sign of life. */
 	activity: "activity",
+	/** When the agent was last told how much time it has left. */
+	clock: "clock",
 	started: "started",
 	log: "agent.log",
 	prompt: "prompt.md",
@@ -91,6 +95,8 @@ export const RUN = {
 	/** What the checks printed when `finish` ran them, and a list of them. Of a run that finished `ready`, all have passed. */
 	checks: "checks",
 	checkList: "checks.json",
+	/** The skills this run was given, as a Claude Code plugin. */
+	skills: "skills",
 	/** What macOS keeps the agent from when its commands are in no sandbox. */
 	sandbox: "sandbox.sb",
 	npmrc: "npmrc",
@@ -113,6 +119,12 @@ export const BUILTIN_PROTECTED: readonly string[] = [
 ];
 
 export const specFile = (ctx: Pick<RunContext, "specDir">, name: string): string => join(ctx.specDir, name);
+/** One markdown file per slice, in the spec folder. */
+export const SLICES = "slices";
+export function slicesOf(ctx: RunContext): string[] {
+	const dir = join(homeOf(ctx).path, specFile(ctx, SLICES));
+	return existsSync(dir) ? readdirSync(dir).filter((name) => name.endsWith(".md")).sort() : [];
+}
 /** Files in the home repo that only code writes. */
 export const ownFiles = (specDir: string): string[] => [join(specDir, "handoffs.md"), join(specDir, "review.md")];
 

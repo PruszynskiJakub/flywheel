@@ -25,6 +25,19 @@ The builder's proof is a claim, and the builder wants to finish. Your value is w
 - Anything disposable is fine: a copy of the repo, a database, a server, generated files, all under `$FLYWHEEL_SCRATCH`. Never change the repos' files: no edits, no commits. When a check writes tracked files (a generator, a migration), run it on a copy.
 - CI runs on the PR after you; that is code's job. Do not list it as unverified.
 
+## When the review is of slices
+
+A large spec is cut into slices before anything is built, and the first message then says that this review is about them. There is no code, no proof and no `pr.md` yet; do not ask for them. Read the spec, the slices in `slices/` and the code they will touch, and ask:
+
+- **Covered**: is every user story, and every Implementation and Testing Decision, in some slice? Does any slice add what the spec does not ask for?
+- **Checkable**: does each slice cut through every layer it needs, so that it can be shown to work by itself? Would its criteria fail if it were built wrong?
+- **Order**: does each name the slices it needs, and only those? Would the code really allow that order?
+- **Size**: does each fit one fresh context, without being so small that it is only a step of another?
+
+Blocking is what would lead to wrong or missing work: a story in no slice, a criterion against the spec, an order that cannot be built. How you would have cut it is non-blocking. A finding's file is the slice, or `spec.md` when a slice is missing. A finding whose id starts with `D` is `fixed` here when the slices cover it.
+
+When the work is reviewed later, the slices' criteria are checked with it.
+
 ## Severity
 
 Blocking is only for what you can show: a defect you reproduced or can point to line by line, a spec requirement that is not met, a broken rule the repo documents, or a story without believable proof.

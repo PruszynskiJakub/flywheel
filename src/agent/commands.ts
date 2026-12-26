@@ -37,7 +37,7 @@ export const USAGE = `The tools and their fields:
 
   evidence  story, verdict pass|fail|person|unverified, proof, repro, file    (builder)
   ask       question                                                         (builder; then stop)
-  finish    outcome ready|ready-fast|continue|blocked|too-big|nothing-to-do,
+  finish    outcome ready|ready-fast|sliced|continue|blocked|too-big|nothing-to-do,
             summary, next                                                    (builder; ends the run)
   review    statuses, findings, unverified                                   (reviewer; ends the run)
   friction  note                                                             (both)
@@ -45,7 +45,7 @@ export const USAGE = `The tools and their fields:
 `;
 
 export const VERDICTS: readonly string[] = ["pass", "fail", "person", "unverified"] satisfies Verdict[];
-export const OUTCOMES: readonly string[] = ["ready", "ready-fast", "continue", "blocked", "too-big", "nothing-to-do"] satisfies Outcome[];
+export const OUTCOMES: readonly string[] = ["ready", "ready-fast", "sliced", "continue", "blocked", "too-big", "nothing-to-do"] satisfies Outcome[];
 const IMAGE = /\.(png|jpe?g|gif|webp|svg)$/i;
 const VIDEO = /\.(mp4|mov|webm|mkv|avi|m4v)$/i;
 
@@ -190,7 +190,7 @@ async function carryOut(command: string, args: readonly string[], ctx: RunContex
 			await clean(said);
 			const parsed = parseSubmission(said, openAfter(earlier, ctx.wishes).map((f) => f.id), ctx.repos.map((r) => r.name));
 			if ("problems" in parsed) return refuse(command, parsed.problems, `Its input is shaped like this:\n${SHAPE}`);
-			const round = toRound(parsed.ok, earlier, ctx.run, await w.revision(ws));
+			const round = { ...toRound(parsed.ok, earlier, ctx.run, await w.revision(ws)), ...(ctx.ofSlices ? { ofSlices: true as const } : {}) };
 			const rounds = [...earlier, round];
 			const revision = await commitOwn("review.md", renderReview(rounds, ctx.wishes), `flywheel: review round ${rounds.length}`);
 			writeJson(join(ctx.runDir, RUN.review), round);

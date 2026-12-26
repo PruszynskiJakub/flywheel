@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { guard, hook, matchesGlob, type ToolCall } from "../../src/agent/guard.ts";
+import { clock, guard, hook, matchesGlob, type ToolCall } from "../../src/agent/guard.ts";
 import { BUILTIN_PROTECTED, ENV_RUN_DIR, RUN, type RunContext } from "../../src/run/context.ts";
 
 const repo = (name: string, path: string, writable = true) => ({ name, path, writable, clone: "/none", origin: null, wall: null, base: "main", own: [], checks: [], gitlab: null });
@@ -270,7 +270,7 @@ test("a path through a symlink from outside is still the repo's", () => {
 
 test("neither role writes the records it is judged by", () => {
 	for (const c of [ctx, reviewer]) {
-		for (const file of ["end.json", "evidence.jsonl", "review.json", "run.json", "claude-settings.json", "started/process"]) {
+		for (const file of ["end.json", "evidence.jsonl", "review.json", "run.json", "claude-settings.json", "started/process", "skills/skills/x/SKILL.md"]) {
 			expect(guard(write(`${ctx.runDir}/${file}`), c)).toContain("record Flywheel keeps");
 			expect(guard(bash(`echo '{}' > $FLYWHEEL_RUN_DIR/${file}`), c)).toContain("record Flywheel keeps");
 		}
@@ -323,4 +323,18 @@ test("neither role has a login printed", () => {
 		expect(guard({ tool_name: "Read", tool_input: { file_path: "/Users/a/.config/gh/hosts.yml" } }, c)).toContain("shows a login");
 		expect(guard(bash("security find-identity -v; git config credential.helper; grep -r security src"), c)).toBeNull();
 	}
+});
+
+test("an agent is told every few minutes how much time it has; its subagents are not", () => {
+	const runDir = mkdtempSync(join(tmpdir(), "fw-clock-"));
+	const minute = 60_000;
+	writeFileSync(join(runDir, RUN.context), JSON.stringify({ ...ctx, runDir, startedAt: 0, deadline: 90 * minute }));
+	const at = (minutes: number, stdin = "{}") => clock(stdin, { [ENV_RUN_DIR]: runDir }, minutes * minute);
+	expect(at(4)).toBe("");
+	expect(at(6, '{"agent_id":"sub"}')).toBe("");
+	expect(JSON.parse(at(6))).toEqual({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: "Flywheel's clock: 6 minutes used, 84 left." } });
+	expect(at(10)).toBe("");
+	expect(at(11)).toContain("11 minutes used, 79 left");
+	expect(at(95)).toContain("0 left");
+	expect(clock("not json", { [ENV_RUN_DIR]: runDir }, 200 * minute)).toBe("");
 });

@@ -48,7 +48,8 @@ the machine's cap: work under way goes first, then the oldest. Nothing is kept i
 | `src/world.ts` | Agents, git and the forges put together: what the kernel sees and does | built |
 | `src/run/` | Starting, watching and ending agents; the sandbox; the briefing; the Claude Code harness | built |
 | `src/agent/` | The agent's tools, the finish gate, the review ledger, the guard | built |
-| `prompts/`, `skills/` | What agents are told; the skills reach them as a Claude Code plugin | built |
+| `prompts/` | What agents are told | built |
+| `src/run/skills.ts` | The dev's skills, copied into each run as a Claude Code plugin | built |
 | `src/intake/` | Configs, the spec check, the issue lock, opening a story | built |
 | `src/watch.ts` | The long-running process: intake, then a tick | built |
 | `src/view/` | Status, logs, doctor; later the dashboard and tracing: readers of the journal | built in part |
@@ -84,7 +85,11 @@ The `started/` folder decides who runs: whoever makes it is the agent, and a sec
 An agent gets the environment without the watch's credentials, and only the MCP servers its repos set up. The
 dev's own Claude Code settings, skills, plugins and memory are off, unless the machine config says `personal: true`.
 
-**The sandbox** ([record 14](adr/0014-commands-run-in-a-sandbox.md), proposed; not tried on macOS yet). Every command
+What agents do get is the skills in the folders that the machine config names, such as `skills: [~/skills/engineering]`,
+copied into `skills/` in the run's folder. Every agent has all of them and chooses for itself
+([record 14](adr/0014-agents-choose-from-the-devs-skills.md)).
+
+**The sandbox** ([record 16](adr/0016-commands-run-in-a-sandbox.md), proposed; not tried on macOS yet). Every command
 runs in one, made by `src/run/sandbox.ts`. Claude Code runs outside, and its file tools are held to the same files by the
 guard.
 

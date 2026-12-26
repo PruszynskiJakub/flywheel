@@ -1,3 +1,4 @@
+import { skillName } from "../run/skills.ts";
 import { existsSync } from "node:fs";
 import { diskText, freePercent } from "../disk.ts";
 import type { Exec } from "../exec.ts";
@@ -41,6 +42,8 @@ export async function doctor(home: string, exec: Exec): Promise<Check[]> {
 			? { what: "sandbox", is: "note", detail: `turned off (\`sandbox: none\`): agents' commands can do all that you can${canHide() ? ", but not read your usual logins" : ", and read your logins"}` }
 			: { what: "sandbox", is: wrong ? "wrong" : besides.length > 0 ? "note" : "ok", detail: wrong ? `${wrong}, so no agent is started` : ["agents' commands run in one", ...besides].join("; ") },
 	);
+
+	out.push({ what: "skills", is: machine.skills.length > 0 ? "ok" : "note", detail: machine.skills.map(skillName).join(", ") || "none: `skills` in the machine config names folders of them" });
 
 	const free = freePercent(home);
 	const full = diskText(free, machine.minFreePercent);

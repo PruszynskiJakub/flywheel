@@ -1,9 +1,11 @@
 import { existsSync, readFileSync } from "node:fs";
-import { isAbsolute, join } from "node:path";
+import { homedir } from "node:os";
+import { isAbsolute, join, resolve } from "node:path";
 import type { Git } from "../git/git.ts";
 import type { Limits, Role } from "../kernel/fact.ts";
 import { BUSY_PERCENT } from "../kernel/tick.ts";
 import type { Executor } from "../run/claude.ts";
+import { findSkills } from "../run/skills.ts";
 import { type Checked, parseYaml, Shape } from "./shape.ts";
 
 const SLUG = /^[\w.-]+\/[\w.-]+$/;
@@ -36,6 +38,8 @@ export interface MachineConfig {
 	readonly mayWrite: readonly string[];
 	/** `none`: agents' commands run with all that the dev may do. */
 	readonly sandbox: "commands" | "none";
+	/** What agents choose from. In a parsed file folders that may hold several; in a loaded one each is a skill. */
+	readonly skills: readonly string[];
 	readonly repos: readonly Home[];
 	readonly bins: { readonly claude: string; readonly gh: string; readonly glab: string; readonly git: string };
 }
@@ -46,7 +50,7 @@ export function parseMachine(text: string): Checked<MachineConfig> {
 	const yaml = parseYaml(text);
 	if ("problems" in yaml) return yaml;
 	const s = new Shape();
-	const raw = s.map(yaml.ok, "the config", ["cap", "pollSeconds", "retentionDays", "notify", "minFreePercent", "busyPercent", "personal", "mayRead", "mayWrite", "sandbox", "executors", "repos", "bins"], ["runner", "herdr", "briefingMaxBytes"]);
+	const raw = s.map(yaml.ok, "the config", ["cap", "pollSeconds", "retentionDays", "notify", "minFreePercent", "busyPercent", "personal", "mayRead", "mayWrite", "sandbox", "skills", "executors", "repos", "bins"], ["runner", "herdr", "briefingMaxBytes"]);
 	const bins = s.map(raw.bins, "bins", ["claude", "gh", "glab", "git"], ["pi"]);
 	const claude = s.text(bins.claude, "bins.claude", "claude");
 	const personal = s.flag(raw.personal, "personal", false);
@@ -55,6 +59,7 @@ export function parseMachine(text: string): Checked<MachineConfig> {
 	const mayWrite = s.texts(raw.mayWrite, "mayWrite");
 	for (const entry of mayWrite) if (!/^[~/]./.test(entry)) s.problems.push(`mayWrite: ${entry} must be a path that starts with ~/ or /`);
 	const sandbox = s.oneOf(raw.sandbox, "sandbox", ["commands", "none"], "commands");
+	const skills = s.texts(raw.skills, "skills").map((path) => resolve("/", path.replace(/^~(?=$|\/)/, homedir())));
 	const executors: Record<string, Executor | null> = {};
 	for (const [name, value] of Object.entries(s.map(raw.executors, "executors", null))) {
 		const at = `executors.${name}`;
@@ -86,6 +91,7 @@ export function parseMachine(text: string): Checked<MachineConfig> {
 		mayRead,
 		mayWrite,
 		sandbox,
+		skills,
 		repos,
 		bins: { claude, gh: s.text(bins.gh, "bins.gh", "gh"), glab: s.text(bins.glab, "bins.glab", "glab"), git: s.text(bins.git, "bins.git", "git") },
 	});
@@ -95,7 +101,10 @@ export function loadMachine(home: string): Checked<MachineConfig> {
 	const path = machineFile(home);
 	if (!existsSync(path)) return { problems: [`there is no ${path}. It names the executors and the repos of this machine, for example:\n\n${MACHINE_EXAMPLE}`] };
 	const parsed = parseMachine(readFileSync(path, "utf8"));
-	return "ok" in parsed ? parsed : { problems: parsed.problems.map((problem) => `${path}: ${problem}`) };
+	const at = (problems: readonly string[]): Checked<MachineConfig> => ({ problems: problems.map((problem) => `${path}: ${problem}`) });
+	if ("problems" in parsed) return at(parsed.problems);
+	const { skills, problems } = findSkills(parsed.ok.skills);
+	return problems.length > 0 ? at(problems) : { ok: { ...parsed.ok, skills } };
 }
 
 const MACHINE_EXAMPLE = `executors:

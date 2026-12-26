@@ -1,5 +1,5 @@
 import { type CommandLine, expandVars, noteAssignments, parseCommandLine, SHELLS, unresolved } from "./command-line.ts";
-import { existsSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { ENV_RUN_DIR, ENV_SCRATCH, homeOf, readContext, RUN, type RunContext, scratchOf } from "../run/context.ts";
 import { realish, shows } from "../run/sandbox.ts";
@@ -172,7 +172,7 @@ function guardWrite(call: ToolCall, ctx: RunContext): Denial {
 	return glob === null ? null : `${place.name}/${relative(place.root.worktree, abs)} is protected (${glob}); ${PROTECTED_HINT}`;
 }
 
-const RECORDS = new Set<string>([RUN.context, RUN.end, RUN.evidence, RUN.review, RUN.friction, RUN.activity, RUN.started, RUN.settings, RUN.bin, RUN.launch, RUN.rules, RUN.sandbox, RUN.npmrc, RUN.checks, RUN.checkList, RUN.shell, RUN.issue, RUN.mcp, RUN.ci, RUN.log, RUN.prompt, RUN.system]);
+const RECORDS = new Set<string>([RUN.context, RUN.end, RUN.evidence, RUN.review, RUN.friction, RUN.activity, RUN.clock, RUN.started, RUN.settings, RUN.bin, RUN.launch, RUN.rules, RUN.sandbox, RUN.npmrc, RUN.checks, RUN.checkList, RUN.shell, RUN.issue, RUN.mcp, RUN.ci, RUN.log, RUN.prompt, RUN.system, RUN.skills]);
 
 /** The folder for temporary files of the run's commands. */
 const inTmp = (abs: string, ctx: RunContext): boolean => ctx.box != null && within(realish(ctx.box.tmp), realish(abs));
@@ -532,9 +532,32 @@ function touch(env: Readonly<Record<string, string | undefined>>): void {
 	}
 }
 
+const TELL_EVERY = 5 * 60_000;
+
+/**
+ * An agent has no sense of time: one stopped with 80 minutes left, sure that it had nine. So it is told, now and
+ * then, with a tool's result. Subagents are not: the time is for the one who finishes. Never fails, as `touch`.
+ */
+export function clock(stdin: string, env: Readonly<Record<string, string | undefined>>, now: number): string {
+	try {
+		const ctx = readContext(env);
+		if (!ctx || (JSON.parse(stdin) as { agent_id?: unknown }).agent_id) return "";
+		const file = join(ctx.runDir, RUN.clock);
+		const told = existsSync(file) ? Number(readFileSync(file, "utf8")) : ctx.startedAt;
+		if (now - told < TELL_EVERY) return "";
+		writeFileSync(file, String(now));
+		const minutes = (ms: number): number => Math.max(0, Math.floor(ms / 60_000));
+		const additionalContext = `Flywheel's clock: ${minutes(now - ctx.startedAt)} minutes used, ${minutes(ctx.deadline - now)} left.`;
+		return JSON.stringify({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext } });
+	} catch {
+		return "";
+	}
+}
+
 /** `flywheel hook <event>`: what to print. A call or a run that cannot be read is denied. */
 export function hook(event: string, stdin: string, env: Readonly<Record<string, string | undefined>>): string {
 	touch(env);
+	if (event === "post-tool-use") return clock(stdin, env, Date.now());
 	if (event !== "pre-tool-use") return "";
 	let denial: Denial;
 	try {

@@ -1,9 +1,11 @@
 import { afterAll, expect, test } from "bun:test";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { canHide } from "../../src/run/credentials.ts";
 import { passedChecks } from "../../src/run/runs.ts";
 import { HUB, ONE_REPO } from "../sim.ts";
-import { APPROVE, BUILD, git, type RunSim, runSim, SPEC_DIR } from "./fixture.ts";
+import { APPROVE, BUILD, git, type RunSim, runSim, SANDBOX, SPEC_DIR } from "./fixture.ts";
 
 const roots: string[] = [];
 afterAll(() => {
@@ -68,6 +70,43 @@ esac`,
 	expect(sim.read("4-reviewer", "proof.json")).toContain("logged in");
 }, 60_000);
 
+test.concurrent("a large spec: slices first, checked before any code, then built from", async () => {
+	const finding = '{"axis":"spec","severity":"blocking","file":"home/.agents/specs/1-login/spec.md","line":null,"evidence":"e","consequence":"c","fix":"f"}';
+	const sim = await start(
+		ONE_REPO,
+		`log="$FLYWHEEL_RUN_DIR/refusal"; sliced() { fw finish --outcome sliced --summary "Large: two parts" --next "Check them"; }
+case $run in
+1-builder) sliced > $log; mkdir -p $spec/slices; echo one > $spec/slices/01-form.md; echo two > $spec/slices/02-check.md
+	echo early >> app.txt; commit slices; sliced >> $log; git checkout -q origin/main -- app.txt; commit back; sliced;;
+2-reviewer) echo '{"statuses":[],"findings":[${finding}],"unverified":[]}' | review;;
+3-builder) echo more >> $spec/slices/01-form.md; commit slices; sliced;;
+4-reviewer) echo '{"statuses":[{"id":"R1","status":"fixed"}],"findings":[],"unverified":[]}' | review;;
+5-builder) ${BUILD};;
+*) ${APPROVE};;
+esac`,
+	);
+	await sim.until(sim.over);
+	expect(sim.next).toEqual({ over: "merged" });
+	expect(sim.story.runs.map((run) => run.cause.why)).toEqual(["first", "review", "findings", "review", "slices", "review"]);
+	const refusal = sim.read("1-builder", "refusal");
+	expect(refusal).toContain("home/.agents/specs/1-login/slices/ holds no slice");
+	expect(refusal).toContain("home/ has work in it already: app.txt");
+
+	expect(sim.read("1-builder", "stdin")).toContain("judge its size");
+	expect(sim.read("2-reviewer", "stdin")).toContain("Review the slices, not code");
+	expect(sim.read("2-reviewer", "stdin")).not.toContain("proof.json");
+	expect(sim.read("3-builder", "stdin")).toContain("Mend the slices");
+	expect(sim.read("4-reviewer", "stdin")).toContain("Review the slices again");
+	expect(sim.read("5-builder", "stdin")).toContain("`home/.agents/specs/1-login/slices/` (`01-form.md`, `02-check.md`)");
+	expect(sim.read("5-builder", "stdin")).toContain("at most two at work at a time");
+	// The rounds before were about the slices, so this is the first look at the code: at all of it.
+	expect(sim.read("6-reviewer", "stdin")).toContain("Review the whole change on both axes");
+	expect(sim.read("6-reviewer", "stdin")).not.toContain("changed since the last round");
+	const review = await sim.real.show("home", "main", `${SPEC_DIR}/review.md`);
+	expect(review).toContain("## Round 2 (the slices) — ");
+	expect(review).toMatch(/## Round 3 — .* — Approve/);
+}, 60_000);
+
 test.concurrent("a hub: work in a member, with its own PR text", async () => {
 	const sim = await start(
 		HUB,
@@ -96,11 +135,39 @@ test.concurrent("the agent gets no tokens, no session of ours and no personal MC
 	expect(env).not.toMatch(/^(GH_TOKEN|CLAUDECODE|ACME_API_KEY)=/m);
 	expect(env).toContain("FLYWHEEL_PORT_BASE=3000");
 	expect(sim.read("1-builder", "args")).toContain("--strict-mcp-config");
+	// No skills in the config: none are loaded, and none are spoken of.
+	expect(sim.read("1-builder", "args")).not.toContain("--plugin-dir");
+	expect(sim.read("1-builder", "prompt.md")).not.toContain("# Skills");
 	await sim.until(sim.over);
 	if (canHide()) {
 		expect(env).toContain(`NPM_CONFIG_USERCONFIG=${sim.runDir("1-builder")}/npmrc`);
 		// Without a sandbox for commands, macOS keeps the logins from the agent as a whole. In one no other can be started, so this shows that both roles are in one.
 		for (const run of ["1-builder", "2-reviewer"]) expect(sim.read(run, "nested")).toContain("Operation not permitted");
+	}
+}, 60_000);
+
+test.concurrent("every agent gets all the skills, as they were when the run began", async () => {
+	const dir = mkdtempSync(join(tmpdir(), "flywheel-skills-"));
+	roots.push(dir);
+	const skill = (name: string): string => {
+		mkdirSync(join(dir, name, "scripts"), { recursive: true });
+		writeFileSync(join(dir, name, "SKILL.md"), `---\nname: ${name}\ndescription: Use for ${name}.\n---\nas it was\n`);
+		writeFileSync(join(dir, name, "scripts/x.sh"), "echo hi\n");
+		return join(dir, name);
+	};
+	const sim = await start(ONE_REPO, `case $run in *builder) ${BUILD};; *) ${APPROVE};; esac`, { skills: [skill("jobs"), skill("review")] });
+	await sim.until(() => sim.has("1-builder", "args"));
+	writeFileSync(join(dir, "jobs/SKILL.md"), "---\ndescription: Use for jobs.\n---\nchanged\n");
+	expect(sim.read("1-builder", "skills/skills/jobs/SKILL.md")).toContain("as it was");
+	expect(sim.has("1-builder", "skills/skills/jobs/scripts/x.sh")).toBe(true);
+	expect(sim.read("1-builder", "args")).toContain(`--plugin-dir\n${sim.runDir("1-builder")}/skills\n`);
+	await sim.until(sim.over);
+	// Commands cannot write in the run's folder, only in its scratch folder; the next run may read what is left there.
+	expect(sim.read("1-builder", "prompt.md")).toContain("its notes and plans, go under `$FLYWHEEL_SCRATCH`");
+	if (SANDBOX === "commands") expect(JSON.parse(sim.read("2-reviewer", "run.json")).box.read).toContain(join(sim.runDir("1-builder"), "scratch"));
+	for (const run of ["1-builder", "2-reviewer"]) {
+		for (const name of ["jobs", "review"]) expect(sim.has(run, `skills/skills/${name}/SKILL.md`)).toBe(true);
+		expect(sim.read(run, "prompt.md")).toContain("- `flywheel:jobs`: Use for jobs.\n- `flywheel:review`: Use for review.\n");
 	}
 }, 60_000);
 
