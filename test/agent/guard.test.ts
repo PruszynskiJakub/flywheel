@@ -89,23 +89,12 @@ describe("guardToolUse", () => {
 		expect(kind(bash("bun test && ghost run"))).toBe("allow");
 	});
 
-	test("bash: the one gh command allowed reads an issue of the run's repo, for both roles", () => {
+	test("bash: gh is denied, and the denial says where the issue is", () => {
 		for (const role of [ctx, reviewer]) {
-			expect(kind(bash("gh issue view 42 --repo acme/app --comments"), role)).toBe("allow");
-			expect(kind(bash("gh issue view https://github.com/acme/app/issues/7 --comments | head -50"), role)).toBe("allow");
-			expect(kind(bash("gh issue view 42 -R ACME/app --json title,body,comments --jq .body"), role)).toBe("allow");
-			expect(kind(bash("gh issue view 42 --repo=acme/app"), role)).toBe("allow");
+			const denied = guardToolUse(bash("gh issue view 42 --repo acme/app --comments"), role);
+			expect(denied).toEqual({ kind: "deny", reason: expect.stringContaining("/h/state/runs/r1/issue.md") });
+			expect(kind(bash("gh api repos/acme/app/issues/42"), role)).toBe("deny");
 		}
-		const denied = guardToolUse(bash("gh issue view 42 --repo acme/app --web"), ctx);
-		expect(denied.kind).toBe("deny");
-		if (denied.kind === "deny") expect(denied.reason).toContain("`gh issue view 42 --repo acme/app --json title,body,comments`");
-		expect(kind(bash("gh issue view 42"))).toBe("deny"); // no repo: gh would guess it from the folder
-		expect(kind(bash("gh issue view 42 --repo other/app"))).toBe("deny");
-		expect(kind(bash("gh issue view https://github.com/other/app/issues/7"))).toBe("deny");
-		expect(kind(bash("gh issue view 42 --repo acme/app && gh issue comment 42 --body x"))).toBe("deny");
-		expect(kind(bash("gh issue view 42 --repo acme/app > AGENTS.md"))).toBe("deny");
-		expect(kind(bash("gh issue edit 42 --repo acme/app --add-label x"))).toBe("deny");
-		expect(kind(bash("gh api repos/acme/app/issues/42"))).toBe("deny");
 	});
 
 	test("bash: writes to protected paths are denied best effort", () => {
@@ -301,8 +290,8 @@ test("a variable filled by a command is unknown, not empty", () => {
 	expect(guard(bash("out=\nrm -rf ./$out"), ctx)).toContain("protected");
 });
 
-test("without an issue, gh is denied altogether", () => {
-	expect(guard(bash("gh issue view 42 --repo acme/app"), { ...ctx, issue: null })).not.toBeNull();
+test("without an issue, gh is denied as well", () => {
+	expect(guard(bash("gh issue view 42 --repo acme/app"), { ...ctx, issue: null })).toContain("has no issue");
 });
 
 describe("hook", () => {

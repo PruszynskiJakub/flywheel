@@ -30,6 +30,9 @@ const UNREACHABLE = [
 
 export const isUnreachable = (result: Pick<ExecResult, "stderr" | "timedOut">): boolean => result.timedOut || UNREACHABLE.some((pattern) => pattern.test(result.stderr));
 
+/** What an agent may have put in a repo must not run with the dev's rights, and no hook is for us. */
+const HARMLESS = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"];
+
 const REMOTE_TIMEOUT = 5 * 60_000;
 
 export function gitWith(exec: Exec, bin = "git"): Git {
@@ -37,7 +40,7 @@ export function gitWith(exec: Exec, bin = "git"): Git {
 	for (const name of LOCATION) delete env[name];
 
 	const run = (cwd: string, args: readonly string[], timeoutMs?: number): Promise<ExecResult> =>
-		exec({ argv: [bin, "-C", cwd, ...args], env, ...(timeoutMs === undefined ? {} : { timeoutMs }) });
+		exec({ argv: [bin, "-C", cwd, ...HARMLESS, ...args], env, ...(timeoutMs === undefined ? {} : { timeoutMs }) });
 	const failure = (args: readonly string[], result: ExecResult): string =>
 		`git ${args.join(" ")}: ${result.timedOut ? "timed out" : result.stderr.trim() || result.stdout.trim() || `exit ${result.code}`}`;
 

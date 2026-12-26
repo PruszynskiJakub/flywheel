@@ -1,7 +1,9 @@
 import { type CommandLine, expandVars, noteAssignments, parseCommandLine, SHELLS, unresolved } from "./command-line.ts";
-import { existsSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { ENV_RUN_DIR, homeOf, readContext, RUN, type RunContext } from "../run/context.ts";
+import { ENV_RUN_DIR, ENV_SCRATCH, homeOf, readContext, RUN, type RunContext, scratchOf } from "../run/context.ts";
+import { realish, shows } from "../run/sandbox.ts";
+import { savedOutputs, taskOutputs } from "./shell.ts";
 
 /** What Claude Code sends a PreToolUse hook. */
 export interface ToolCall {
@@ -57,26 +59,7 @@ const within = (dir: string, path: string): boolean => {
 	return path === d || path.startsWith(d.endsWith(sep) ? d : d + sep);
 };
 
-const PROTECTED_HINT = "Flywheel and the dev own it. If it needs a change, say so with `$FLYWHEEL_BIN agent friction` or `ask`.";
-
-/**
- * Real path of the nearest existing ancestor joined with the rest, so symlinks (/tmp -> /private/tmp,
- * a link inside the worktree) cannot hide where a write lands.
- */
-function realish(abs: string): string {
-	let head = resolve(abs);
-	const rest: string[] = [];
-	for (;;) {
-		try {
-			return join(realpathSync.native(head), ...rest);
-		} catch {
-			const parent = dirname(head);
-			if (parent === head) return resolve(abs);
-			rest.unshift(basename(head));
-			head = parent;
-		}
-	}
-}
+const PROTECTED_HINT = "Flywheel and the dev own it. If it needs a change, say so with the `friction` or `ask` tool.";
 
 /**
  * Worktree-relative path in lower case, or null when outside the worktree. Compared in lower case
@@ -179,56 +162,29 @@ function guardWrite(call: ToolCall, ctx: RunContext): Denial {
 	if (typeof target !== "string" || target === "") return `${call.tool_name} needs a file path; give the absolute path of the file to write.`;
 	const abs = resolve(call.cwd ?? homeOf(ctx).path, target);
 	if (within(realish(ctx.runDir), realish(abs))) return changesRun(abs, ctx);
-	if (ctx.role === "reviewer") return `The reviewer writes nothing in the repo. Put scratch notes in ${ctx.runDir} and submit your review with \`$FLYWHEEL_BIN agent review\`.`;
+	if (inTmp(abs, ctx)) return null;
+	if (ctx.role === "reviewer") return `The reviewer writes nothing in the repo. Put scratch notes in ${scratchOf(ctx)} and submit your review with the \`review\` tool.`;
 	const place = placeOf(abs, ctx);
-	if (place === null) return `${abs} is outside the story's repos. Write only inside ${ctx.repos.filter((r) => r.writable).map((r) => r.path).join(", ")} (or the run dir ${ctx.runDir}).`;
+	if (place === null) return `${abs} is outside the story's repos. Write only inside ${ctx.repos.filter((r) => r.writable).map((r) => r.path).join(", ")} (or the scratch folder ${scratchOf(ctx)}).`;
 	if ("denied" in place) return place.denied;
+	if (relative(realish(place.root.worktree), realish(abs)).split(sep).some((part) => part.toLowerCase() === ".git")) return `${abs} belongs to git. Use git commands; its config and hooks stay as they are.`;
 	const glob = protectedGlob(abs, place.root);
 	return glob === null ? null : `${place.name}/${relative(place.root.worktree, abs)} is protected (${glob}); ${PROTECTED_HINT}`;
 }
 
-const RECORDS = new Set<string>([RUN.context, RUN.end, RUN.evidence, RUN.review, RUN.friction, RUN.activity, RUN.started, RUN.settings, RUN.bin, RUN.launch, RUN.rules, RUN.sandbox, RUN.npmrc, RUN.checks, RUN.checkList]);
+const RECORDS = new Set<string>([RUN.context, RUN.end, RUN.evidence, RUN.review, RUN.friction, RUN.activity, RUN.started, RUN.settings, RUN.bin, RUN.launch, RUN.rules, RUN.sandbox, RUN.npmrc, RUN.checks, RUN.checkList, RUN.shell, RUN.issue, RUN.mcp, RUN.ci, RUN.log, RUN.prompt, RUN.system]);
+
+/** The folder for temporary files of the run's commands. */
+const inTmp = (abs: string, ctx: RunContext): boolean => ctx.box != null && within(realish(ctx.box.tmp), realish(abs));
 
 /** The run's folder is free for scratch files, but not the records code keeps there: they are how a run is judged. */
 function changesRun(abs: string, ctx: RunContext): Denial {
 	const rel = relative(realish(ctx.runDir), realish(abs));
 	const top = rel.split(sep)[0] ?? "";
-	return rel === "" || RECORDS.has(top.toLowerCase()) ? `${abs} is a record Flywheel keeps. Use the \`$FLYWHEEL_BIN agent\` commands; put scratch files next to it under another name.` : null;
+	return rel === "" || RECORDS.has(top.toLowerCase()) ? `${abs} is a record Flywheel keeps. Use the Flywheel tools; put scratch files in ${scratchOf(ctx)}.` : null;
 }
 
-const ISSUE_VIEW_FLAGS = new Set(["--comments", "-c"]);
-const ISSUE_VIEW_VALUE_FLAGS = new Set(["--repo", "-R", "--json", "--jq", "-q", "--template", "-t"]);
-
-/**
- * `gh issue view` of one issue in the run's repo, read-only: the issue as a number with --repo, or as
- * its URL. Nothing else of gh is allowed, and not --web (it opens a browser).
- */
-export function readsIssue(args: readonly string[], repo: string): boolean {
-	if (args[0] !== "issue" || args[1] !== "view") return false;
-	const same = (r: string): boolean => r.toLowerCase() === repo.toLowerCase();
-	let repoFlag: string | null = null;
-	const positional: string[] = [];
-	for (let i = 2; i < args.length; i++) {
-		const a = args[i] as string;
-		const [flag, inline] = a.startsWith("--") && a.includes("=") ? [a.slice(0, a.indexOf("=")), a.slice(a.indexOf("=") + 1)] : [a, null];
-		if (ISSUE_VIEW_FLAGS.has(flag)) continue;
-		if (ISSUE_VIEW_VALUE_FLAGS.has(flag)) {
-			const value = inline ?? args[++i];
-			if (value === undefined) return false;
-			if (flag === "--repo" || flag === "-R") repoFlag = value;
-			continue;
-		}
-		if (a.startsWith("-")) return false;
-		positional.push(a);
-	}
-	if (positional.length !== 1) return false;
-	const target = positional[0] as string;
-	const url = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/issues\/\d+\/?(?:#.*)?$/.exec(target);
-	if (url) return same(url[1] as string) && (repoFlag === null || same(repoFlag));
-	return /^#?\d+$/.test(target) && repoFlag !== null && same(repoFlag);
-}
-
-const LOGIN = "That shows a login of the dev's, and what you read ends up in a log and with the model. Work without it. If the story needs it, call `$FLYWHEEL_BIN agent ask --question ...`.";
+const LOGIN = "That shows a login of the dev's, and what you read ends up in a log and with the model. Work without it. If the story needs it, use the `ask` tool.";
 
 /** Commands that print a login from the keychain. Files with one are kept from the agent by macOS (run/credentials.ts). */
 function showsLogin({ name, args }: { readonly name: string; readonly args: readonly string[] }, git: GitCall | null): boolean {
@@ -404,6 +360,8 @@ function guardBash(input: ToolCall, ctx: RunContext): Denial {
 	// Variables the guard knows: the run's own, and what the command line assigns before it uses them.
 	const vars = new Map<string, string>([
 		[ENV_RUN_DIR, ctx.runDir],
+		[ENV_SCRATCH, scratchOf(ctx)],
+		...(ctx.box ? [["TMPDIR", ctx.box.tmp] as const] : []),
 		["HOME", process.env.HOME ?? "/"],
 		["PWD", start],
 	]);
@@ -489,22 +447,22 @@ function guardScript(command: string, ctx: RunContext, start: string, vars: Map<
 		const git = cmd?.name === "git" ? gitCall(cmd.args) : null;
 		if (cmd !== null && showsLogin(cmd, git)) return LOGIN;
 		if (git?.sub === "push") {
-			return "Flywheel pushes for you. Commit your work and call `$FLYWHEEL_BIN agent finish`.";
+			return "Flywheel pushes for you. Commit your work and call the `finish` tool.";
 		}
-		if (cmd?.name === "gh" && !(ctx.issue && readsIssue(cmd.args, ctx.issue.repo))) {
-			return `Flywheel does the GitHub side: it comments, pushes and opens the PR.${ctx.issue ? ` The one command you may run reads the issue: \`gh issue view ${ctx.issue.number} --repo ${ctx.issue.repo} --json title,body,comments\`.` : " This story has no issue: the spec is all there is."} To ask the dev, call \`$FLYWHEEL_BIN agent ask --question ...\`.`;
+		if (cmd?.name === "gh") {
+			return `Flywheel does the GitHub side: it comments, pushes and opens the PR.${ctx.issue ? ` The issue and its comments are in ${join(ctx.runDir, RUN.issue)}.` : " This story has no issue: the spec is all there is."} To ask the dev, use the \`ask\` tool.`;
 		}
-		if (cmd?.name === "glab") return "Flywheel does the GitLab side: it pushes and opens the MR. To ask the dev, call `$FLYWHEEL_BIN agent ask --question ...`.";
+		if (cmd?.name === "glab") return "Flywheel does the GitLab side: it pushes and opens the MR. To ask the dev, use the `ask` tool.";
 		// The reviewer may change its own clone in the run dir, nothing else.
 		const ownClone = git !== null && [...cwds].every((cwd) => within(ctx.runDir, git.dir === null ? cwd : resolve(cwd, expandVars(git.dir, vars))));
 		if (ctx.role === "reviewer" && git !== null && GIT_MUTATING.has(git.sub) && !ownClone && !onlyLists(git)) {
-			return `The reviewer changes nothing: \`git ${git.sub}\` is not allowed. Review HEAD as it is and submit with \`$FLYWHEEL_BIN agent review\`.`;
+			return `The reviewer changes nothing: \`git ${git.sub}\` is not allowed. Review HEAD as it is and submit with the \`review\` tool.`;
 		}
 		for (const raw of writeTargets(masked, cmd, line)) {
 			const t = expandVars(raw, vars);
 			if (HARMLESS.has(t)) continue;
 			if (ctx.role === "reviewer" && unresolved(t)) {
-				return `Flywheel's guard cannot tell where \`${raw}\` points, so the reviewer may not write it. Write under the run dir by its full path or as \`$FLYWHEEL_RUN_DIR/...\` (${ctx.runDir}).`;
+				return `Flywheel's guard cannot tell where \`${raw}\` points, so the reviewer may not write it. Write under the scratch folder by its full path or as \`$FLYWHEEL_SCRATCH/...\` (${scratchOf(ctx)}).`;
 			}
 			for (const cwd of cwds) {
 				const abs = isAbsolute(t) ? resolve(t) : resolve(cwd, t);
@@ -513,7 +471,9 @@ function guardScript(command: string, ctx: RunContext, start: string, vars: Map<
 					if (denied !== null) return denied;
 					continue;
 				}
-				if (ctx.role === "reviewer") return `The reviewer writes nothing outside the run dir (${abs}). Put scratch files in ${ctx.runDir} and submit your review with \`$FLYWHEEL_BIN agent review\`.`;
+				// On Linux a command's /tmp is the run's own.
+				if (inTmp(abs, ctx) || (ctx.box && process.platform === "linux" && within("/tmp", abs) && placeOf(abs, ctx) === null)) continue;
+				if (ctx.role === "reviewer") return `The reviewer writes nothing outside the scratch folder (${abs}). Put scratch files in ${scratchOf(ctx)} and submit your review with the \`review\` tool.`;
 				const place = placeOf(abs, ctx);
 				if (place === null) continue;
 				if ("denied" in place) return place.denied;
@@ -526,15 +486,39 @@ function guardScript(command: string, ctx: RunContext, start: string, vars: Map<
 	return null;
 }
 
+const PATHS = ["file_path", "notebook_path", "path", "filePath"];
+
+/** Claude Code's own tools run outside the sandbox, so they are held to what commands may read. */
+function guardRead(call: ToolCall, ctx: RunContext): Denial {
+	const named = PATHS.map((key) => call.tool_input[key]).filter((path) => typeof path === "string" && path !== "") as string[];
+	if (named.some((path) => GH_LOGIN.test(path))) return LOGIN;
+	if (!ctx.box) return null;
+	const { box } = ctx;
+	const start = call.cwd ?? homeOf(ctx).path;
+	const from = resolve(start, typeof call.tool_input.path === "string" ? call.tool_input.path : ".");
+	// Up to its first wildcard, a pattern is a path too.
+	const globs = [call.tool_name === "Glob" ? call.tool_input.pattern : null, call.tool_input.glob].filter((glob) => typeof glob === "string") as string[];
+	const wanted = [...named.map((path) => resolve(start, path)), ...globs.flatMap((glob) => (/^[~/]|\.\./.test(glob) ? [resolve(from, literalPrefix(glob) || "/")] : []))];
+	const own = [...savedOutputs(ctx), taskOutputs(ctx)].map(realish);
+	const refused = wanted.find((path) => !shows(box, path) && !own.some((root) => within(root, realish(path))));
+	if (refused === undefined) return null;
+	const inside = process.platform === "linux" && within("/tmp", refused) ? ` What your commands call /tmp is ${box.tmp} for this tool.` : "";
+	return `${refused} is not among the files of this story, so it is not yours to read.${inside} If the work cannot be done without it, ${ctx.role === "builder" ? "use the `ask` tool" : "say what you could not check"}.`;
+}
+
 /**
- * The PreToolUse guard. A rule, not a sandbox: it reads what a call says it will do. Builders write in the
- * story's writable repos, never a protected path; reviewers write in the run's folder only. Neither
- * pushes, skips the repo's hooks, uses GitHub beyond reading the issue, or has a login printed.
+ * The PreToolUse guard. For the tools of Claude Code itself it is the only limit. For commands it is a rule, and the
+ * sandbox is the limit: here they hear what to do instead. Builders write in the story's writable repos, never a
+ * protected path; reviewers write in the scratch folder only. Neither pushes, skips the repo's hooks, uses GitHub, or
+ * has a login printed.
  */
 export function guard(call: ToolCall, ctx: RunContext): Denial {
 	if (WRITE_TOOLS.has(call.tool_name)) return guardWrite(call, ctx);
-	if (call.tool_name === "Bash") return guardBash(call, ctx);
-	return [call.tool_input.file_path, call.tool_input.path].some((path) => typeof path === "string" && GH_LOGIN.test(path)) ? LOGIN : null;
+	// What another server does is up to the repo that set it up, and it runs in the sandbox.
+	if (call.tool_name.startsWith("mcp__")) return null;
+	if (["EnterWorktree", "ExitWorktree"].includes(call.tool_name) || call.tool_input.isolation === "worktree") return "Flywheel has made the clones that this story works in, and no others are made. Work in them.";
+	if (call.tool_name === "Bash" || typeof call.tool_input.command === "string") return guardBash(call, ctx);
+	return guardRead(call, ctx);
 }
 
 /** Shows that the run is alive. Never fails: the guard's answer matters more. */

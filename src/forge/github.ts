@@ -19,6 +19,7 @@ export interface Issue {
 	readonly url: string;
 	readonly open: boolean;
 	readonly labels: readonly string[];
+	readonly body: string;
 }
 
 interface RawIssue {
@@ -26,6 +27,7 @@ interface RawIssue {
 	readonly title: string;
 	readonly html_url: string;
 	readonly state: string;
+	readonly body?: string | null;
 	readonly labels: readonly { readonly name: string }[];
 	/** GitHub lists PRs as issues too. */
 	readonly pull_request?: unknown;
@@ -129,7 +131,7 @@ function mergeOf(pull: RawPull): "clean" | "conflict" | "behind" | "unknown" {
 const MAX_BODY = 65_000;
 const bodyOf = (text: string): string => fit(text, MAX_BODY, "GitHub");
 
-const issueOf = (raw: RawIssue): Issue => ({ number: raw.number, title: raw.title, url: raw.html_url, open: raw.state === "open", labels: raw.labels.map((label) => label.name) });
+const issueOf = (raw: RawIssue): Issue => ({ number: raw.number, title: raw.title, url: raw.html_url, open: raw.state === "open", labels: raw.labels.map((label) => label.name), body: raw.body ?? "" });
 
 export function github(api: Api) {
 	/** Null for a number that is a PR. */
