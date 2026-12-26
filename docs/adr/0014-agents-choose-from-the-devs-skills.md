@@ -24,9 +24,11 @@ and in the 40 runs of the leaflet-v4 experiment no agent loaded either. Nothing 
 ## Cost
 
 - Whether the right skill is used depends on its description. When one is missed, that is the place to mend.
-- Agents use few of them on small work. On two tiny stories, one of 16 runs loaded a skill (`diagnosing-bugs`, for a bug),
-  whichever way the message put it. With two or three skills picked for the role, both runs of one story loaded some.
-  Not measured on work of a real size.
+- Whether an agent looks for a skill at all depends on the model. One review was run eight times on the same commit: each of
+  the four on Sonnet 5.6 loaded `code-review`, none of the four on Sonnet 5.5 did. On three real stories 12 of 13 runs loaded
+  a skill; the one that did not was the reviewer on 5.5. The short names `opus` and `sonnet` move to another model without
+  notice, so the machine config should give full names.
+- No builder has used `to-slices` or `implement-spec` yet. The one large story was started by a builder on 5.5.
 - Agents see skills they have no use for, a few lines each.
 - The skills are written for work with a person at hand. The first message bends them; it cannot make each one fit.
 - Two machines may work with different skills. What a run had is in its folder.
