@@ -4,10 +4,12 @@ import type { Workspace, workspaces } from "../git/workspace.ts";
 import type { Effect, Millis, Observation, RepoName, Role, RunEnd, RunId, StoryId } from "../kernel/fact.ts";
 import { isMerged, lastRun, type Story } from "../kernel/story.ts";
 import { answerMessage, firstMessage, PROOF_FILE, proofOf, type Remark, remindMessage, systemPrompt } from "./briefing.ts";
+import { canHide, confined, hiddenFiles, isHiddenVariable, npmrcWithoutLogin, sandboxProfile } from "./credentials.ts";
 import { claude, type Executor, PACKAGE, shellJoin } from "./claude.ts";
 import { earlierRounds, type Finding, openAfter } from "../agent/review.ts";
 import { BUILTIN_PROTECTED, ENV_RUN_DIR, type Evidence, evidenceBook, type IssueRef, ownFiles, readJson, RUN, type RunContext, type RunRepo, type UserStory, writeJson } from "./context.ts";
 import * as agent from "./process.ts";
+import type { Failure } from "../forge/pulls.ts";
 import type { Wall } from "../wall.ts";
 
 /** What a story's runs work with. It comes from the issue, the spec and the configs. */
@@ -62,9 +64,9 @@ type RunEffect = Extract<Effect, { do: "run" }>;
 /** Credentials that are the watch's, and the marks of a Claude session the watch may itself run in. */
 const NOT_FOR_AGENTS = /^(GH_TOKEN|GITHUB_TOKEN|GH_ENTERPRISE_TOKEN|GITHUB_ENTERPRISE_TOKEN|GITLAB_TOKEN|GLAB_TOKEN|LANGFUSE_.*|FLYWHEEL_.*|CLAUDECODE|CLAUDE_PID|CLAUDE_EFFORT|CLAUDE_CODE_(ENTRYPOINT|EXECPATH|SESSION_.*|CHILD_.*|MESSAGING_.*|STARTER_.*))$/;
 
-export function agentEnv(runDir: string, ports: Assignment["ports"], from: Readonly<Record<string, string | undefined>> = process.env): Record<string, string> {
+export function agentEnv(runDir: string, ports: Assignment["ports"], mayRead: readonly string[] = [], from: Readonly<Record<string, string | undefined>> = process.env): Record<string, string> {
 	const env: Record<string, string> = {};
-	for (const [name, value] of Object.entries(from)) if (value !== undefined && !NOT_FOR_AGENTS.test(name)) env[name] = value;
+	for (const [name, value] of Object.entries(from)) if (value !== undefined && !NOT_FOR_AGENTS.test(name) && !isHiddenVariable(name, mayRead)) env[name] = value;
 	return { ...env, [ENV_RUN_DIR]: runDir, FLYWHEEL_BIN: join(runDir, RUN.bin), FLYWHEEL_PORT_BASE: String(ports.from) };
 }
 
@@ -78,6 +80,21 @@ function lastWords(runDir: string): { readonly words: string; readonly inOrder: 
 	} catch {
 		return { words: last ? `: ${last.slice(0, 500)}` : "", inOrder: false };
 	}
+}
+
+/** Each failed check's log as a file in the run's folder. */
+function ciFiles(failures: Readonly<Record<RepoName, readonly Failure[]>>): Record<string, string> {
+	const files: Record<string, string> = {};
+	for (const [repo, failed] of Object.entries(failures)) {
+		for (const { name, url, log } of failed) {
+			const plain = name.replace(/[^\w.-]+/g, "-").replace(/^[-.]+|-+$/g, "").slice(0, 80) || "check";
+			let at = join(RUN.ci, repo, `${plain}.log`);
+			// Two workflows may have a job of the same name.
+			for (let i = 2; at in files; i++) at = join(RUN.ci, repo, `${plain}-${i}.log`);
+			files[at] = `${name}${url ? `\n${url}` : ""}\n\n${log.trimEnd()}\n`;
+		}
+	}
+	return files;
 }
 
 export function runs({ home, assignment, w, now, self = [process.execPath, join(PACKAGE, "src/cli.ts")] }: RunsDeps) {
@@ -101,7 +118,7 @@ export function runs({ home, assignment, w, now, self = [process.execPath, join(
 		},
 
 		/** Prepares the workspace, writes the run's folder and starts the agent. A run that was started is left alone. */
-		async start(story: Story, effect: RunEffect, remarks: readonly Remark[] = []): Promise<void> {
+		async start(story: Story, effect: RunEffect, remarks: readonly Remark[] = [], failures: Readonly<Record<RepoName, readonly Failure[]>> = {}): Promise<void> {
 			const runDir = dirOf(story.id, effect.run);
 			if (agent.wasStarted(runDir)) return;
 			const a = assignment(story.id);
@@ -151,33 +168,44 @@ export function runs({ home, assignment, w, now, self = [process.execPath, join(
 				const text = await w.baseFile(ws, repo, path.join("/"));
 				if (text !== null) rules[at] = text;
 			}
+			const ci = ciFiles(failures);
 			const before = story.runs.find((run) => run.id === effect.resumes);
 			const message =
 				asked && before?.end?.how === "asked"
 					? answerMessage(before.end.question, before.answer ?? "", remarks)
 					: asked
 					? remindMessage(effect.role)
-					: firstMessage({ ctx, cause: effect.cause, story, heads: await w.heads(ws), merges, theirs, remarks, rules: Object.keys(rules), order: a.order, ports: a.ports });
+					: firstMessage({ ctx, cause: effect.cause, story, heads: await w.heads(ws), merges, theirs, remarks, logs: Object.keys(ci), rules: Object.keys(rules), order: a.order, ports: a.ports });
 			const system = systemPrompt(effect.role);
-			const { argv, files } = claude(ctx, a.executors[effect.role], system, asked !== null);
+			const executor = a.executors[effect.role];
+			const { argv, files } = claude(ctx, executor, system, asked !== null);
+			const hidden = canHide() ? hiddenFiles(executor.mayRead) : [];
+			// Without a file that npm may read, yarn stops at the one it may not.
+			const hidesNpmrc = hidden.some((path) => path.endsWith("/.npmrc"));
 
 			mkdirSync(runDir, { recursive: true });
 			const all: Record<string, string> = {
 				...files,
 				[RUN.prompt]: message,
 				[RUN.system]: system,
-				[RUN.launch]: agent.launchScript(argv, join(a.dir, a.home)),
+				[RUN.launch]: agent.launchScript(hidden.length > 0 ? confined(argv, join(runDir, RUN.sandbox)) : argv, join(a.dir, a.home)),
+				...(hidden.length > 0 ? { [RUN.sandbox]: sandboxProfile(hidden) } : {}),
+				...(hidesNpmrc ? { [RUN.npmrc]: npmrcWithoutLogin() } : {}),
+				...ci,
 				[RUN.bin]: `#!/bin/sh\nexec ${shellJoin(self)} "$@"\n`,
 				...(effect.role === "reviewer" ? { [PROOF_FILE]: proofOf(ctx) } : {}),
 			};
-			for (const [name, text] of Object.entries(all)) writeFileSync(join(runDir, name), text);
+			for (const [name, text] of Object.entries(all)) {
+				mkdirSync(dirname(join(runDir, name)), { recursive: true });
+				writeFileSync(join(runDir, name), text);
+			}
 			for (const [at, text] of Object.entries(rules)) {
 				mkdirSync(dirname(join(runDir, RUN.rules, at)), { recursive: true });
 				writeFileSync(join(runDir, RUN.rules, at), `${text}\n`);
 			}
 			chmodSync(join(runDir, RUN.bin), 0o755);
 			writeJson(join(runDir, RUN.context), ctx);
-			await agent.launch(runDir, agentEnv(runDir, a.ports));
+			await agent.launch(runDir, { ...agentEnv(runDir, a.ports, executor.mayRead), ...(hidesNpmrc ? { NPM_CONFIG_USERCONFIG: join(runDir, RUN.npmrc) } : {}) });
 		},
 
 		/** What the story's runs have proven, and the review findings still open. */

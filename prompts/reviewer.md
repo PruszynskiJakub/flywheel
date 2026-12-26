@@ -76,6 +76,7 @@ JSON
 
 ## Rules code enforces
 
+- The dev's logins are not yours to read. `Operation not permitted` on a file such as `~/.npmrc` is meant: do not look for a way around it.
 - No GitHub: no `gh`, no push. No git command that changes the repo.
 - Write only under `$FLYWHEEL_RUN_DIR`. Start servers on the ports the first message gives.
 - `$FLYWHEEL_BIN agent friction --note "..."` records anything in the process, tools, rules or spec that cost you time. One line, then carry on.

@@ -1,6 +1,6 @@
 import { prFile } from "./agent/finish.ts";
 import type { github } from "./forge/github.ts";
-import { isMarked, type Pulls, type Target } from "./forge/pulls.ts";
+import { type Failure, isMarked, type Pulls, type Target } from "./forge/pulls.ts";
 import type { Remark } from "./run/briefing.ts";
 import { homeBody, lastRound, memberBody, questionText, type Sibling, splitTitle, stopText } from "./forge/text.ts";
 import type { workspaces } from "./git/workspace.ts";
@@ -99,6 +99,26 @@ export function world({ assignment, runs, w, forge, pullsAt, locks, own = async 
 		}
 	}
 
+	/** What the failed CI checks printed. An agent can start without it, so no trouble with it holds a run up. */
+	async function failures(story: Story, { run, cause, resumes }: Extract<Effect, { do: "run" }>): Promise<Record<RepoName, readonly Failure[]>> {
+		if (cause.why !== "repair" || resumes !== null) return {};
+		const found = await Promise.all(
+			cause.repairs.map(async ({ repo, failing }): Promise<readonly [RepoName, readonly Failure[]]> => {
+				const pr = story.prs.get(repo);
+				if (failing.length === 0 || !pr) return [repo, []];
+				try {
+					const target = targetOf(story, repo);
+					const known = await own();
+					return [repo, (await pullsAt(target).failures(target.slug, pr.number)).map((failure) => ({ ...failure, log: withoutSecrets(failure.log, known) }))];
+				} catch (error) {
+					log(`${story.id}: ${run} starts without the CI logs of ${repo}: ${message(error)}`);
+					return [repo, []];
+				}
+			}),
+		);
+		return Object.fromEntries(found);
+	}
+
 	/** The dev closed the issue: the way to say that the work is not wanted any more. */
 	const isDropped = async (story: Story): Promise<boolean> => {
 		const { issue } = assignment(story.id);
@@ -189,7 +209,7 @@ export function world({ assignment, runs, w, forge, pullsAt, locks, own = async 
 			const a = assignment(story.id);
 			switch (effect.do) {
 				case "run":
-					return runs.start(story, effect, await remarks(story, effect));
+					return runs.start(story, effect, ...(await Promise.all([remarks(story, effect), failures(story, effect)])));
 				case "say":
 					if (a.issue) await forge.say(a.issue.repo, a.issue.number, markOf(story, effect.key), withoutSecrets(await noteText(story, effect, a.issue), await own()));
 					return;

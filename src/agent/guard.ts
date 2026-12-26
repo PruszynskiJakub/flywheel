@@ -187,7 +187,7 @@ function guardWrite(call: ToolCall, ctx: RunContext): Denial {
 	return glob === null ? null : `${place.name}/${relative(place.root.worktree, abs)} is protected (${glob}); ${PROTECTED_HINT}`;
 }
 
-const RECORDS = new Set<string>([RUN.context, RUN.end, RUN.evidence, RUN.review, RUN.friction, RUN.activity, RUN.started, RUN.settings, RUN.bin, RUN.launch, RUN.rules]);
+const RECORDS = new Set<string>([RUN.context, RUN.end, RUN.evidence, RUN.review, RUN.friction, RUN.activity, RUN.started, RUN.settings, RUN.bin, RUN.launch, RUN.rules, RUN.sandbox, RUN.npmrc]);
 
 /** The run's folder is free for scratch files, but not the records code keeps there: they are how a run is judged. */
 function changesRun(abs: string, ctx: RunContext): Denial {
@@ -227,6 +227,17 @@ export function readsIssue(args: readonly string[], repo: string): boolean {
 	if (url) return same(url[1] as string) && (repoFlag === null || same(repoFlag));
 	return /^#?\d+$/.test(target) && repoFlag !== null && same(repoFlag);
 }
+
+const LOGIN = "That shows a login of the dev's, and what you read ends up in a log and with the model. Work without it. If the story needs it, call `$FLYWHEEL_BIN agent ask --question ...`.";
+
+/** Commands that print a login from the keychain. Files with one are kept from the agent by macOS (run/credentials.ts). */
+function showsLogin({ name, args }: { readonly name: string; readonly args: readonly string[] }, git: GitCall | null): boolean {
+	if (name === "security") return args.some((arg) => /^(find-(generic|internet)-password|dump-keychain|export)$/.test(arg));
+	return name.startsWith("docker-credential-") || name.startsWith("git-credential") || (git?.sub.startsWith("credential") ?? false);
+}
+
+/** Where `gh` keeps its login when there is no keychain. Agents need `gh`, so macOS cannot keep this one from them. */
+const GH_LOGIN = /\bgh\/hosts\.yml\b/i;
 
 /** Words of a shell command, quotes stripped; good enough for a best-effort guard. */
 function words(segment: string): string[] {
@@ -388,6 +399,7 @@ function guardBash(input: ToolCall, ctx: RunContext): Denial {
 	if (/(^|\s)--no-verify(\s|=|$)/.test(command)) {
 		return "--no-verify is not allowed: the repo's hooks must run. Fix what they report instead.";
 	}
+	if (GH_LOGIN.test(command)) return LOGIN;
 	const start = typeof input.cwd === "string" && isAbsolute(input.cwd) ? input.cwd : homeOf(ctx).path;
 	// Variables the guard knows: the run's own, and what the command line assigns before it uses them.
 	const vars = new Map<string, string>([
@@ -475,6 +487,7 @@ function guardScript(command: string, ctx: RunContext, start: string, vars: Map<
 			}
 		}
 		const git = cmd?.name === "git" ? gitCall(cmd.args) : null;
+		if (cmd !== null && showsLogin(cmd, git)) return LOGIN;
 		if (git?.sub === "push") {
 			return "Flywheel pushes for you. Commit your work and call `$FLYWHEEL_BIN agent finish`.";
 		}
@@ -516,11 +529,12 @@ function guardScript(command: string, ctx: RunContext, start: string, vars: Map<
 /**
  * The PreToolUse guard. A rule, not a sandbox: it reads what a call says it will do. Builders write in the
  * story's writable repos, never a protected path; reviewers write in the run's folder only. Neither
- * pushes, skips the repo's hooks, or uses GitHub beyond reading the issue.
+ * pushes, skips the repo's hooks, uses GitHub beyond reading the issue, or has a login printed.
  */
 export function guard(call: ToolCall, ctx: RunContext): Denial {
 	if (WRITE_TOOLS.has(call.tool_name)) return guardWrite(call, ctx);
-	return call.tool_name === "Bash" ? guardBash(call, ctx) : null;
+	if (call.tool_name === "Bash") return guardBash(call, ctx);
+	return [call.tool_input.file_path, call.tool_input.path].some((path) => typeof path === "string" && GH_LOGIN.test(path)) ? LOGIN : null;
 }
 
 /** Shows that the run is alive. Never fails: the guard's answer matters more. */

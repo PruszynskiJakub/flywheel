@@ -40,6 +40,8 @@ export class FakeGitHub {
 	losesReplies = false;
 	checks: (sha: string) => Promise<readonly RawCheck[]> = async () => [{ name: "test", status: "completed", conclusion: "success" }];
 	statuses: readonly RawStatus[] = [];
+	/** Of a job, by its id. As newer versions of gh, it wants to be told that colours are fine. */
+	logs: (job: string) => string | null = () => null;
 	private readonly lost = new Set<string>();
 
 	/** `originOf` gives the bare repo behind `owner/name`. */
@@ -63,7 +65,14 @@ export class FakeGitHub {
 	exec: Exec = async ({ argv, stdin }) => {
 		if (this.down !== null) return { code: 1, stdout: "", stderr: this.down, timedOut: false };
 		if (argv[1] !== "api") return { code: 0, stdout: `${OWN_TOKEN}\n`, stderr: "", timedOut: false };
-		const args = argv.slice(2);
+		const args = argv.slice(2).filter((arg) => arg !== "--allow-escape-sequences");
+		const job = /\/actions\/jobs\/(\d+)\/logs$/.exec(args.at(-1) ?? "")?.[1];
+		if (job !== undefined) {
+			const log = this.logs(job);
+			if (log === null) return http(410, "Gone");
+			if (args.length === argv.length - 2) return { code: 1, stdout: "", stderr: "the response contains terminal escape sequences; pass --allow-escape-sequences to output it anyway", timedOut: false };
+			return { code: 0, stdout: log, stderr: "", timedOut: false };
+		}
 		const paged = args.includes("--paginate");
 		const method = args[args.indexOf("--method") + 1] as string;
 		const [path = "", query = ""] = (paged ? args.at(-1) : args[args.indexOf("--method") + 2])?.split("?") ?? [];

@@ -195,6 +195,7 @@ Taken from norn and limen:
 
 - Hooks first. The isolation layer is designed so an OS sandbox can replace it later.
 - The agent gets no GitHub token in its environment, and the hook denies every `gh` command except reading an issue of its own repo (`gh issue view`). The machine's `gh` login still exists, so with hooks only this is a rule, not something enforced.
+- The dev's other logins (files, and keys in the environment) are kept from the agent by macOS. The machine config can allow some.
 - Hooks block writes to protected files: Flywheel config, `AGENTS.md`, `CLAUDE.md`, `.claude/`, skills, and the spec's `spec.md`, `handoffs.md` and `review.md`. They also block `git push` and `--no-verify`.
 - Limits: time per run, 20 minutes without a tool starting or finishing, retries, `continue`s, review rounds and the CI wait. No cost limit.
 - One run per issue, enforced by a lock (agreed by no objection).

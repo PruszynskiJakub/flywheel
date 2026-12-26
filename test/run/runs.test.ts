@@ -1,5 +1,6 @@
 import { afterAll, expect, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
+import { canHide } from "../../src/run/credentials.ts";
 import { HUB, ONE_REPO } from "../sim.ts";
 import { APPROVE, BUILD, git, type RunSim, runSim, SPEC_DIR } from "./fixture.ts";
 
@@ -75,13 +76,19 @@ esac`,
 test.concurrent("the agent gets no tokens, no session of ours and no personal MCP servers", async () => {
 	process.env.GH_TOKEN = "secret";
 	process.env.CLAUDECODE = "1";
-	const sim = await start(ONE_REPO, `case $run in *builder) ${BUILD};; *) ${APPROVE};; esac`);
+	process.env.ACME_API_KEY = "secret";
+	const sim = await start(ONE_REPO, `/usr/bin/sandbox-exec -p "(version 1)(allow default)" true 2> "$FLYWHEEL_RUN_DIR/nested"; case $run in *builder) ${BUILD};; *) ${APPROVE};; esac`);
 	await sim.until(() => sim.has("1-builder", "stdin"));
 	const env = sim.read("1-builder", "env");
-	expect(env).not.toMatch(/^(GH_TOKEN|CLAUDECODE)=/m);
+	expect(env).not.toMatch(/^(GH_TOKEN|CLAUDECODE|ACME_API_KEY)=/m);
 	expect(env).toContain("FLYWHEEL_PORT_BASE=3000");
 	expect(sim.read("1-builder", "args")).toContain("--strict-mcp-config");
 	await sim.until(sim.over);
+	if (canHide()) {
+		expect(env).toContain(`NPM_CONFIG_USERCONFIG=${sim.runDir("1-builder")}/npmrc`);
+		// Inside a sandbox no other can be started, so this shows that both roles are in one.
+		for (const run of ["1-builder", "2-reviewer"]) expect(sim.read(run, "nested")).toContain("Operation not permitted");
+	}
 }, 60_000);
 
 test.concurrent("starting a run twice, even at once, gives one agent", async () => {

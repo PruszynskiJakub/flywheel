@@ -2,9 +2,13 @@
 import type { Exec, ExecResult } from "../exec.ts";
 import type { RepoState, Sha } from "../kernel/fact.ts";
 import { Unreachable } from "../kernel/tick.ts";
-import { checked, fit, isMarked, type Pulls, type Slug, unmarked } from "./pulls.ts";
+import { checked, type Failure, fit, isMarked, logOr, plainLog, type Pulls, type Slug, unmarked } from "./pulls.ts";
 
-export type GitLabApi = <T>(method: "GET" | "POST" | "PUT", path: string, body?: unknown) => Promise<T>;
+export interface GitLabApi {
+	<T>(method: "GET" | "POST" | "PUT", path: string, body?: unknown): Promise<T>;
+	/** What is no JSON, such as a log. */
+	text(path: string): Promise<string>;
+}
 
 /** How glab says that GitLab could not be asked, as without the VPN, or did not accept who was asking. Anything else is a refusal. */
 const UNREACHABLE = [
@@ -16,7 +20,7 @@ const UNREACHABLE = [
 export function gitlabApi(exec: Exec, host: string, bin = "glab"): GitLabApi {
 	// It would look for updates, and tell of them where errors are told.
 	const env = { ...process.env, GLAB_CHECK_UPDATE: "false" };
-	return async <T>(method: string, path: string, body?: unknown): Promise<T> => {
+	const call = async (method: string, path: string, body?: unknown): Promise<string> => {
 		const input = body === undefined ? [] : ["-H", "Content-Type: application/json", "--input", "-"];
 		const result = await exec({ argv: [bin, "api", "--hostname", host, "--method", method, path, ...input], env, timeoutMs: 60_000, ...(body === undefined ? {} : { stdin: JSON.stringify(body) }) });
 		const at = `GitLab at ${host}, ${path}`;
@@ -24,13 +28,18 @@ export function gitlabApi(exec: Exec, host: string, bin = "glab"): GitLabApi {
 			const why = `${at}: ${reason(result)}`;
 			throw result.timedOut || UNREACHABLE.some((pattern) => pattern.test(result.stderr)) ? new Unreachable(why) : new Error(why);
 		}
+		return result.stdout;
+	};
+	const api = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
+		const answer = await call(method, path, body);
 		try {
-			return JSON.parse(result.stdout) as T;
+			return JSON.parse(answer) as T;
 		} catch {
 			// A sign-in page of the network in between, as a rule.
-			throw new Unreachable(`${at}: the answer is not JSON`);
+			throw new Unreachable(`GitLab at ${host}, ${path}: the answer is not JSON`);
 		}
 	};
+	return Object.assign(api, { text: (path: string): Promise<string> => call("GET", path) });
 }
 
 /** glab puts its own errors in a banner. GitLab's answer goes to stdout, with the details. */
@@ -50,6 +59,12 @@ export interface RawPipeline {
 	readonly id: number;
 	readonly sha: Sha;
 	readonly status: string;
+}
+export interface RawJob {
+	readonly id: number;
+	readonly name: string;
+	readonly allow_failure: boolean;
+	readonly web_url?: string;
 }
 export interface RawMerge {
 	readonly iid: number;
@@ -111,12 +126,14 @@ export function gitlab(api: GitLabApi): Pulls {
 		return parent_ids.length > 1 && parent_ids.includes(head);
 	}
 
+	const failedJobs = async (repo: Slug, pipeline: RawPipeline): Promise<readonly RawJob[]> =>
+		(await api<readonly RawJob[]>("GET", `${at(repo)}/pipelines/${pipeline.id}/jobs?scope=failed&per_page=100`)).filter((job) => !job.allow_failure);
+
 	async function ciOf(repo: Slug, { head_pipeline: pipeline, sha }: RawMerge): Promise<{ readonly ci: "none" | "pending" | "green" | "red"; readonly failing: readonly string[] }> {
 		if (!pipeline || !(await isAbout(repo, pipeline, sha))) return { ci: "none", failing: [] };
 		const ci = PIPELINE[pipeline.status] ?? "pending";
 		if (ci !== "red") return { ci, failing: [] };
-		const jobs = await api<readonly { name: string; allow_failure: boolean }[]>("GET", `${at(repo)}/pipelines/${pipeline.id}/jobs?scope=failed&per_page=100`);
-		const failing = [...new Set(jobs.filter((job) => !job.allow_failure).map((job) => job.name))].sort();
+		const failing = [...new Set((await failedJobs(repo, pipeline)).map((job) => job.name))].sort();
 		// None: it was canceled, its file is wrong, or a pipeline that it started has failed.
 		return { ci, failing: failing.length > 0 ? failing : [`the pipeline (${pipeline.status})`] };
 	}
@@ -126,6 +143,14 @@ export function gitlab(api: GitLabApi): Pulls {
 			const raw = await api<RawMerge>("GET", `${at(repo)}/merge_requests/${number}`);
 			if (raw.state === "merged" || raw.state === "closed") return { is: raw.state };
 			return { is: "open", head: raw.sha, merge: mergeOf(raw), ...(await ciOf(repo, raw)) };
+		},
+
+		async failures(repo, number): Promise<Failure[]> {
+			const raw = await api<RawMerge>("GET", `${at(repo)}/merge_requests/${number}`);
+			if (!raw.head_pipeline || !(await isAbout(repo, raw.head_pipeline, raw.sha))) return [];
+			const jobs = await failedJobs(repo, raw.head_pipeline);
+			// GitLab folds a log with these marks.
+			return Promise.all(jobs.map(async ({ id, name, web_url }) => ({ name, url: web_url ?? null, log: await logOr(async () => plainLog((await api.text(`${at(repo)}/jobs/${id}/trace`)).replace(/section_(start|end):\d+:[^\r\n]*\r?/g, ""))) })));
 		},
 
 		async propose(target, { branch, base, title, body }) {

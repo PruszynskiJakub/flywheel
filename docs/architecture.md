@@ -85,6 +85,13 @@ An agent gets the environment without the watch's credentials, and only the MCP 
 dev's own Claude Code settings, skills, plugins and memory are off, unless the machine config says `personal: true`. The
 guard is a rule, not a sandbox.
 
+The dev's logins are kept from agents by macOS itself: the usual files (`~/.npmrc`, `~/.ssh`, `~/.aws` and so on), shell
+profiles that hold a key, and variables with a name such as `*_TOKEN`. A project that needs one says so in the machine
+config, as `mayRead: ["~/.npmrc", $OPENAI_API_KEY]` ([record 13](adr/0013-macos-keeps-agents-from-credentials.md)).
+
+A run that repairs CI finds the log of each failed job in `ci/<repo>/`, up to its error and without secrets. When a
+log cannot be had, the file says why, and the run starts all the same.
+
 The repos' rule files are read from the base branch and copied to `rules/`, so a story is not judged by rules it
 changed itself. `finish` refuses `ready` when a protected file has changed, however that came about,
 or when a story is recorded as `fail`.

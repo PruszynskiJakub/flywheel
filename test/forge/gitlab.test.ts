@@ -113,3 +113,20 @@ describe("writing", () => {
 		expect(harmless("/close\nsee /merge\n/Merge now\n// note\n/ x")).toBe(" /close\nsee /merge\n /Merge now\n// note\n/ x");
 	});
 });
+
+test("why CI failed: the logs of the jobs that count", async () => {
+	const pipeline = { id: 9, sha: "head", status: "failed" };
+	const answers: Record<string, string> = {
+		[`${P}/merge_requests/3`]: JSON.stringify({ ...MR, head_pipeline: pipeline }),
+		[`${P}/pipelines/9/jobs?scope=failed&per_page=100`]: JSON.stringify([{ id: 1, name: "test", allow_failure: false, web_url: "https://g/1" }, { id: 2, name: "lint", allow_failure: true }, { id: 3, name: "e2e", allow_failure: false }]),
+		[`${P}/jobs/1/trace`]: "section_start:1700000000:script[collapsed=true]\r\x1b[0K\x1b[36mrun\x1b[0m\nit broke\n",
+	};
+	const api = gitlabApi(async ({ argv }) => {
+		const stdout = answers[argv[6] as string];
+		return stdout === undefined ? { code: 1, stdout: "", stderr: "glab: 404 Not found (HTTP 404)\n", timedOut: false } : { code: 0, stdout, stderr: "", timedOut: false };
+	}, HOST);
+	expect(await gitlab(api).failures(target.slug, 3)).toEqual([
+		{ name: "test", url: "https://g/1", log: "run\nit broke\n" },
+		{ name: "e2e", url: null, log: expect.stringContaining("The log could not be read") },
+	]);
+});

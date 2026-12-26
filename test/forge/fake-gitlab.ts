@@ -27,7 +27,7 @@ export class FakeGitLab {
 	/** What glab says in its banner instead of an answer. */
 	down: string | null = null;
 	pipeline: (sha: string) => RawPipeline | null = (sha) => ({ id: 1, sha, status: "success" });
-	jobs: readonly { name: string; allow_failure: boolean }[] = [];
+	jobs: readonly { id: number; name: string; allow_failure: boolean }[] = [];
 	/** Parents of the commits that GitLab made itself. */
 	readonly parents = new Map<string, string[]>();
 	may = true;

@@ -122,3 +122,10 @@ describe("the spec check", () => {
 		]);
 	});
 });
+
+test("what agents may read after all", () => {
+	const of = (text: string) => parseMachine(`${text}\nexecutors: { a: { model: m } }`);
+	const good = of('mayRead: ["~/.npmrc", $OPENAI_API_KEY]');
+	expect("ok" in good && good.ok.executors.a?.mayRead).toEqual(["~/.npmrc", "$OPENAI_API_KEY"]);
+	expect(of("mayRead: [.npmrc]")).toEqual({ problems: [expect.stringContaining("mayRead: .npmrc must be a path")] });
+});

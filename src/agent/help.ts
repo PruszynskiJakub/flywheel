@@ -52,6 +52,7 @@ Code starts a repair run when a PR cannot merge as it is: it conflicts with the 
 
 - Code has already merged origin/<base> into the branch. A clean merge is committed; a conflicted one is left in progress, with the conflicted files listed in the first message.
 - Resolve each conflict so both sides keep working. Generated files (migrations, their snapshots and journal, lockfiles) are not merged by hand: keep the base's, then generate this branch's on top with the repo's own tool.
+- When CI failed, the log of each failed check is in $FLYWHEEL_RUN_DIR/ci/, up to its error. Read it before you try to reproduce anything.
 - Prove again only the stories the merge or your fix can affect. Earlier verdicts stand; leave them.
 - Leave open review findings alone: they are outside the repair.
 - Finish ready. Review, push and CI then run again on the same PR.
