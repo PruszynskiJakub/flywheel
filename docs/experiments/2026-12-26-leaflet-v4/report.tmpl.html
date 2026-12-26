@@ -1,0 +1,97 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>leaflet-v4 experiment</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101418);--ink:light-dark(#101418,#eef1f3);--soft:light-dark(#56616b,#a3adb6);--line:light-dark(#dde2e6,#2b333a);--pane:light-dark(#f4f6f7,#191f24);--hot:#ffd84a;
+--build:light-dark(#257de0,#338ced);--review:light-dark(#f47230,#e76624);--ci:light-dark(#00b894,#00a888);--merge:light-dark(#f2a600,#d28e05);--ask:light-dark(#ee7fac,#e24d8b);--wait:light-dark(#c3cbd1,#46525c);--me:light-dark(#e6eaed,#2b343b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+section,header{padding:clamp(28px,4vw,56px) max(5vw,16px)}section>*,header>*{max-width:1240px;margin-inline:auto}section+section{border-top:1px solid var(--line)}
+h1{font-size:clamp(32px,4.4vw,50px);line-height:1.05;letter-spacing:-.02em;margin:0 auto 14px}h2{font-size:clamp(24px,2.6vw,32px);line-height:1.15;letter-spacing:-.01em;margin:0 auto 18px}h3{font-size:18px;margin:24px 0 6px}
+p{max-width:70ch;margin:0 0 12px}section>p,header>p{max-width:1240px}section>p>span,header>p>span{display:block;max-width:70ch}
+.build{background:var(--build)}.review{background:var(--review)}.ci{background:var(--ci)}.merge{background:var(--merge)}.ask{background:var(--ask)}.wait{background:var(--wait)}.me{background:var(--me)}
+.lane{display:grid;grid-template-columns:150px 1fr;align-items:center;gap:12px;margin:7px 0}.lane b{line-height:1.2}.lane i{display:block;font:400 13px/1.4 Manrope,sans-serif;color:var(--soft)}
+.track{position:relative;height:30px;background:linear-gradient(var(--line),var(--line)) 0 50%/100% 1px no-repeat}.track span{position:absolute;top:0;bottom:0;border-right:2px solid var(--bg);border-radius:3px}.track span:hover,.track span:focus{outline:2px solid var(--ink);z-index:2}
+.ticks{position:relative;height:22px;margin-left:162px;font-size:13px;color:var(--soft)}.ticks span{position:absolute;transform:translateX(-50%)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;margin:14px auto 24px}.legend i{display:inline-block;width:13px;height:13px;border-radius:3px;margin-right:7px;vertical-align:-1px}
+#tip{position:fixed;z-index:9;background:var(--ink);color:var(--bg);padding:8px 11px;border-radius:6px;font-size:14px;max-width:290px;pointer-events:none;display:none}
+.key{display:grid;grid-template-columns:repeat(4,1fr);gap:0;border-top:1px solid var(--line)}.key div{padding:16px 16px 4px 0}.key strong{display:block;font-size:clamp(26px,3vw,38px);line-height:1.1;letter-spacing:-.02em}.key div:first-child{background:var(--hot);color:#101418;padding:16px}.key div:nth-child(2){padding-left:16px}
+nav{display:flex;gap:20px;overflow-x:auto;padding:12px 0}nav a{flex:none;color:var(--ink);line-height:28px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 48px}.two h3:first-child{margin-top:0}
+.shots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}figure{margin:0}img{width:100%;height:auto;border:1px solid var(--line);border-radius:10px;display:block}figcaption{font-size:14px;color:var(--soft);margin-top:6px}
+.h{display:grid;grid-template-columns:230px 1fr 220px;gap:14px;align-items:center;margin:8px auto}.h i{display:block;height:18px;border-radius:0 4px 4px 0;min-width:2px}.h em{font-style:normal;font-size:14px;color:var(--soft)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:right;padding:9px 0 9px 14px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}th{font-weight:600;color:var(--soft);font-size:14px;vertical-align:bottom;white-space:normal}th:first-child,.name{text-align:left;padding-left:0}.name{font-weight:600}
+ol,ul{padding-left:22px;margin:0 0 12px}li{margin:0 0 10px;max-width:78ch}.asks li::marker{font-weight:700}
+details{border-top:1px solid var(--line)}summary{cursor:pointer;padding:11px 0;font-weight:600}.doc{max-width:76ch;padding-bottom:20px}.doc p{margin:0 0 8px;overflow-wrap:anywhere}.doc h4{margin:18px 0 6px;font-size:17px}code{font-size:.9em;background:var(--pane);padding:1px 4px;border-radius:3px;overflow-wrap:anywhere}pre{overflow:auto;max-height:480px;background:var(--pane);padding:14px;border-radius:6px;font-size:13px;line-height:1.5}
+summary:focus-visible,a:focus-visible{outline:2px solid var(--build);outline-offset:2px}
+@media(max-width:700px){.lane{grid-template-columns:1fr;gap:3px;margin:12px 0}.lane i{display:inline;margin-left:8px}.ticks{margin-left:0}.ticks span:nth-child(even){display:none}.key,.two{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:1fr}.key div:nth-child(3){padding-left:16px}.key div:nth-child(4){padding-left:16px}.h{grid-template-columns:1fr;gap:3px;margin:14px 0}.shots{grid-template-columns:repeat(3,72%);overflow-x:auto}table{font-size:13px}.scroll .name{position:sticky;left:0;background:var(--bg)}}
+</style></head><body>
+<header>
+<h1>Flywheel built all of leaflet-v4 in {{HOURS}}</h1>
+<p><span>Seven issues, seven merged pull requests, from an empty repository to a working plant app. No agent got stuck and none had to ask a question. Rework took as much agent time as the first builds, half of it spent repairing failed CI without seeing why it had failed.</span></p>
+<div>{{LANES}}<div class="ticks">{{TICKS}}</div></div>
+<div class="legend">{{LEGEND}}</div>
+<div class="key"><div><strong>{{HOURS}}</strong>first label to last merge</div><div><strong>${{COST}}</strong>for the runs, at list price</div><div><strong>{{RUNS}}</strong>agent runs, {{BN}} building and {{RN}} reviewing</div><div><strong>{{STORIES}}</strong>user stories, all merged</div></div>
+<p style="margin-top:14px;font-size:14px;color:var(--soft)">Times are UTC, 25 to 26 December 2026. The runs were paid by your subscription; list price shows their size. The interviews and my own work are not in the cost.</p>
+<nav aria-label="Sections"><a href="#do">Do now</a><a href="#app">The app</a><a href="#time">Time and cost</a><a href="#complaints">Complaints</a><a href="#skills">Skills</a><a href="#quality">Quality</a><a href="#mine">My part</a><a href="#raw">Journals and logs</a></nav>
+</header>
+
+<section id="do"><h2>What I would do now, in this order</h2>
+<ol class="asks">
+<li><b>Change the registry password in your <code>~/.npmrc</code>.</b> The first builder printed it into its log on this Mac, so it also went to the model. It is not in the repository, in a pull request or on this page.</li>
+<li><b>Keep agents away from your credentials.</b> Nothing in Flywheel stops the next agent from reading that file. This is the only serious safety gap the experiment found.</li>
+<li><b>Give a repair run the log of the failed CI job.</b> All three builders that repaired CI asked for it. They spent {{M_CI}} guessing what a few lines of log would have told them.</li>
+<li><b>Take in main before a review, not after it.</b> Merged neighbours cost {{M_MERGE}} of builder time and ${{C_MERGE}}, plus a review and a CI run each time.</li>
+<li><b>Remove Flywheel's two own skills, or make the agents use them.</b> They were offered in every run and used in none.</li>
+</ol></section>
+
+<section id="app"><h2>The app does what the interviews agreed</h2><div class="shots">{{SHOTS}}</div>
+<p style="margin-top:18px"><span>Next.js, SQLite and shadcn/ui. I used every pull request as you would, on a phone-sized screen, on data carried over from earlier issues where there was any. To try it: <code>cd ~/Projects/leaflet-v4 && pnpm start</code>. Then open http://localhost:3000. It has not been tried on a real phone.</span></p></section>
+
+<section id="time"><h2>Rework took as long as the first builds</h2>
+<div>{{WHERE}}</div><p style="margin-top:10px;font-size:14px;color:var(--soft)"><span>Added up over all seven issues. Issues ran side by side, so the sum is longer than the experiment.</span></p>
+<h3>Each issue</h3><div class="scroll"><table><thead><tr><th>Issue<th>Stories<th>Label to merge<th>Runs<th>Cost<th>My change requests<th>Lines added<th>Label to merge in v3</thead><tbody>{{ROWS}}</tbody></table></div>
+<p style="margin-top:12px"><span><b>Read the v3 column with care.</b> It was an earlier Flywheel with different specs, and its times include waiting: the pull request for watering was open for almost five hours. v3's pull requests added about 1,000 to 1,350 lines each after the first. v4's added about 3,000 to 5,000. v4 was slower on five of the seven issues, and wrote more in each.</span></p>
+<h3>What made the last three better</h3><p><span>In the group of issues 2 to 4, all three failed CI at the first try, only because browser tests were too slow for GitHub's machine. I had that written into the specs of issues 5 to 7, and all three passed at the first try, ready 28 to 30 minutes after the label. That fits the cause, but three against three is no proof.</span></p>
+<details><summary>All {{RUNS}} runs with their figures</summary><div class="scroll"><table><thead><tr><th>Run<th>Model<th>Minutes<th>Turns<th>Tool calls<th>Tokens out<th>Tokens from cache<th>Cost<th>Failed calls</thead><tbody>{{RUNS_TABLE}}</tbody></table></div></details>
+<p style="margin-top:12px"><span>Tokens in total: {{OUT}} written by the models, {{WRITE}} stored in the cache and {{CACHE}} read from it. Builders cost ${{BC}}, reviewers ${{RC}}.</span></p></section>
+
+<section id="complaints"><h2>Complaints</h2><div class="two">
+<div><h3>About Flywheel</h3><ul>
+<li><b>Credentials are open to every agent.</b> See above.</li>
+<li><b>A repair run is told only “test failed”.</b> The builders rebuilt a slow machine to find the cause: one slowed this Mac down on purpose, another ran Linux containers.</li>
+<li><b>Agents start what they like on your Mac.</b> One started Docker Desktop, built images and ran up to three containers, then stopped it again. Nothing asks, limits or records that.</li>
+<li><b>Side by side has a price.</b> Every merge sends the others through another build, review and CI run. Watering and history each paid it twice.</li>
+<li><b>Three stories overload the Mac.</b> With a load of about 20, checks and reviews took two to three times as long.</li>
+<li><b>A new issue is invisible at first.</b> For up to a minute after the label, <code>status</code> does not mention it.</li></ul></div>
+<div><h3>About the specs, the app and me</h3><ul>
+<li><b>A decision got lost between interview and spec.</b> We agreed that a watering is one small line in the history. The spec gave every day a heading. Builder and reviewer see only the spec, so neither could notice.</li>
+<li><b>Two builds of the app must not share a data folder.</b> The database tool skips an older migration without a word, and the plant's page then fails. I ran into this myself.</li>
+<li><b>CI grew from 3 to about 8 minutes</b> with the browser tests, and Flywheel runs the same tests on the Mac first.</li>
+<li><b>Something on this Mac calls every open port,</b> as two reviews of the daily tip noticed. It can use up a daily tip and makes one browser test fail now and then. I have not found out which program it is.</li>
+<li><b>My mistake:</b> I wrote the watch's output into its own log file, so every line there is doubled.</li></ul></div></div>
+<details><summary>What the agents complained about, in their own words ({{FRICTION_N}})</summary><ul style="padding-top:8px">{{FRICTION}}</ul></details></section>
+
+<section id="skills"><h2>No agent called a skill</h2><p><span>In {{RUNS}} runs the Skill tool was never used. Three of the first builders read shadcn's main skill file as a plain file, and a fourth only its rules for forms, so “use shadcn” did reach them. Nobody opened Flywheel's <code>code-review</code> or <code>open-pr</code>: the prompts already say what is in them.</span></p>
+<p><span><b>Tools they did use:</b> {{TOOLS}}. The guard or the permission rules refused {{DENIED}} commands, and {{ERRORS}} calls failed.</span></p>
+<details><summary>Skills that were offered, and in how many runs</summary><p style="padding:6px 0 16px"><span>{{OFFERED}}</span></p></details></section>
+
+<section id="quality"><h2>Reviews caught one serious bug, using the app found two more faults</h2><div class="two"><div>
+<p><b>The reviewers</b> reported {{FINDINGS}} findings, {{BLOCKING}} of them blocking. One was a bug that would have hurt: a double tap on “Watered” silently took the watering back. The other two blocking ones said that main had moved.</p>
+<p><b>I found two things they had missed:</b> Escape emptied the Room field, and the history was too loud. I also asked for four small fixes that the reviewers had found but not insisted on. All of it was done within one round.</p>
+<p><b>Proof:</b> the builders recorded {{EVIDENCE}} pieces of evidence, one or more for each story. All say “pass”, so the evidence itself found nothing.</p></div>
+<div><h3>Every finding of the reviewers</h3><ul>{{FINDS}}</ul></div></div></section>
+
+<section id="mine"><h2>What I decided in your name</h2><div class="two"><div>
+<p>A separate agent asked 40 questions in seven interviews. I answered them from what v1 to v3 show about your wishes. These are guesses worth checking:</p>
+<ul><li>You have fewer than 40 plants and run leaflet on a server of your own.</li><li>You take plant photos with an iPhone.</li><li>Watering and fertilising have separate schedules, with one row for each plant on Today.</li><li>There is no pause for winter. You remove the schedule and set it again in spring.</li><li>The daily tip is only about species you own, one a day, below the list.</li></ul></div>
+<div><p>I also merged all seven pull requests and asked for changes on three. I did not change Flywheel during the experiment, so the figures belong to one version.</p><p>Not covered: GitLab, more than one repository, an agent that gets stuck, and a question from an agent to you. None of these came up.</p></div></div>
+<h3>The interviews, word for word</h3>{{INTER}}<h3>The specs</h3>{{SPECS}}</section>
+
+<section id="raw"><h2>Journals and logs</h2><h3>What Flywheel recorded for each issue</h3>{{JOURNALS}}
+<h3>What each agent said at the end</h3>{{WORDS}}
+<h3>My notes during the experiment</h3><details><summary>All notes</summary><div class="doc">{{NOTES}}</div></details>
+<h3>Raw logs</h3><p><span>Every agent's full log is in <code>~/.flywheel-leaflet-v4/runs/PruszynskiJakub/</code>, one folder for each run, and the watch's log is <code>~/.flywheel-leaflet-v4/watch.log</code>. I left them out of this page because the first builder's log holds the password. Don't share that folder.</span></p></section>
+<div id="tip" role="status"></div>
+<script>{const t=document.getElementById('tip');const show=e=>{const s=e.target.closest?.('[data-t]');if(!s){t.style.display='none';return}t.textContent=s.dataset.t;t.style.display='block';const r=s.getBoundingClientRect();t.style.left=Math.max(8,Math.min(innerWidth-t.offsetWidth-8,r.left))+'px';t.style.top=(r.bottom+8+t.offsetHeight>innerHeight?r.top-t.offsetHeight-8:r.bottom+8)+'px'};for(const k of['mouseover','focusin','click'])document.addEventListener(k,show);addEventListener('scroll',()=>t.style.display='none',{passive:true})}</script>
+</body></html>
