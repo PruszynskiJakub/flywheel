@@ -21,4 +21,4 @@ how it is built, and why not another way.
 | [10](0010-the-devs-word-goes-first.md) | The dev's word goes before everything else | accepted |
 | [11](0011-agents-that-cannot-work-are-unreachable.md) | Agents that cannot work are like a forge that cannot be reached | accepted |
 | [12](0012-going-on-takes-in-what-others-pushed.md) | Going on takes in what others pushed | accepted |
-| [13](0013-macos-keeps-agents-from-credentials.md) | macOS keeps agents from the dev's credentials | proposed |
+| [13](0013-macos-keeps-agents-from-credentials.md) | macOS keeps agents from the dev's credentials | accepted |

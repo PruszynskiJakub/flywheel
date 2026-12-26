@@ -1,6 +1,6 @@
 # 13. macOS keeps agents from the dev's credentials
 
-Status: proposed · 2026-12-26
+Status: accepted · 2026-12-26
 
 ## What we saw
 
