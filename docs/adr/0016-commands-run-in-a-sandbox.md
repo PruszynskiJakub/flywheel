@@ -30,8 +30,8 @@ wrote there ran later with the dev's rights.
 
 ## Cost
 
-- **macOS is not tried yet.** The rules for `sandbox-exec` are written and their text is tested; no agent has run under
-  them. Browsers and Xcode are the likeliest to need more. This record stays proposed until one has.
+- **macOS is tried on one small story only.** A real builder and reviewer took it to a merge under `sandbox-exec`, on a local
+  repo with a simulated forge. Browsers, simulators and full Xcode builds are not tried, and are the likeliest to need more.
 - Where Xcode is the chosen developer folder, its app can be read, as `git` and the compilers are in it. `/usr/bin/git` by
   its full path takes seconds there: it may not write its cache, by which the dev's own `git` is found.
 - The network is open. An agent can still send away what it can read, and reach servers on this machine.

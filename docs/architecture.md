@@ -89,8 +89,8 @@ What agents do get is the skills in the folders that the machine config names, s
 copied into `skills/` in the run's folder. Every agent has all of them and chooses for itself
 ([record 14](adr/0014-agents-choose-from-the-devs-skills.md)).
 
-**The sandbox** ([record 16](adr/0016-commands-run-in-a-sandbox.md), proposed; not tried on macOS yet). Every command
-runs in one, made by `src/run/sandbox.ts`. Claude Code runs outside, and its file tools are held to the same files by the
+**The sandbox** ([record 16](adr/0016-commands-run-in-a-sandbox.md), proposed; on macOS tried on one small story only). Every
+command runs in one, made by `src/run/sandbox.ts`. Claude Code runs outside, and its file tools are held to the same files by the
 guard.
 
 | | A builder's commands | A reviewer's commands |
