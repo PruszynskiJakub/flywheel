@@ -5,6 +5,8 @@ import { agentCommand } from "./agent/commands.ts";
 import { hook } from "./agent/guard.ts";
 import { diskText, freePercent } from "./disk.ts";
 import { exec } from "./exec.ts";
+import { githubApi } from "./forge/api.ts";
+import { github } from "./forge/github.ts";
 import { gitWith } from "./git/git.ts";
 import { loadMachine, loadRepo } from "./intake/config.ts";
 import { inbox, isOver, latest } from "./intake/intake.ts";
@@ -13,7 +15,7 @@ import type { Story } from "./kernel/story.ts";
 import { runDirOf } from "./run/runs.ts";
 import { launchdFile } from "./service.ts";
 import { day, doctor, doctorText } from "./view/doctor.ts";
-import { logsText, outageText, statusText } from "./view/status.ts";
+import { logsText, outageText, statusText, untakenText } from "./view/status.ts";
 import { flywheelHome, journalOf, locksSeenBy, watch, watching } from "./watch.ts";
 
 const USAGE = `Usage: flywheel <command>
@@ -96,11 +98,20 @@ switch (area) {
 			const taken = taking(stories, Date.now());
 			if (taken >= loaded.ok.cap) console.log(`\nNO ROOM: ${taken} stories need the ${loaded.ok.cap} places for agents (\`cap\`). More issues are taken when one is free.`);
 			const git = gitWith(exec, loaded.ok.bins.git);
-			for (const repo of loaded.ok.repos) {
+			// A person waits for this one.
+			const forge = github(githubApi((request) => exec({ ...request, timeoutMs: 10_000 }), loaded.ok.bins.gh));
+			const said = loaded.ok.repos.map(async (repo): Promise<string> => {
 				// As last fetched: the same that the watch goes by.
 				const config = await loadRepo(git, repo).catch((error: Error) => ({ problems: [`${repo.slug}: ${error.message}`] }));
-				if ("problems" in config) console.log(`\nTHE CONFIG OF ${repo.slug} IS BROKEN, so nothing new starts there:\n${config.problems.join("\n")}`);
-			}
+				if ("problems" in config) return `THE CONFIG OF ${repo.slug} IS BROKEN, so nothing new starts there:\n${config.problems.join("\n")}`;
+				try {
+					const text = untakenText(repo.slug, await forge.labelled(repo.slug, config.ok.label), journal, Date.now());
+					return text && `${text}${watching(home) ? ". The watch looks again within a minute; if it stays like this, see the issue or `watch.log`" : ""}`;
+				} catch (error) {
+					return `New issues of ${repo.slug} are not shown: ${error instanceof Error ? error.message : String(error)}`;
+				}
+			});
+			for (const text of await Promise.all(said)) if (text) console.log(`\n${text}`);
 		}
 		if (!watching(home)) console.log("\nNo watch is running: start it with `flywheel watch`.");
 		break;

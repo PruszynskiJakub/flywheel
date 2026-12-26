@@ -447,14 +447,29 @@ test.concurrent("an issue is taken only when an agent can start on it", async ()
 	writeFileSync(join(runsOf(it.home, "acme/home#2"), "1-builder", "go"), "");
 }, 60_000);
 
-test.concurrent("`flywheel status` says that a repo's config is broken", async () => {
+test.concurrent("`flywheel status` tells of issues not taken yet, of GitHub out of reach, and of a broken config", async () => {
 	const it = await start();
+	const gh = join(it.real.root, "gh");
+	const answers = (script: string): void => writeFileSync(gh, `#!/bin/sh\n${script}\n`, { mode: 0o755 });
+	const config = join(it.home, "config.yaml");
+	writeFileSync(config, readFileSync(config, "utf8").replace("bins: {", `bins: { gh: ${gh},`));
 	const status = async (): Promise<string> => new Response(Bun.spawn([process.execPath, join(import.meta.dir, "../../src/cli.ts"), "status"], { env: { ...process.env, FLYWHEEL_HOME: it.home }, stdout: "pipe" }).stdout).text();
+	const issue = (number: number, title: string) => ({ number, title, html_url: "u", state: "open", labels: [{ name: "flywheel" }] });
+	answers(`cat <<'E'\n${JSON.stringify([[issue(1, "Log in"), issue(2, "Log out"), { ...issue(3, "A PR"), pull_request: {} }]])}\nE`);
 	await it.pass();
-	expect(await status()).not.toContain("BROKEN");
-	await it.real.mateCommits("home", ".agents/flywheel.yaml", "chekcs: []\n");
-	await it.pass();
+	it.journal.append("acme/home#1", { type: "opened", story: "acme/home#1", home: "home", repos: [{ name: "home", access: "changes", after: [], ci: true }], limits: { retries: 2, continues: 3, reviewRounds: 5, sameFindingRounds: 3, ciMinutes: 60, silentMinutes: 10 }, at: Date.now() });
 	const text = await status();
-	expect(text).toContain("THE CONFIG OF acme/home IS BROKEN, so nothing new starts there:");
-	expect(text).toContain("chekcs");
+	expect(text).toContain("acme/home#2  Log out\n    labelled, not taken yet");
+	expect(text).not.toMatch(/Log in|A PR|BROKEN/);
+
+	answers("echo 'error connecting to api.github.com' >&2; exit 1");
+	const out = await status();
+	expect(out).toContain("New issues of acme/home are not shown: GitHub, ");
+	expect(out).toContain("acme/home#1");
+
+	await it.real.mateCommits("home", ".agents/flywheel.yaml", "chekcs: []\n");
+	await git(it.real.at("clone", "home"), "fetch", "--quiet", "origin");
+	const broken = await status();
+	expect(broken).toContain("THE CONFIG OF acme/home IS BROKEN, so nothing new starts there:");
+	expect(broken).toContain("chekcs");
 }, 60_000);
