@@ -281,7 +281,7 @@ test("a path through a symlink from outside is still the repo's", () => {
 
 test("neither role writes the records it is judged by", () => {
 	for (const c of [ctx, reviewer]) {
-		for (const file of ["end.json", "evidence.jsonl", "review.json", "run.json", "claude-settings.json", "started/process"]) {
+		for (const file of ["end.json", "evidence.jsonl", "review.json", "run.json", "claude-settings.json", "started/process", "skills/skills/x/SKILL.md"]) {
 			expect(guard(write(`${ctx.runDir}/${file}`), c)).toContain("record Flywheel keeps");
 			expect(guard(bash(`echo '{}' > $FLYWHEEL_RUN_DIR/${file}`), c)).toContain("record Flywheel keeps");
 		}

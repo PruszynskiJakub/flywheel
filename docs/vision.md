@@ -119,8 +119,8 @@ Only code pushes, comments, opens PRs and merges slices.
 
 ## Knowledge
 
-- **The prompt states outcomes, not tools.** Example: "before `finish`, write `pr.md` with Summary, Evidence, Merge Danger." It never names a skill.
-- **Know-how lives in skills** shipped in the Flywheel package. The agent finds them by their description.
+- **The prompt states outcomes, not tools.** Example: "before `finish`, write `pr.md` with Summary, Evidence, Merge Danger." It never says which skill to use.
+- **Know-how lives in the dev's skills**, in folders the machine config names. Every agent has all of them and chooses by their description ([record 14](adr/0014-agents-choose-from-the-devs-skills.md)).
 - **Code checks the outcome.** For example, `finish` refuses while `pr.md` is missing.
 - **Code names the situation** in the briefing (why this attempt). No graph picks instructions.
 
@@ -238,7 +238,7 @@ The prompt guides; code enforces. The agent gets a goal, what done means and how
 **Continue.** A builder on track but out of time finishes `continue`. Code starts a fresh builder from the branch and the handoff, without a review in between and without spending a retry, a few times per issue; past that the issue stops as too big for one PR.
 
 Rules:
-- The prompt states outcomes and never names skills.
+- The prompt states outcomes and ties no skill to a role or a step. The first message lists all there are.
 - The agent reads the issue itself, from GitHub, with the one GitHub command it may run (`gh issue view`). Everything else on GitHub stays code's.
 - Pass material by reference: name the file and what it holds. Do not paste it.
 - Code enforces a hard size cap. Too big means the run stops.
@@ -271,7 +271,7 @@ Follows limen's approach:
 - Global machine config lists the homes the dev serves. In one repo, the home is the repo.
 - `repo add` opens a setup PR in the home with the committed project config, members included. Members get nothing committed.
 - `doctor` checks the machine, the home, and each member: its clone, its forge login (`gh` or `glab`), and whether its forge can be reached (VPN).
-- Shared standards (skills, rules, spec template, loop skills) ship inside the Flywheel package. Updating Flywheel updates them.
+- Shared standards (rules, spec template) ship inside the Flywheel package. Updating Flywheel updates them.
 
 ## Interface
 

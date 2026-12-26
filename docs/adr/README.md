@@ -22,3 +22,4 @@ how it is built, and why not another way.
 | [11](0011-agents-that-cannot-work-are-unreachable.md) | Agents that cannot work are like a forge that cannot be reached | accepted |
 | [12](0012-going-on-takes-in-what-others-pushed.md) | Going on takes in what others pushed | accepted |
 | [13](0013-macos-keeps-agents-from-credentials.md) | macOS keeps agents from the dev's credentials | accepted |
+| [14](0014-agents-choose-from-the-devs-skills.md) | Every agent chooses from the dev's skills | proposed |

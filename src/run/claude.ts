@@ -22,13 +22,13 @@ export interface Launch {
 	readonly files: Readonly<Record<string, string>>;
 }
 
-/** Flywheel's own folder. It is a Claude Code plugin too, which is how its skills reach the agents. */
+/** Flywheel's own folder. */
 export const PACKAGE = resolve(import.meta.dir, "../..");
 
 export const shellQuote = (word: string): string => (/^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`);
 export const shellJoin = (argv: readonly string[]): string => argv.map(shellQuote).join(" ");
 
-export function claude(ctx: RunContext, executor: Executor, system: string, resumes: boolean): Launch {
+export function claude(ctx: RunContext, executor: Executor, system: string, resumes: boolean, plugin: string | null): Launch {
 	const settings = join(ctx.runDir, RUN.settings);
 	const onEvent = (event: string) => [{ matcher: "*", hooks: [{ type: "command", command: shellJoin([join(ctx.runDir, RUN.bin), "hook", event]) }] }];
 	// An agent that nobody watches gets no way into the dev's mail, chat or files: only the MCP servers
@@ -44,7 +44,7 @@ export function claude(ctx: RunContext, executor: Executor, system: string, resu
 			...["--append-system-prompt", system],
 			...["--settings", settings],
 			...["--permission-mode", "auto"],
-			...["--plugin-dir", PACKAGE],
+			...(plugin === null ? [] : ["--plugin-dir", plugin]),
 			...["--add-dir", ctx.dir, ctx.runDir],
 			...(executor.personal ? [] : ["--setting-sources", "project"]),
 			"--strict-mcp-config",
