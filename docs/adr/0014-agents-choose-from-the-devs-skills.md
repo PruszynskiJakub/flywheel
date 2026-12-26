@@ -16,6 +16,8 @@ and in the 40 runs of the leaflet-v4 experiment no agent loaded either. Nothing 
 - The first message lists them all with what each says of itself, read from the folder, and tells the agent to choose by
   its situation and again when that changes. It also says what holds when nobody is there to ask: take the way you would
   recommend; a yes that a skill waits for is a no; what is handed over stays as the system prompt says.
+- A run has no issue tracker and opens no PR. What a skill would put there, and its plans and worktrees, go into the
+  run's folder.
 - A skill marked `disable-model-invocation` is for people, and is left out.
 - Each run works with a copy in its folder, so an edit does not reach a run that is under way.
 

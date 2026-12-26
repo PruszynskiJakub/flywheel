@@ -93,6 +93,7 @@ function skillsOf({ ctx, skills }: BriefingInput): string[] {
 		`- Where a skill says to ask, show or wait for the user, take the way you would recommend, say so in ${ctx.role === "builder" ? "your summary" : "your review"}, and carry on.${ctx.role === "builder" ? " `$FLYWHEEL_BIN agent ask` stays for what your system prompt says to ask." : ""}`,
 		"- What a skill needs a yes for, you do not have a yes for.",
 		"- What you hand over, in which form and through which command, stays as your system prompt says. A skill may add to it.",
+		`- There is no issue tracker to write to, and no PR to open. What a skill would put there, and its notes, plans and worktrees, go under ${code("$FLYWHEEL_RUN_DIR")}, never into a repo.${ctx.role === "builder" ? " Your work counts once it is on the story's branch. Name in the handoff what the next run should read." : ""}`,
 	];
 }
 
