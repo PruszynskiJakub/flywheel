@@ -124,6 +124,8 @@ export function decide(story: Story, now: Millis): Decision {
 					return start(story, "reviewer", { why: "review" });
 				case "ready-fast":
 					return run.firstPass ? ship(story, end.revision, now) : start(story, "reviewer", { why: "review" });
+				case "sliced":
+					return start(story, "reviewer", { why: "review", slices: true });
 				case "continue": {
 					const used = counted(story).filter((r) => r.end?.how === "finished" && r.end.outcome === "continue").length;
 					if (used <= story.limits.continues) return start(story, "builder", { why: "continue" });
@@ -141,7 +143,9 @@ function afterReview(story: Story, review: Extract<Run["end"], { how: "reviewed"
 	const blocking = review.open.filter((finding) => finding.blocking);
 	const built = story.runs.findLast((run) => run.end?.how === "finished")?.end;
 	const sameWork = built?.how === "finished" && built.revision.content === review.revision.content;
-	if (blocking.length === 0 && sameWork) return ship(story, review.revision, now);
+	// What was reviewed is a plan, and no code yet.
+	const slices = built?.how === "finished" && built.outcome === "sliced" ? { slices: true as const } : {};
+	if (blocking.length === 0 && sameWork) return "slices" in slices ? start(story, "builder", { why: "slices" }) : ship(story, review.revision, now);
 
 	const rounds = counted(story).flatMap((run) => (run.end?.how === "reviewed" ? [run.end.open] : []));
 	const { sameFindingRounds, reviewRounds } = story.limits;
@@ -150,8 +154,8 @@ function afterReview(story: Story, review: Extract<Run["end"], { how: "reviewed"
 	if (stuck) return { stop: `finding ${stuck.id} is still open after ${plural(sameFindingRounds, "round")}` };
 	if (rounds.length >= reviewRounds) return { stop: `review did not converge in ${plural(rounds.length, "round")}` };
 
-	if (blocking.length === 0) return start(story, "reviewer", { why: "review" });
-	return start(story, "builder", { why: "findings", ids: blocking.map((f) => f.id) });
+	if (blocking.length === 0) return start(story, "reviewer", { why: "review", ...slices });
+	return start(story, "builder", { why: "findings", ids: blocking.map((f) => f.id), ...slices });
 }
 
 /** The work is cleared at this revision: get it onto the forges, then watch it land. */

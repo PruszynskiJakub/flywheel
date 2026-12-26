@@ -21,6 +21,8 @@ const firstLine = (text: string, max = 160): string => {
 	return line.length > max ? `${line.slice(0, max - 1)}…` : line;
 };
 
+const whyText = ({ cause }: Run): string => `${cause.why}${"slices" in cause && cause.slices ? " of the slices" : ""}`;
+
 function doing(story: Story, next: Decision, now: Millis): string {
 	const run = lastRun(story);
 	const pr = story.prs.get(story.home)?.url;
@@ -32,7 +34,7 @@ function doing(story: Story, next: Decision, now: Millis): string {
 	const { wait } = next;
 	switch (wait.for) {
 		case "run":
-			return `${run?.role ?? "agent"} at work for ${ago(now - (run?.startedAt ?? now))} (${wait.run}, ${run?.cause.why})`;
+			return `${run?.role ?? "agent"} at work for ${ago(now - (run?.startedAt ?? now))} (${wait.run}, ${run ? whyText(run) : ""})`;
 		case "answer":
 			return `WAITS FOR YOUR ANSWER on the issue: ${run?.end?.how === "asked" ? firstLine(run.end.question) : ""}`;
 		case "dev":
@@ -129,7 +131,7 @@ export function digest(log: string, last = 30): string[] {
 
 export function logsText(story: Story, now: Millis, dirOf: (run: Run) => string): string {
 	const out = [statusText([story], now), ""];
-	for (const run of story.runs) out.push(`${run.id}  ${run.cause.why}${run.retry ? ", retry" : ""}  ${ago((run.end?.at ?? now) - run.startedAt)}  ${ending(run.end)}`);
+	for (const run of story.runs) out.push(`${run.id}  ${whyText(run)}${run.retry ? ", retry" : ""}  ${ago((run.end?.at ?? now) - run.startedAt)}  ${ending(run.end)}`);
 	const run = lastRun(story);
 	const file = run && join(dirOf(run), RUN.log);
 	if (file && existsSync(file)) out.push("", `The last of ${run.id} (all of it: ${file})`, ...digest(readFileSync(file, "utf8")).map((line) => `  ${line}`));

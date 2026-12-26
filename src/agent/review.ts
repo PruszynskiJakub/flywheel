@@ -34,6 +34,8 @@ export interface Submission {
 /** One round as recorded: the submission, with ids for the new findings. */
 export interface Round {
 	readonly run: RunId;
+	/** It judged the slices, before anything was built. */
+	readonly ofSlices?: true;
 	readonly revision: Revision;
 	readonly statuses: readonly StatusUpdate[];
 	readonly findings: readonly (NewFinding & { readonly id: string })[];
@@ -89,7 +91,7 @@ function renderRound(rounds: readonly Round[], index: number, wishes: readonly W
 	const fresh = known.filter((wish) => !rounds.slice(0, index).some((earlier) => knew(earlier, wish)));
 	const before = openAfter(rounds.slice(0, index), known);
 	const blocked = openAfter(rounds.slice(0, index + 1), known).some((finding) => finding.blocking);
-	const out = [`## Round ${index + 1} — ${showHeads(round.revision)} — ${blocked ? "Request changes" : "Approve"}`, ""];
+	const out = [`## Round ${index + 1}${round.ofSlices ? " (the slices)" : ""} — ${showHeads(round.revision)} — ${blocked ? "Request changes" : "Approve"}`, ""];
 	if (fresh.length > 0) out.push("### What the dev asked for", "", ...fresh.map(({ id, text }) => `- **${id}**: ${flat(text)}`), "");
 	if (index > 0 || known.length > 0) {
 		out.push("### Earlier findings", "");
