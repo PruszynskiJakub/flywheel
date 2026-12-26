@@ -7,7 +7,7 @@ import { guard } from "../../src/agent/guard.ts";
 import { cwdFile, startsServer } from "../../src/agent/shell.ts";
 import { exec } from "../../src/exec.ts";
 import { pathOf, workspaces } from "../../src/git/workspace.ts";
-import { ENV_RUN_DIR, readContext, RUN, type RunContext } from "../../src/run/context.ts";
+import { ENV_RUN_DIR, readContext, RUN, type RunContext, slicesOf } from "../../src/run/context.ts";
 import { boxOf, boxTrouble, claudeTmpOf, commandEnv, execIn, seatbelt, withinBox, xcodeTools } from "../../src/run/sandbox.ts";
 import { commitAll, git, realRepos, write } from "../git/repos.ts";
 import { APPROVE, BUILD, runSim } from "./fixture.ts";
@@ -218,8 +218,8 @@ test("a run that names a commit nobody made counts as lost", async () => {
 	expect(sim.story.runs[0]?.end).toMatchObject({ how: "lost", why: expect.stringContaining("there is no such commit") });
 }, 60_000);
 
-test("a run that changed the rules and still says ready counts as lost", async () => {
-	const { sim } = await begun(`echo mine > AGENTS.md; commit rules; sha=$(git rev-parse HEAD); fw finish --outcome continue --summary s --next n; printf '{"how":"finished","outcome":"ready","summary":"s","revision":{"heads":{"home":"%s"},"content":"c"}}' $sha > "$FLYWHEEL_RUN_DIR/end.json"`);
+test.each(["ready", "sliced"])("a run that changed the rules and still says %s counts as lost", async (outcome) => {
+	const { sim } = await begun(`echo mine > AGENTS.md; commit rules; sha=$(git rev-parse HEAD); fw finish --outcome continue --summary s --next n; printf '{"how":"finished","outcome":"${outcome}","summary":"s","revision":{"heads":{"home":"%s"},"content":"c"}}' $sha > "$FLYWHEEL_RUN_DIR/end.json"`);
 	expect(sim.story.runs[0]?.end).toMatchObject({ how: "lost", why: expect.stringContaining("AGENTS.md") });
 }, 60_000);
 
@@ -272,3 +272,16 @@ test("a tool call becomes the command it stands for", async () => {
 	expect(await answer({ method: "notifications/initialized" }, "builder", async () => ({ code: 0, text: "" }))).toBeNull();
 	expect(await answer({ id: 2, method: "tools/call", params: { name: "ask", arguments: { question: "?" } } }, "builder", async (argv) => ({ code: 2, text: argv.join(" ") }))).toMatchObject({ result: { isError: true, content: [{ text: "ask --question=?" }] } });
 });
+
+test("slices are not read through a link", async () => {
+	const { ctx } = await begun("fw finish --outcome blocked --summary s --next n");
+	const at = join(ctx.repos[0]?.path as string, ctx.specDir, "slices");
+	mkdirSync(at, { recursive: true });
+	writeFileSync(join(at, "01.md"), "one\n");
+	expect(slicesOf(ctx)).toEqual(["01.md"]);
+	rmSync(at, { recursive: true });
+	const theirs = temp("fw-notes-");
+	writeFileSync(join(theirs, "private.md"), "x\n");
+	symlinkSync(theirs, at);
+	expect(slicesOf(ctx)).toEqual([]);
+}, 60_000);
