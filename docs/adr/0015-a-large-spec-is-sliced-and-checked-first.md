@@ -1,6 +1,6 @@
 # 15. A large spec is sliced, and the slices are checked, before it is built
 
-Status: proposed · 2026-12-26
+Status: accepted · 2026-12-26
 
 ## What we saw
 
@@ -23,6 +23,13 @@ up; more than 80 minutes were left. The story took three builders before its fir
   that the work.
 - Neither prompt names a skill ([record 14](0014-agents-choose-from-the-devs-skills.md)).
 - Agents are told every five minutes how much time is left, with a tool's result.
+
+## What it did
+
+The same spec from the same commit, on Opus 5.6 and Sonnet 5.6: one run cut it into six slices, a review found a gap in them,
+one run built them, and the code was approved in its first review. Four runs and 40 minutes of work, against five runs
+and 47 minutes for the build without slices, which had four blocking findings. That one was begun on Opus 5.5, so the
+difference is not slicing's alone. The builder did not give the slices to subagents: each stood on the one before, it said.
 
 ## Cost
 

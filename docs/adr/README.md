@@ -22,6 +22,6 @@ how it is built, and why not another way.
 | [11](0011-agents-that-cannot-work-are-unreachable.md) | Agents that cannot work are like a forge that cannot be reached | accepted |
 | [12](0012-going-on-takes-in-what-others-pushed.md) | Going on takes in what others pushed | accepted |
 | [13](0013-macos-keeps-agents-from-credentials.md) | macOS keeps agents from the dev's credentials | accepted |
-| [14](0014-agents-choose-from-the-devs-skills.md) | Every agent chooses from the dev's skills | proposed |
-| [15](0015-a-large-spec-is-sliced-and-checked-first.md) | A large spec is sliced, and the slices are checked, before it is built | proposed |
+| [14](0014-agents-choose-from-the-devs-skills.md) | Every agent chooses from the dev's skills | accepted |
+| [15](0015-a-large-spec-is-sliced-and-checked-first.md) | A large spec is sliced, and the slices are checked, before it is built | accepted |
 | [16](0016-commands-run-in-a-sandbox.md) | Every command of an agent runs in a sandbox | proposed |
