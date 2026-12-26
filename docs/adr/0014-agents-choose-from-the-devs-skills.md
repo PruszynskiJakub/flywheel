@@ -1,6 +1,6 @@
 # 14. Every agent chooses from the dev's skills
 
-Status: proposed · 2026-12-26
+Status: accepted · 2026-12-26
 
 ## What we saw
 
@@ -28,7 +28,8 @@ and in the 40 runs of the leaflet-v4 experiment no agent loaded either. Nothing 
   the four on Sonnet 5.6 loaded `code-review`, none of the four on Sonnet 5.5 did. On three real stories 12 of 13 runs loaded
   a skill; the one that did not was the reviewer on 5.5. The short names `opus` and `sonnet` move to another model without
   notice, so the machine config should give full names.
-- No builder has used `to-slices` or `implement-spec` yet. The one large story was started by a builder on 5.5.
+- Descriptions compete with the prompt. Builders loaded `to-slices` and `implement-spec` only once the prompt left room for
+  that way of working ([record 15](0015-a-large-spec-is-sliced-and-checked-first.md)).
 - Agents see skills they have no use for, a few lines each.
 - The skills are written for work with a person at hand. The first message bends them; it cannot make each one fit.
 - Two machines may work with different skills. What a run had is in its folder.
