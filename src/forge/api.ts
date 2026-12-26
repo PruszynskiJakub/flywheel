@@ -6,6 +6,8 @@ export interface Api {
 	<T>(method: "GET" | "POST" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<T>;
 	/** Every page of a list. */
 	all<T>(path: string): Promise<T[]>;
+	/** What is no JSON, such as a log. */
+	text(path: string): Promise<string>;
 }
 
 /** How gh says GitHub could not be asked, or did not accept who was asking. Anything else is a refusal. */
@@ -19,11 +21,15 @@ const UNREACHABLE = [
 ];
 
 const TIMEOUT = 60_000;
+const ESCAPES = "--allow-escape-sequences";
 
 /** Goes through `gh`, which knows how the dev is signed in. */
 export function githubApi(exec: Exec, bin = "gh"): Api {
 	async function call(path: string, args: readonly string[], stdin?: string): Promise<string> {
-		const result = await exec({ argv: [bin, "api", ...args], timeoutMs: TIMEOUT, ...(stdin === undefined ? {} : { stdin }) });
+		const ask = (...more: string[]) => exec({ argv: [bin, "api", ...more, ...args], timeoutMs: TIMEOUT, ...(stdin === undefined ? {} : { stdin }) });
+		let result = await ask();
+		// Newer ones ask for this flag when a log has colours, and older ones do not know it.
+		if (result.code !== 0 && result.stderr.includes(ESCAPES)) result = await ask(ESCAPES);
 		if (result.code === 0) return result.stdout;
 		const why = `GitHub, ${path}: ${reason(result)}`;
 		throw result.timedOut || UNREACHABLE.some((pattern) => pattern.test(result.stderr)) ? new Unreachable(why) : new Error(why);
@@ -37,6 +43,7 @@ export function githubApi(exec: Exec, bin = "gh"): Api {
 			const url = `${path}${path.includes("?") ? "&" : "?"}per_page=100`;
 			return (JSON.parse(await call(path, ["--paginate", "--slurp", url])) as T[][]).flat();
 		},
+		text: (path: string): Promise<string> => call(path, ["--method", "GET", path]),
 	});
 }
 

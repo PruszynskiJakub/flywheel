@@ -327,3 +327,11 @@ describe("hook", () => {
 		expect(decision(JSON.stringify(bash("ls")), { [ENV_RUN_DIR]: "/nowhere" })).toBe("deny");
 	});
 });
+
+test("neither role has a login printed", () => {
+	for (const c of [ctx, reviewer]) {
+		for (const command of ["security find-generic-password -s 'gh:github.com' -w", "/usr/bin/security dump-keychain", "printf 'host=github.com' | git credential fill", "git credential-osxkeychain get", "docker-credential-desktop list", "cat ~/.config/gh/hosts.yml"]) expect(guard(bash(command), c)).toContain("shows a login");
+		expect(guard({ tool_name: "Read", tool_input: { file_path: "/Users/a/.config/gh/hosts.yml" } }, c)).toContain("shows a login");
+		expect(guard(bash("security find-identity -v; git config credential.helper; grep -r security src"), c)).toBeNull();
+	}
+});

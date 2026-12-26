@@ -75,6 +75,11 @@ export const RUN = {
 	bin: "flywheel",
 	/** The repos' rule files as the base has them, `rules/<repo>/<path>`. */
 	rules: "rules",
+	/** Logs of the CI checks that failed, `ci/<repo>/<check>.log`. */
+	ci: "ci",
+	/** What macOS keeps the agent from. */
+	sandbox: "sandbox.sb",
+	npmrc: "npmrc",
 } as const;
 
 export const ENV_RUN_DIR = "FLYWHEEL_RUN_DIR";

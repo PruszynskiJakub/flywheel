@@ -1,7 +1,7 @@
 /** Issues and pull requests on GitHub. Every write looks first, so each is safe to repeat. */
 import type { Pr, RepoState, Sha } from "../kernel/fact.ts";
 import type { Api } from "./api.ts";
-import { type Asked, checked, fit, isMarked, type Proposal, type Pulls, type Slug, type Target, unmarked } from "./pulls.ts";
+import { type Asked, checked, type Failure, fit, isMarked, logOr, plainLog, type Proposal, type Pulls, type Slug, type Target, unmarked } from "./pulls.ts";
 
 export interface Comment {
 	readonly id: number;
@@ -47,11 +47,18 @@ export interface RawCheck {
 	readonly name: string;
 	readonly status: string;
 	readonly conclusion: string | null;
+	/** For GitHub Actions also the job's. */
+	readonly id?: number;
+	readonly details_url?: string | null;
+	readonly app?: { readonly slug?: string } | null;
+	readonly output?: { readonly title: string | null; readonly summary: string | null; readonly text?: string | null };
 }
 /** The older way to report CI, still used by some services. One per context, the latest. */
 export interface RawStatus {
 	readonly context: string;
 	readonly state: string;
+	readonly target_url?: string | null;
+	readonly description?: string | null;
 }
 
 interface Written {
@@ -105,6 +112,13 @@ export function ciOf(checks: readonly RawCheck[], statuses: readonly RawStatus[]
 	return { ci: all.some((check) => check.result === "success") ? "green" : "none", failing };
 }
 
+/** A job's log without the times, up to its error: what comes after is only GitHub tidying up. */
+export function jobLog(raw: string): string {
+	const lines = plainLog(raw).split("\n").map((line) => line.replace(/^\d{4}-\d\d-\d\dT[\d:.]+Z /, ""));
+	const error = lines.findLastIndex((line) => line.startsWith("##[error]"));
+	return (error < 0 ? lines : lines.slice(0, error + 1)).join("\n");
+}
+
 function mergeOf(pull: RawPull): "clean" | "conflict" | "behind" | "unknown" {
 	if (pull.mergeable === false || pull.mergeable_state === "dirty") return "conflict";
 	if (pull.mergeable === null || pull.mergeable === undefined) return "unknown";
@@ -128,6 +142,14 @@ export function github(api: Api) {
 		return raw
 			.map(({ id, body, author_association, user, html_url, created_at }) => ({ id, body: body ?? "", by: user?.login ?? "someone", url: html_url, at: Date.parse(created_at), trusted: ROLES.includes(author_association) && user?.type !== "Bot" }))
 			.sort((a, b) => a.id - b.id);
+	};
+
+	const ciAt = async (repo: Slug, sha: Sha): Promise<{ readonly checks: readonly RawCheck[]; readonly statuses: readonly RawStatus[] }> => {
+		const [runs, { statuses }] = await Promise.all([
+			api.all<{ check_runs: readonly RawCheck[] }>(`repos/${repo}/commits/${sha}/check-runs`),
+			api<{ statuses: readonly RawStatus[] }>("GET", `repos/${repo}/commits/${sha}/status?per_page=100`),
+		]);
+		return { checks: runs.flatMap((page) => page.check_runs), statuses };
 	};
 
 	return {
@@ -175,11 +197,25 @@ export function github(api: Api) {
 			if (pull.merged_at !== null) return { is: "merged" };
 			if (pull.state === "closed") return { is: "closed" };
 			const { sha } = pull.head;
-			const [runs, combined] = await Promise.all([
-				api.all<{ check_runs: readonly RawCheck[] }>(`repos/${repo}/commits/${sha}/check-runs`),
-				api<{ statuses: readonly RawStatus[] }>("GET", `repos/${repo}/commits/${sha}/status?per_page=100`),
+			const { checks, statuses } = await ciAt(repo, sha);
+			return { is: "open", head: sha, merge: mergeOf(pull), ...ciOf(checks, statuses) };
+		},
+
+		/** Only GitHub Actions keeps its logs here. Of the others there is what they say in the check itself. */
+		async failures(repo: Slug, number: number): Promise<Failure[]> {
+			const { head } = await api<RawPull>("GET", `repos/${repo}/pulls/${number}`);
+			const { checks, statuses } = await ciAt(repo, head.sha);
+			const said = (...texts: (string | null | undefined)[]): string => plainLog(texts.filter(Boolean).join("\n\n")) || "It left no text here.";
+			return Promise.all([
+				...checks
+					.filter(({ status, conclusion }) => status === "completed" && conclusion !== null && FAILED.has(conclusion))
+					.map(async ({ id, name, details_url, app, output }) => ({
+						name,
+						url: details_url ?? null,
+						log: app?.slug === "github-actions" ? await logOr(async () => jobLog(await api.text(`repos/${repo}/actions/jobs/${id}/logs`))) : said(output?.title, output?.summary, output?.text),
+					})),
+				...statuses.filter(({ state }) => FAILED.has(state)).map(({ context, target_url, description }) => ({ name: context, url: target_url ?? null, log: said(description) })),
 			]);
-			return { is: "open", head: sha, merge: mergeOf(pull), ...ciOf(runs.flatMap((page) => page.check_runs), combined.statuses) };
 		},
 
 		async propose(target: Target, { branch, base, title, body }: Proposal): Promise<Pr> {

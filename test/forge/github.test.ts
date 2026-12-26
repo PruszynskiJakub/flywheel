@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { ExecRequest } from "../../src/exec.ts";
 import { githubApi } from "../../src/forge/api.ts";
-import { askedIn, ciOf, github, type RawCheck } from "../../src/forge/github.ts";
+import { askedIn, ciOf, github, jobLog, type RawCheck } from "../../src/forge/github.ts";
 import { absoluteLinks, homeBody, lastRound, memberBody, splitTitle } from "../../src/forge/text.ts";
 import { Unreachable } from "../../src/kernel/tick.ts";
 import { FakeGitHub } from "./fake-github.ts";
@@ -137,4 +137,33 @@ describe("texts", () => {
 		expect(splitTitle("## Summary\ntext")).toEqual({ title: null, rest: "## Summary\ntext" });
 		expect(lastRound("# Review\n\n## Round 1 — a\n\nx\n\n## Round 2 — b\n\ny\n")).toBe("## Round 2 — b\n\ny");
 	});
+});
+
+test("why CI failed: a job's log, or what another service says of itself", async () => {
+	const fake = new FakeGitHub(() => "");
+	const said: string[] = [];
+	const api = githubApi(async (request) => {
+		const path = request.argv.at(-1) as string;
+		said.push(path);
+		const answer = (body: unknown) => ({ code: 0, stdout: JSON.stringify(body), stderr: "", timedOut: false });
+		if (path.endsWith("/pulls/3")) return answer({ head: { sha: "abc" } });
+		if (path.includes("/check-runs")) return answer([{ check_runs: [{ ...done("test", "failure"), id: 5, app: { slug: "github-actions" } }, { ...done("lint", "failure"), id: 6, app: { slug: "github-actions" } }, { ...done("Preview", "failure"), id: 7, app: { slug: "vercel" }, details_url: "https://v/7", output: { title: "Build failed", summary: null } }, done("ok", "success")] }]);
+		if (path.includes("/status?")) return answer({ statuses: [{ context: "jenkins", state: "failure", target_url: "https://j/1" }, { context: "old", state: "success" }] });
+		return fake.exec(request);
+	});
+	fake.logs = (job) => (job === "5" ? "it broke\n" : null);
+	expect(await github(api).failures("a/b", 3)).toEqual([
+		{ name: "test", url: null, log: "it broke\n" },
+		{ name: "lint", url: null, log: expect.stringContaining("The log could not be read: GitHub, repos/a/b/actions/jobs/6/logs: gh: Gone (HTTP 410)") },
+		{ name: "Preview", url: "https://v/7", log: "Build failed" },
+		{ name: "jenkins", url: "https://j/1", log: "It left no text here." },
+	]);
+	expect(said.filter((path) => path.includes("/jobs/7/"))).toEqual([]);
+});
+
+test("a log without times, colours, lines drawn over and GitHub's tidying up", () => {
+	const at = "2026-12-26T02:42:29.6469229Z ";
+	expect(jobLog(`\ufeff${at}one\r\n${at}10%\r${at}\x1b[32m100%\x1b[0m\n${at}##[error]exit 1\n${at}Post job cleanup.\n`)).toBe("one\n100%\n##[error]exit 1");
+	expect(jobLog(`${at}no error here\n`)).toBe("no error here\n");
+	expect(jobLog("x".repeat(1_200_000)).length).toBeLessThan(1_000_100);
 });

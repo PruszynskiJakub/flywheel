@@ -37,7 +37,8 @@ export function withoutSecrets(text: string, own: readonly string[] = []): strin
 	return out;
 }
 
-const NAMED = /(^|_)(TOKEN|SECRET|PASSWORD|PASSWD|API_?KEY|ACCESS_KEY|PRIVATE_KEY)$/i;
+/** How a variable that holds a secret is called. */
+export const NAMED = /(^|_)(TOKEN|SECRET|PASSWORD|PASSWD|API_?KEY|ACCESS_KEY|PRIVATE_KEY)$/i;
 /** Shorter ones turn up in ordinary text. */
 const LEAST = 16;
 

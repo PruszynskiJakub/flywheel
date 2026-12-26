@@ -7,6 +7,7 @@ import { type Home, loadMachine, loadRepo, machineFile, type Member, rolesOf } f
 import { isOver, latest } from "../intake/intake.ts";
 import type { Millis } from "../kernel/fact.ts";
 import { isTelling } from "../wall.ts";
+import { canHide } from "../run/credentials.ts";
 import { journalOf, locksSeenBy, pullsWith, watching } from "../watch.ts";
 
 export interface Check {
@@ -31,6 +32,12 @@ export async function doctor(home: string, exec: Exec): Promise<Check[]> {
 	out.push({ what: "watch", is: pid ? "ok" : "note", detail: pid ? `running (pid ${pid})` : "not running: start it with `flywheel watch`" });
 
 	out.push({ what: "notify", is: machine.notify ? "ok" : "note", detail: machine.notify ?? "not set, so nobody tells you when a story waits for you" });
+
+	out.push({
+		what: "credentials",
+		is: canHide() && machine.mayRead.length === 0 ? "ok" : "note",
+		detail: canHide() ? (machine.mayRead.length > 0 ? `agents may read ${machine.mayRead.join(", ")}` : "kept from agents by macOS") : "only macOS can keep files from agents: here they can read your logins",
+	});
 
 	const free = freePercent(home);
 	const full = diskText(free, machine.minFreePercent);

@@ -20,6 +20,14 @@ export interface Asked {
 	readonly text: string;
 }
 
+/** A CI check that failed. */
+export interface Failure {
+	readonly name: string;
+	readonly url: string | null;
+	/** What it printed, up to its error; or why that is not known. */
+	readonly log: string;
+}
+
 /** How a comment asks for a change. A review that requests changes needs no mark. */
 const MARK = /^\s*flywheel:[ \t]*/i;
 export const isMarked = (text: string): boolean => MARK.test(text);
@@ -35,6 +43,8 @@ export interface Proposal {
 /** Every write looks first, so each is safe to repeat. */
 export interface Pulls {
 	look(repo: Slug, number: number): Promise<RepoState>;
+	/** The checks that failed on the PR's head, with their logs. */
+	failures(repo: Slug, number: number): Promise<Failure[]>;
 	/** The branch's open PR gets this body; when there is none, a draft is opened. */
 	propose(target: Target, proposal: Proposal): Promise<Pr>;
 	/** Gives the PR its last body and takes it out of draft. */
@@ -51,6 +61,27 @@ export function checked({ slug, wall }: Target, text: string): void {
 	if (kinds.length > 0) throw new Error(`the PR text for ${slug} was not sent, because it holds ${kinds.join(" and ")}`);
 	const problems = wall ? textCrossings(text, wall) : [];
 	if (problems.length > 0) throw new Error(`the PR text for ${slug} was not sent, because it would give the home away: it ${problems.join(", ")}`);
+}
+
+const MAX_LOG = 1_000_000;
+
+/** A log as a person sees it: no colours, and of a line that was drawn over again only its last state. The end is what matters. */
+export function plainLog(text: string): string {
+	const plain = text
+		.replace(/\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07]*\x07/g, "")
+		.replace(/\r+\n/g, "\n")
+		.replace(/^.*\r/gm, "")
+		.replace(/[\x00-\x08\x0b-\x1f\ufeff]/g, "");
+	return plain.length <= MAX_LOG ? plain : `(the beginning is cut)\n${plain.slice(-MAX_LOG)}`;
+}
+
+/** One log that cannot be had takes nothing from the others. */
+export async function logOr(read: () => Promise<string>): Promise<string> {
+	try {
+		return await read();
+	} catch (error) {
+		return `The log could not be read: ${error instanceof Error ? error.message : String(error)}`;
+	}
 }
 
 export function fit(body: string, max: number, where: string): string {

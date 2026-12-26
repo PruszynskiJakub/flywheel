@@ -58,7 +58,8 @@ test.concurrent("question, answer, red CI, repair, conflict, repair, merge", asy
 *builder) echo bad > ci.txt; ${BUILD};;
 *) ${APPROVE};;
 esac`);
-	sim.github.checks = async (sha) => [{ name: "test", status: "completed", conclusion: (await git(sim.real.at("origin", "home"), "show", `${sha}:ci.txt`)) === "fixed" ? "success" : "failure" }];
+	sim.github.checks = async (sha) => [{ name: "test", status: "completed", conclusion: (await git(sim.real.at("origin", "home"), "show", `${sha}:ci.txt`)) === "fixed" ? "success" : "failure", id: 5, app: { slug: "github-actions" }, details_url: "https://ci/5" }];
+	sim.github.logs = () => `2026-01-02T03:04:05.123Z ci.txt is \x1b[31mbad\x1b[0m\n2026-01-02T03:04:06.123Z token ghp_${"a1B2c3D4e5F6".repeat(3)}\n2026-01-02T03:04:06.223Z ##[error]Process completed with exit code 1.\n2026-01-02T03:04:07.123Z Cleaning up\n`;
 	sim.github.person("Please make it nice");
 	await sim.to(sim.waitsFor("answer"));
 	sim.github.person("Blue, says a stranger", "NONE");
@@ -74,7 +75,9 @@ esac`);
 	expect(sim.pull.body).toContain("Closes #7");
 
 	await sim.to(sim.waitsFor("merge"));
-	expect(sim.read("4-builder", "stdin")).toContain("Failing checks on the home PR: test.");
+	expect(sim.read("4-builder", "stdin")).toContain("Failing checks on the home PR: test. What CI printed, each up to its error: `$FLYWHEEL_RUN_DIR/ci/home/test.log`.");
+	expect(sim.read("4-builder", "stdin")).toContain("Read the end of each CI log first");
+	expect(sim.read("4-builder", "ci/home/test.log")).toBe("test\nhttps://ci/5\n\nci.txt is bad\ntoken [a GitHub token, taken out]\n##[error]Process completed with exit code 1.\n");
 	expect(sim.pull.draft).toBe(false);
 	expect(sim.pull.body).toContain("CI is green");
 
@@ -82,6 +85,7 @@ esac`);
 	await sim.pass();
 	await sim.to(sim.waitsFor("merge"));
 	expect(sim.read("6-builder", "stdin")).toContain("these files are in conflict: `app.txt`");
+	expect(sim.has("6-builder", "ci")).toBe(false);
 
 	await sim.merge();
 	await sim.to(sim.over);

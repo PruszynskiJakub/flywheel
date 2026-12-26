@@ -9,6 +9,8 @@ export interface Executor {
 	readonly effort: "low" | "medium" | "high" | "xhigh" | "max";
 	/** Whether agents load the dev's own settings, skills, plugins and memory. Default false: the same run on every machine. */
 	readonly personal?: boolean;
+	/** Credentials that agents may read after all: paths, and `$NAME` for a variable. */
+	readonly mayRead?: readonly string[];
 	/** The program. Default `claude`. */
 	readonly bin?: string;
 }

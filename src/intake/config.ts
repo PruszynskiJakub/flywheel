@@ -27,6 +27,8 @@ export interface MachineConfig {
 	readonly minFreePercent: number;
 	/** Null: defined, but its harness cannot be used yet. */
 	readonly executors: Readonly<Record<string, Executor | null>>;
+	/** Credentials that agents may read after all. */
+	readonly mayRead: readonly string[];
 	readonly repos: readonly Home[];
 	readonly bins: { readonly claude: string; readonly gh: string; readonly glab: string; readonly git: string };
 }
@@ -37,10 +39,12 @@ export function parseMachine(text: string): Checked<MachineConfig> {
 	const yaml = parseYaml(text);
 	if ("problems" in yaml) return yaml;
 	const s = new Shape();
-	const raw = s.map(yaml.ok, "the config", ["cap", "pollSeconds", "retentionDays", "notify", "minFreePercent", "personal", "executors", "repos", "bins"], ["runner", "herdr", "briefingMaxBytes"]);
+	const raw = s.map(yaml.ok, "the config", ["cap", "pollSeconds", "retentionDays", "notify", "minFreePercent", "personal", "mayRead", "executors", "repos", "bins"], ["runner", "herdr", "briefingMaxBytes"]);
 	const bins = s.map(raw.bins, "bins", ["claude", "gh", "glab", "git"], ["pi"]);
 	const claude = s.text(bins.claude, "bins.claude", "claude");
 	const personal = s.flag(raw.personal, "personal", false);
+	const mayRead = s.texts(raw.mayRead, "mayRead");
+	for (const entry of mayRead) if (!/^([~/]|\$\w+$)/.test(entry)) s.problems.push(`mayRead: ${entry} must be a path that starts with ~ or /, or a variable such as $NAME`);
 	const executors: Record<string, Executor | null> = {};
 	for (const [name, value] of Object.entries(s.map(raw.executors, "executors", null))) {
 		const at = `executors.${name}`;
@@ -48,7 +52,7 @@ export function parseMachine(text: string): Checked<MachineConfig> {
 		const harness = s.oneOf(fields.harness, `${at}.harness`, ["claude", "pi"], "claude");
 		const model = s.text(fields.model, `${at}.model`);
 		const thinking = s.oneOf(fields.thinking, `${at}.thinking`, ["off", "low", "medium", "high", "xhigh", "max"], "medium");
-		executors[name] = harness === "claude" ? { harness, model, effort: thinking === "off" ? "low" : thinking, bin: claude, personal } : null;
+		executors[name] = harness === "claude" ? { harness, model, effort: thinking === "off" ? "low" : thinking, bin: claude, personal, mayRead } : null;
 	}
 	const list = Array.isArray(raw.repos) ? (raw.repos as unknown[]) : [];
 	if (raw.repos && !Array.isArray(raw.repos)) s.problems.push("repos must be a list");
@@ -68,6 +72,7 @@ export function parseMachine(text: string): Checked<MachineConfig> {
 		minFreePercent: s.count(raw.minFreePercent, "minFreePercent", 5, 0),
 		notify: raw.notify === undefined || raw.notify === null ? null : s.text(raw.notify, "notify"),
 		executors,
+		mayRead,
 		repos,
 		bins: { claude, gh: s.text(bins.gh, "bins.gh", "gh"), glab: s.text(bins.glab, "bins.glab", "glab"), git: s.text(bins.git, "bins.git", "git") },
 	});

@@ -74,6 +74,7 @@ Hooks and the finish gate enforce these, and their refusals explain themselves. 
 - No `--no-verify`: the repo's hooks must run.
 - Stay inside the story's repos. Start servers on the ports the first message gives, so parallel runs do not collide.
 - Do not edit the spec, the handoff, the review, the repo's agent rules or Flywheel's config. If one of them is wrong, say so with `friction` or `ask`. `finish` refuses work that changes them in any way, also through a script.
+- The dev's logins are not yours to read. `Operation not permitted` on a file such as `~/.npmrc` is meant: do not look for a way around it. When the work cannot be done without one, `ask`.
 - No secrets in commits, proof or texts: everything is searched for tokens. When a log shows one, record the log without it.
 
 ## Commands

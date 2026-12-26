@@ -29,6 +29,8 @@ export interface BriefingInput {
 	readonly theirs: Readonly<Record<RepoName, readonly string[]>>;
 	/** What people wrote since the last run in this role began. */
 	readonly remarks: readonly Remark[];
+	/** Logs of failed CI checks, as paths in the run's folder. */
+	readonly logs: readonly string[];
 	/** Rule files of the repos, as `<repo>/<path>`. Their text from the base is in the run's folder. */
 	readonly rules: readonly string[];
 	/** In which people merge the PRs of the repos other than the home. */
@@ -117,7 +119,8 @@ function situation(input: BriefingInput): string[] {
 			const base = ctx.repos.find((r) => r.name === repo)?.base;
 			const conflicts = merges[repo] ?? [];
 			out.push(`- ${code(`${repo}/`)}: code merged ${code(`origin/${base}`)} into the branch. ${conflicts.length === 0 ? "It merged cleanly and is committed." : `The merge is not committed; these files are in conflict: ${conflicts.map(code).join(", ")}.`}`);
-			if (failing.length > 0) out.push(`- Failing checks on the ${repo} PR: ${failing.join(", ")}.`);
+			const logs = input.logs.filter((path) => path.startsWith(`${RUN.ci}/${repo}/`));
+			if (failing.length > 0) out.push(`- Failing checks on the ${repo} PR: ${failing.join(", ")}.${logs.length > 0 ? ` What CI printed, each up to its error: ${logs.map((path) => code(`$FLYWHEEL_RUN_DIR/${path}`)).join(", ")}.` : ""}`);
 		}
 	}
 	if (cause.why === "pushed") {
@@ -238,7 +241,7 @@ function now(input: BriefingInput): string[] {
 				"",
 				conflicted
 					? "1. Resolve each conflict so that both sides keep working, and commit the merge. Regenerate generated files instead of merging them by hand."
-					: "1. Reproduce each failure on the merged result before you change anything, and fix its cause.",
+					: `1. ${input.logs.length > 0 ? "Read the end of each CI log first: it says what failed, and where. Then reproduce" : "Reproduce"} each failure on the merged result before you change anything, and fix its cause.${input.logs.length > 0 ? " If it does not fail here, the log is your evidence: CI is slower than this machine, and has other versions." : ""}`,
 				"2. Make the checks pass.",
 				"3. Prove again the stories the merge or your fix can affect. The other verdicts stand.",
 				"4. Keep `pr.md` true, and finish `ready`, saying what you resolved and how.",
