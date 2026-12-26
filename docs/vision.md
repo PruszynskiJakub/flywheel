@@ -82,8 +82,8 @@ Found in softnet (home `softnet-home` on GitHub, members `cezar` and `eurobankne
 
 ## Slices
 
-- Optional.
-- Local markdown files with frontmatter, kept in the spec folder. Slices have no GitHub issues.
+- Optional. The builder judges the size of the spec before it builds. When it has several parts that could be built and checked on their own, that run only slices, a reviewer checks the slices, and a fresh run builds from them ([record 15](adr/0015-a-large-spec-is-sliced-and-checked-first.md)). The author may also push slices with the spec.
+- Local markdown files in `slices/`, in the spec folder. Slices have no GitHub issues.
 - No slices means one piece of work: one branch, one PR.
 - If the work needs more than one run, the agent ends with `continue` and a fresh run carries on. If the spec is too big for one PR, the agent ends with `too-big`, and the author slices the spec.
 
@@ -103,11 +103,11 @@ Found in softnet (home `softnet-home` on GitHub, members `cezar` and `eurobankne
 
 - The agent asks when it is stuck.
 - A human always reviews and merges the PR.
-- There is no plan approval. The spec stands in for it.
+- No person approves a plan: the spec stands in for that. A reviewer agent checks the slices of a large one.
 
 ## Agent commands
 
-- `finish(outcome, summary, next)`: the only way for a builder to end a run. Outcomes: `ready`, `ready-fast`, `continue`, `blocked`, `too-big`, `nothing-to-do`. Code refuses it while the git tree is dirty and, for `ready` and `ready-fast`, while checks fail or evidence is missing.
+- `finish(outcome, summary, next)`: the only way for a builder to end a run. Outcomes: `ready`, `ready-fast`, `sliced`, `continue`, `blocked`, `too-big`, `nothing-to-do`. Code refuses it while the git tree is dirty and, for `ready` and `ready-fast`, while checks fail or evidence is missing.
 - `evidence(story, verdict, proof)`: records a verdict for one user story.
 - `ask(question)`: posts the question on the issue and pauses the run. The dev's reply resumes it.
 - `friction(note)`: records friction for the learning loop.

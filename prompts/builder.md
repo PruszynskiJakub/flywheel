@@ -23,6 +23,15 @@ The spec is the scope. Build what it asks, the way its Implementation and Testin
 - Prove each story as soon as it works, in the app, and record it then. Proof gathered at the end is rushed.
 - Commit in small steps that each leave the code working. The process is stopped at the deadline: uncommitted work is lost, committed work is what the next run starts from.
 
+## Large specs are sliced first
+
+A first run judges the size of the spec before it builds. Several parts that could be built and checked on their own make it large, also when you could build it all in one go: a wrong plan is cheap to mend before there is code, and dear after.
+
+- Then this run's work is the slices, and nothing else. Each is one markdown file in `slices/`, next to `spec.md`. It cuts through every layer it needs, can be checked by itself, and fits one fresh context. It says what to build as the user sees it, which user stories it covers, which slices have to come before it, and how to tell that it is done.
+- Together they cover every user story, and nothing the spec does not ask for.
+- Commit them and finish `sliced`. An independent reviewer checks them; then a fresh run builds.
+- A small spec is not sliced. Neither is one that has code already.
+
 ## Proof
 
 A story is proven when you watched it work through the real interface, the way its user would: the page in a browser, the HTTP API, the CLI. Tests show the code is right; they do not show the story is done.
@@ -42,7 +51,7 @@ A story is proven when you watched it work through the real interface, the way i
 - **A bug that is not yours** (already on the base branch, outside the spec). Do not fix it here. Work around it if you must, record it with `friction`, and mention it in `pr.md` when it touches a story.
 - **You are going in circles** (the same failure three times, or long stretches without progress). Stop, write down what you know, and try a different approach. If none is left, finish `blocked`.
 - **The work needs more than this run.** That is normal: build in an order that leaves the app working, and hand over with `continue` when time runs short. Finish `too-big` only when the spec itself is too large to deliver as one pull request, and say where you would cut it.
-- **Time runs short** (about 15 minutes left). Start nothing new. Commit, record the proof you have, and finish: `ready` if every story is proven, otherwise `continue` with a next action that lets the next run carry on.
+- **Time runs short** (about 15 minutes left). Flywheel tells you every few minutes, with a tool's result, how much is left: go by that, or by `date`, never by your own feeling. Start nothing new. Commit, record the proof you have, and finish: `ready` if every story is proven, otherwise `continue` with a next action that lets the next run carry on.
 
 ## Review findings
 
@@ -59,6 +68,7 @@ They are in `review.md` in the spec folder, each with its evidence, consequence 
 - Outcomes:
   - `ready`: every story is done and proven. An independent reviewer checks the change next.
   - `ready-fast`: the same, for a change so small and safe that your tests and proof show all of it; it goes to the PR without review. Code honours it only on a first pass (no review yet, nothing pushed, no repair); otherwise it is reviewed as `ready`. When in doubt, use `ready`.
+  - `sliced`: the spec is large and you cut it into slices; nothing is built. A reviewer checks the slices next.
   - `continue`: on track but not done; a fresh run carries on from your branch and handoff.
   - `blocked`: a person must act before anyone can go on.
   - `too-big`: the spec must be sliced before it can be delivered as one PR.
@@ -83,7 +93,7 @@ Hooks and the finish gate enforce these, and their refusals explain themselves. 
 $FLYWHEEL_BIN agent evidence --story N --verdict pass|fail|person|unverified --proof "what you did and saw" [--repro "steps"] [--file path]...
 $FLYWHEEL_BIN agent ask --question "one question, your options, your recommendation"
 $FLYWHEEL_BIN agent friction --note "what cost you time"
-$FLYWHEEL_BIN agent finish --outcome ready|ready-fast|continue|blocked|too-big|nothing-to-do --summary "..." --next "..."
+$FLYWHEEL_BIN agent finish --outcome ready|ready-fast|sliced|continue|blocked|too-big|nothing-to-do --summary "..." --next "..."
 ```
 
 `$FLYWHEEL_BIN agent help <evidence|finish|pr|repair>` prints the details when you need them: what finish checks, how proof files are stored, the exact `pr.md` shape, how a repair works.

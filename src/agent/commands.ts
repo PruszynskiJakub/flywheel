@@ -36,7 +36,7 @@ export const USAGE = `Usage: $FLYWHEEL_BIN agent <command> [flags]
   evidence --story N --verdict pass|fail|person|unverified --proof "what you did and saw"
            [--repro "steps"] [--file path]...                             (builder)
   ask      --question "..."                                               (builder; then stop)
-  finish   --outcome ready|ready-fast|continue|blocked|too-big|nothing-to-do
+  finish   --outcome ready|ready-fast|sliced|continue|blocked|too-big|nothing-to-do
            --summary "..." --next "..."                                   (builder; ends the run)
   review   < JSON on stdin                                                (reviewer; ends the run)
   friction --note "..."                                                   (both)
@@ -44,7 +44,7 @@ export const USAGE = `Usage: $FLYWHEEL_BIN agent <command> [flags]
 `;
 
 const VERDICTS: readonly string[] = ["pass", "fail", "person", "unverified"] satisfies Verdict[];
-const OUTCOMES: readonly string[] = ["ready", "ready-fast", "continue", "blocked", "too-big", "nothing-to-do"] satisfies Outcome[];
+const OUTCOMES: readonly string[] = ["ready", "ready-fast", "sliced", "continue", "blocked", "too-big", "nothing-to-do"] satisfies Outcome[];
 const IMAGE = /\.(png|jpe?g|gif|webp|svg)$/i;
 const VIDEO = /\.(mp4|mov|webm|mkv|avi|m4v)$/i;
 
@@ -180,7 +180,7 @@ async function carryOut(command: string, args: readonly string[], ctx: RunContex
 			await clean(said);
 			const parsed = parseSubmission(said, openAfter(earlier, ctx.wishes).map((f) => f.id), ctx.repos.map((r) => r.name));
 			if ("problems" in parsed) return refuse(command, parsed.problems, `Send one JSON object on stdin, shaped like this:\n${SHAPE}`);
-			const round = toRound(parsed.ok, earlier, ctx.run, await w.revision(ws));
+			const round = { ...toRound(parsed.ok, earlier, ctx.run, await w.revision(ws)), ...(ctx.ofSlices ? { ofSlices: true as const } : {}) };
 			const rounds = [...earlier, round];
 			const revision = await commitOwn("review.md", renderReview(rounds, ctx.wishes), `flywheel: review round ${rounds.length}`);
 			writeJson(join(ctx.runDir, RUN.review), round);

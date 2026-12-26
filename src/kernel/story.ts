@@ -70,6 +70,13 @@ export function diedEarly(story: Story): number {
 
 export const isSilent = (run: Run | undefined): boolean => run?.end?.how === "lost" && run.end.silent === true;
 
+/** The spec is cut into slices, and no builder has been started on them yet. */
+export function onlySliced(story: Story): boolean {
+	const at = story.runs.findLastIndex((run) => run.end?.how === "finished");
+	const end = story.runs[at]?.end;
+	return end?.how === "finished" && end.outcome === "sliced" && !story.runs.slice(at).some((run) => run.cause.why === "slices");
+}
+
 export const isMerged = (story: Story, repo: RepoName): boolean => story.seen.get(repo)?.state.is === "merged";
 
 /** The commit that Flywheel last pushed to a repo. */

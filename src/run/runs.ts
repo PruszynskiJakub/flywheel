@@ -166,6 +166,7 @@ export function runs({ home, assignment, w, now, self = [process.execPath, join(
 				stories: a.stories,
 				// This run is in the story already, as its last.
 				wishes: story.wishes.filter((wish) => wish.after < story.runs.length),
+				...(effect.cause.why === "review" && effect.cause.slices ? { ofSlices: true as const } : {}),
 				protected: [...BUILTIN_PROTECTED, ...a.protected],
 				sessionId: asked?.sessionId ?? crypto.randomUUID(),
 				startedAt,

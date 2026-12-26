@@ -176,7 +176,7 @@ export function world({ assignment, runs, w, forge, pullsAt, locks, own = async 
 			stories: a.stories,
 			book,
 			open: open.filter((finding) => !finding.blocking),
-			rounds: story.runs.filter((run) => run.end?.how === "reviewed").length,
+			rounds: story.runs.filter((run) => run.end?.how === "reviewed" && !(run.cause.why === "review" && run.cause.slices)).length,
 			first: (plan?.after ?? []).map((name) => siblingOf(story, name)),
 			ordered: a.order.length > 1,
 			ci: !needsCi ? "not needed" : waiting ? "waiting" : "green",

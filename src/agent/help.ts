@@ -15,9 +15,10 @@ $FLYWHEEL_BIN agent evidence --story N --verdict pass|fail|person|unverified --p
 `,
 	finish: `# finish
 
-$FLYWHEEL_BIN agent finish --outcome ready|ready-fast|continue|blocked|too-big|nothing-to-do --summary "..." --next "..."
+$FLYWHEEL_BIN agent finish --outcome ready|ready-fast|sliced|continue|blocked|too-big|nothing-to-do --summary "..." --next "..."
 
 - ready: every story is done and proven. ready-fast: the same, for a small change your tests and proof fully show; it skips review, and code honours it only on a first pass (no review yet, nothing pushed, no repair), otherwise it is reviewed. nothing-to-do: the spec is already true or nothing needs to change; the issue stops with your summary. continue: the work is on track but not done; a fresh builder run carries on from your branch and handoff (a few times per issue, then the issue stops as too big). blocked: a person must act before anyone can go on. too-big: the spec must be sliced before it can be built.
+- sliced: the spec has several parts, and you cut it into slices instead of building it. Needs at least two markdown files in slices/, next to spec.md, and no other change in any repo. A reviewer checks them, and a fresh run builds from them.
 - Every outcome needs a clean git tree. Flywheel writes and commits handoffs.md itself.
 - ready also needs: every repo check passes (the list is in the first message), every story has a verdict and none is a fail, every pass has a proof file, no protected file is changed, no commit holds a secret, and pr.md is committed with the shape \`$FLYWHEEL_BIN agent help pr\` prints.
 - --summary is what the reviewer and the next builder read first: what changed, what is proven, what is not, and any risk. --next is the one next action for whoever continues.

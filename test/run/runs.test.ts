@@ -70,6 +70,43 @@ esac`,
 	expect(sim.read("4-reviewer", "proof.json")).toContain("logged in");
 }, 60_000);
 
+test.concurrent("a large spec: slices first, checked before any code, then built from", async () => {
+	const finding = '{"axis":"spec","severity":"blocking","file":"home/.agents/specs/1-login/spec.md","line":null,"evidence":"e","consequence":"c","fix":"f"}';
+	const sim = await start(
+		ONE_REPO,
+		`log="$FLYWHEEL_RUN_DIR/refusal"; sliced() { fw finish --outcome sliced --summary "Large: two parts" --next "Check them"; }
+case $run in
+1-builder) sliced > $log; mkdir -p $spec/slices; echo one > $spec/slices/01-form.md; echo two > $spec/slices/02-check.md
+	echo early >> app.txt; commit slices; sliced >> $log; git checkout -q origin/main -- app.txt; commit back; sliced;;
+2-reviewer) echo '{"statuses":[],"findings":[${finding}],"unverified":[]}' | review;;
+3-builder) echo more >> $spec/slices/01-form.md; commit slices; sliced;;
+4-reviewer) echo '{"statuses":[{"id":"R1","status":"fixed"}],"findings":[],"unverified":[]}' | review;;
+5-builder) ${BUILD};;
+*) ${APPROVE};;
+esac`,
+	);
+	await sim.until(sim.over);
+	expect(sim.next).toEqual({ over: "merged" });
+	expect(sim.story.runs.map((run) => run.cause.why)).toEqual(["first", "review", "findings", "review", "slices", "review"]);
+	const refusal = sim.read("1-builder", "refusal");
+	expect(refusal).toContain("home/.agents/specs/1-login/slices/ holds no slice");
+	expect(refusal).toContain("home/ has work in it already: app.txt");
+
+	expect(sim.read("1-builder", "stdin")).toContain("judge its size");
+	expect(sim.read("2-reviewer", "stdin")).toContain("Review the slices, not code");
+	expect(sim.read("2-reviewer", "stdin")).not.toContain("proof.json");
+	expect(sim.read("3-builder", "stdin")).toContain("Mend the slices");
+	expect(sim.read("4-reviewer", "stdin")).toContain("Review the slices again");
+	expect(sim.read("5-builder", "stdin")).toContain("`home/.agents/specs/1-login/slices/` (`01-form.md`, `02-check.md`)");
+	expect(sim.read("5-builder", "stdin")).toContain("at most two at work at a time");
+	// The rounds before were about the slices, so this is the first look at the code: at all of it.
+	expect(sim.read("6-reviewer", "stdin")).toContain("Review the whole change on both axes");
+	expect(sim.read("6-reviewer", "stdin")).not.toContain("changed since the last round");
+	const review = await sim.real.show("home", "main", `${SPEC_DIR}/review.md`);
+	expect(review).toContain("## Round 2 (the slices) — ");
+	expect(review).toMatch(/## Round 3 — .* — Approve/);
+}, 60_000);
+
 test.concurrent("a hub: work in a member, with its own PR text", async () => {
 	const sim = await start(
 		HUB,
