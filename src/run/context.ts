@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Site, Workspace } from "../git/workspace.ts";
 import type { Box } from "./sandbox.ts";
@@ -123,7 +123,9 @@ export const specFile = (ctx: Pick<RunContext, "specDir">, name: string): string
 export const SLICES = "slices";
 export function slicesOf(ctx: RunContext): string[] {
 	const dir = join(homeOf(ctx).path, specFile(ctx, SLICES));
-	return existsSync(dir) ? readdirSync(dir).filter((name) => name.endsWith(".md")).sort() : [];
+	// A link could lead to a folder of the dev's.
+	const own = existsSync(dir) && realpathSync(dir) === join(realpathSync(homeOf(ctx).path), specFile(ctx, SLICES));
+	return own ? readdirSync(dir).filter((name) => name.endsWith(".md")).sort() : [];
 }
 /** Files in the home repo that only code writes. */
 export const ownFiles = (specDir: string): string[] => [join(specDir, "handoffs.md"), join(specDir, "review.md")];

@@ -153,7 +153,7 @@ export function runs({ home, assignment, w, now, self = [process.execPath, join(
 		const ws: Workspace = { dir, branch, sites: reposOf(story) };
 		for (const [name, sha] of Object.entries(end.revision.heads)) if (!(await w.has(ws, name, sha))) return { how: "lost", why: `it says that it handed over ${name} ${short(sha)}, and there is no such commit` };
 		const ctx = readJson<RunContext>(join(runDir, RUN.context));
-		const held = ctx && end.how === "finished" && ["ready", "ready-fast"].includes(end.outcome) ? await protectedProblems(ctx, w) : [];
+		const held = ctx && end.how === "finished" && ["ready", "ready-fast", "sliced"].includes(end.outcome) ? await protectedProblems(ctx, w) : [];
 		return held.length > 0 ? { how: "lost", why: held.join(" ") } : end;
 	}
 
