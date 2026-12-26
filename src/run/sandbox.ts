@@ -1,7 +1,7 @@
 /**
  * The box that an agent's commands run in. Claude Code itself stays outside, so no command can read its login. In the
  * box nothing is there or writable unless it is named here, and what a command starts is in the box as well: a script,
- * a test, a git hook. The rules for macOS follow those of Limen (MIT, Adam Gospodarczyk). See record 14.
+ * a test, a git hook. The rules for macOS follow those of Limen (MIT, Adam Gospodarczyk). See record 16.
  */
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";

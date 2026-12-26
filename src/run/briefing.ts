@@ -7,8 +7,8 @@ import { join } from "node:path";
 import { prFile } from "../agent/finish.ts";
 import { earlierRounds, type Finding, openAfter } from "../agent/review.ts";
 import type { Cause, Limits, RepoName, Role } from "../kernel/fact.ts";
-import { isMerged, pushedTo, type Run, type Story } from "../kernel/story.ts";
-import { type CheckRun, evidenceBook, homeOf, RUN, type RunContext, scratchOf, short, showHeads, specFile } from "./context.ts";
+import { isMerged, onlySliced, pushedTo, type Run, type Story } from "../kernel/story.ts";
+import { type CheckRun, evidenceBook, homeOf, RUN, type RunContext, scratchOf, short, showHeads, SLICES, slicesOf, specFile } from "./context.ts";
 
 /** A comment that asks for nothing by its form. */
 export interface Remark {
@@ -37,6 +37,8 @@ export interface BriefingInput {
 	readonly rules: readonly string[];
 	/** Whether the issue is in the run's folder. */
 	readonly issue: boolean;
+	/** What this run can choose from: what to call each by, and what it says of itself. */
+	readonly skills: readonly { readonly name: string; readonly about: string }[];
 	/** In which people merge the PRs of the repos other than the home. */
 	readonly order: readonly RepoName[];
 	readonly ports: { readonly from: number; readonly to: number };
@@ -63,7 +65,7 @@ const refs = (findings: readonly Finding[]): string => findings.map((f) => `${f.
 
 const isWish = ({ wishes }: RunContext, { id }: Finding): boolean => wishes.some((wish) => wish.id === id);
 
-function task({ ctx, rules, issue: hasIssue }: BriefingInput): string[] {
+function task({ ctx, rules, story, issue: hasIssue }: BriefingInput): string[] {
 	const { issue } = ctx;
 	return [
 		"# Task",
@@ -74,7 +76,28 @@ function task({ ctx, rules, issue: hasIssue }: BriefingInput): string[] {
 		"",
 		...(issue ? [`- The issue: ${issue.url}. ${hasIssue ? `It is in ${code(`$FLYWHEEL_RUN_DIR/${RUN.issue}`)} with its comments, as it is now.` : "GitHub could not be asked for it just now: the spec has the whole scope."}`] : ["- There is no GitHub issue for this one: the spec is all there is."]),
 		`- The spec, the whole scope: ${code(inHome(ctx, "spec.md"))} (${count(ctx.stories.length, "user story")})`,
+		...(slicesOf(ctx).length > 0 ? [`- ${ctx.ofSlices ? "The slices, which this review is about" : onlySliced(story) ? "The slices the spec is cut into" : "The slices the spec is built by"}: ${code(`${inHome(ctx, SLICES)}/`)} (${slicesOf(ctx).map((name) => code(name)).join(", ")}). They say how the work is cut; what is asked for is in the spec.`] : []),
 		...(rules.length > 0 ? [`- ${ctx.repos.length > 1 ? "Each repo's rules, for work in that repo" : "The repo's rules"}: ${rules.map((at) => code(`$FLYWHEEL_RUN_DIR/${RUN.rules}/${at}`)).join(", ")}, as they are on the base branch. Paths in them are relative to the repo. Where they disagree with your system prompt, the system prompt holds.`] : []),
+	];
+}
+
+/** All of them, as their folder has them: which one fits is for the agent to see. Agents who were only told that there are skills did not look. */
+function skillsOf({ ctx, skills }: BriefingInput): string[] {
+	if (skills.length === 0) return [];
+	return [
+		"# Skills",
+		"",
+		"The dev has written down how they want work done. When you come to work that one of these is about, load it with the Skill tool before you start on that work, not after. Choose by the situation you are in, and choose again when it changes. Leave out the ones that are about something else.",
+		"",
+		...skills.map(({ name, about }) => `- ${code(name)}: ${about}`),
+		"",
+		"They were written for work with a person at hand, and nobody is here:",
+		"",
+		`- Where a skill says to ask, show or wait for the user, take the way you would recommend, say so in ${ctx.role === "builder" ? "your summary" : "your review"}, and carry on.${ctx.role === "builder" ? " The `ask` tool stays for what your system prompt says to ask." : ""}`,
+		"- What a skill needs a yes for, you do not have a yes for.",
+		"- What you hand over, in which form and through which tool, stays as your system prompt says. A skill may add to it.",
+		`- There is no issue tracker to write to, and no PR to open. What a skill would put there, and its notes and plans, go under ${code("$FLYWHEEL_SCRATCH")}, never into a repo. Where it wants a git worktree, make a clone there instead.${ctx.role === "builder" ? " Your work counts once it is on the story's branch. Name in the handoff, by its full path, what the next run should read." : ""}`,
+		...(ctx.role === "builder" ? [`- Slices are the exception: they are part of the story. They go into ${code(`${inHome(ctx, SLICES)}/`)}, one markdown file each, and are committed.`] : []),
 	];
 }
 
@@ -90,9 +113,11 @@ function whyThisRun({ cause, story }: BriefingInput): string {
 		case "continue":
 			return `The last builder handed over unfinished work.${lost}`;
 		case "review":
-			return `The builder says the work is ready.${lost}`;
+			return `${cause.slices ? "The builder cut the spec into slices. Nothing is built yet" : "The builder says the work is ready"}.${lost}`;
+		case "slices":
+			return `The slices are reviewed and approved.${lost}`;
 		case "findings":
-			return `The review left ${cause.ids.join(", ")} open and blocking.${lost}`;
+			return `The review ${cause.slices ? "of the slices " : ""}left ${cause.ids.join(", ")} open and blocking.${lost}`;
 		case "repair":
 			return `The PR cannot merge as it is: ${cause.repairs.map((r) => `${r.repo}: ${r.blocker === "checks" ? "CI failed" : r.blocker}`).join("; ")}.${lost}`;
 		case "resumed":
@@ -112,6 +137,9 @@ function remarked(remarks: readonly Remark[]): string[] {
 	const flat = (text: string): string => (text.length > REMARK_MAX ? `${text.slice(0, REMARK_MAX)}… (cut)` : text).replace(/\n/g, "\n    ");
 	return ["- New comments that no run in your role has seen. They are not marked as requests, so they change nothing in the spec by themselves. Use what helps, and when one contradicts the spec, say so in what you hand over:", ...remarks.slice(-20).map(({ by, url, text }) => `  - ${by} (${url}): ${flat(text)}`)];
 }
+
+/** The last round on the same thing as this one: a review of slices says nothing of the code. */
+const lastRoundLike = (ctx: RunContext) => earlierRounds(ctx).findLast((round) => round.ofSlices === ctx.ofSlices);
 
 function situation(input: BriefingInput): string[] {
 	const { ctx, cause, merges, story } = input;
@@ -143,14 +171,14 @@ function situation(input: BriefingInput): string[] {
 	if (asked.length > 0) out.push("- The dev has seen the work and asks for this. It counts as part of the spec, and where the two disagree, this is newer:", ...asked.map((f) => `  - ${f.id}: ${f.evidence.replace(/\n/g, "\n    ")}`));
 	out.push(...remarked(input.remarks));
 	if (ctx.role === "reviewer") {
-		out.push("- The builder's full proof per story: `$FLYWHEEL_RUN_DIR/proof.json`");
+		if (!ctx.ofSlices) out.push("- The builder's full proof per story: `$FLYWHEEL_RUN_DIR/proof.json`");
 		if (input.passed.length > 0)
 			out.push(
 				"- Flywheel ran these checks itself when the builder finished, on this very code (only `handoffs.md` was added since), and they passed:",
 				...input.passed.map(({ repo, check, seconds, file }) => `  - ${ctx.repos.length > 1 ? `in ${code(`${repo}/`)}, ` : ""}${code(check)}: ${seconds} s, output in ${code(`$FLYWHEEL_RUN_DIR/${file}`)}`),
 				"  Read the output instead of running them all again: a second full run finds little, and slows down everything else on this machine. Run what you have a reason to doubt.",
 			);
-		const last = earlierRounds(ctx).at(-1);
+		const last = lastRoundLike(ctx);
 		for (const [repo, sha] of Object.entries(last?.revision.heads ?? {})) {
 			if (input.heads[repo] !== undefined && input.heads[repo] !== sha) out.push(`- ${code(`${repo}/`)} changed since the last round: ${code(`git -C ${repo} diff ${short(sha)} HEAD`)}`);
 		}
@@ -241,11 +269,13 @@ function now(input: BriefingInput): string[] {
 	const rounds = earlierRounds(ctx);
 	if (ctx.role === "reviewer") {
 		const open = openAfter(rounds, ctx.wishes);
-		const last = rounds.at(-1);
+		const last = lastRoundLike(ctx);
 		return [
 			...(open.length > 0 ? [`Give ${open.map((f) => f.id).join(", ")} a status on this commit.${open.some((f) => isWish(ctx, f)) ? " One that starts with D is what the dev asked for: it is `fixed` once you have seen that it is done." : ""}`] : []),
-			last
-				? `Review what changed since round ${rounds.length} (${showHeads(last.revision)}) and what it could break. Where that is a merge of the base, check that both sides still work. Check that \`pr.md\` still matches the code.`
+			ctx.ofSlices
+				? `${last ? "Review the slices again, with what changed since" : "Review the slices, not code: there is none yet. Your system prompt says what to look for"}${last ? ` ${showHeads(last.revision)}` : ""}.`
+				: last
+				? `Review what changed since round ${rounds.findIndex((round) => round.run === last.run) + 1} (${showHeads(last.revision)}) and what it could break. Where that is a merge of the base, check that both sides still work. Check that \`pr.md\` still matches the code.`
 				: "Review the whole change on both axes: every story against the spec and its proof, the repo's checks, the repo's rules. Check the riskiest stories yourself in the running app.",
 			"Submit once and stop.",
 		].map((step, i) => `${i + 1}. ${step}`);
@@ -266,7 +296,14 @@ function now(input: BriefingInput): string[] {
 				"If a conflict needs a product decision, ask instead of choosing.",
 			];
 		}
+		case "slices":
+			return [
+				"Build the spec from its slices, in the order their blocking edges allow. Prove each user story in the running app, write `pr.md` and finish.",
+				"",
+				"The slices were checked, and they are not law: when the code shows that one is cut wrong, change it and say so in your summary. If you give slices to subagents, have at most two at work at a time: other agents share this machine. An independent reviewer checks the whole after you.",
+			];
 		case "findings":
+			if (cause.slices) return ["Read the blocking findings in `review.md` first. Mend the slices, or, if you are sure a finding is wrong, leave them and say why in your summary. Build nothing yet. Commit and finish `sliced`."];
 			return ["Read the blocking findings in `review.md` first. Fix each one, or, if you are sure one is wrong, leave the code and say why in your summary. Non-blocking findings are your call.", "Then prove again the stories your fixes touch, keep `pr.md` true, and finish `ready`."];
 		case "pushed":
 			return [
@@ -275,20 +312,32 @@ function now(input: BriefingInput): string[] {
 				"3. Make the checks pass, prove again the stories their commits touch, and finish `ready`.",
 			];
 		case "wish":
+			if (onlySliced(input.story)) return ["Nothing is built yet, only cut into slices. Change the slices so that they cover what the dev asks for above, commit, and finish `sliced`. When you cannot tell what is meant, ask."];
 			return ["Do what the dev asks for above, and nothing else. When you cannot tell what is meant, or it cannot be done, ask.", "Then prove again the stories your changes touch, keep `pr.md` true, and finish `ready`."];
 		case "respec":
+			if (onlySliced(input.story)) return ["Read the spec again: it is not the one that was sliced. Nothing is built yet. Change the slices to match, or take them out and build when it has become small. Finish `sliced`, or `ready`."];
 			return ["Read the spec again: it is not the one that was built. Compare it with the code, build what is new or different, and take out what it no longer asks for. No proof given for the old spec counts, so prove every story again. Rewrite `pr.md` to match, and finish."];
 		case "first":
 			return input.story.runs.slice(0, -1).some((run) => !isEarly(run))
 				? ["Look at what the lost run left (`git status`, `git log`), keep what is good, build the rest of the spec, prove each story, write `pr.md` and finish."]
-				: [`Build the spec's ${count(ctx.stories.length, "user story")}, prove each one in the running app, write \`pr.md\` and finish. Nothing has been built yet.`];
+				: slicesOf(ctx).length > 0
+				? ["Nothing has been built yet. The dev has cut the spec into slices: build it from them, in the order their blocking edges allow. Prove each user story in the running app, write `pr.md` and finish."]
+				: [
+						`Nothing has been built yet. The spec has ${count(ctx.stories.length, "user story")}.`,
+						"",
+						"1. Read the spec and the code it touches, then judge its size: does it have several parts that could be built and checked on their own?",
+						`2. If it does, build nothing. Cut it into slices in ${code(`${inHome(ctx, SLICES)}/`)}, commit them and finish ${code("sliced")}. A reviewer checks them, and a fresh run builds from them.`,
+						"3. If it does not, build it, prove each story in the running app, write `pr.md` and finish.",
+						"",
+						"Either way, begin your summary with one line on how you judged the size, and why.",
+					];
 		default:
 			return ["Read the handoff first and start from its next action; do not redo what it proved. Build what is left of the spec, prove each story that has no believable verdict yet, keep `pr.md` true, and finish."];
 	}
 }
 
 export function firstMessage(input: BriefingInput): string {
-	const parts = [["# Role", "", ROLE[input.ctx.role]], task(input), situation(input), history(input), facts(input), ["# Now", "", ...now(input)]];
+	const parts = [["# Role", "", ROLE[input.ctx.role]], task(input), skillsOf(input), situation(input), history(input), facts(input), ["# Now", "", ...now(input)]];
 	const message = `${parts.filter((part) => part.length > 0).map((part) => part.join("\n")).join("\n\n")}\n`;
 	if (Buffer.byteLength(message) > MAX_BYTES) throw new Error(`the briefing is over ${MAX_BYTES} bytes`);
 	return message;

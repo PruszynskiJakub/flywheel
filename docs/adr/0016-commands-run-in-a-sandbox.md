@@ -1,4 +1,4 @@
-# 14. Every command of an agent runs in a sandbox
+# 16. Every command of an agent runs in a sandbox
 
 Status: proposed · 2026-12-26 · replaces most of [record 13](0013-macos-keeps-agents-from-credentials.md)
 
@@ -40,6 +40,7 @@ wrote there ran later with the dev's rights.
 - Commits that the watch has not taken over yet are lost when someone deletes the story's folder by hand.
 - A clone takes more disk and time than a worktree.
 - The dev's `pre-push` hooks do not run, so Git LFS does not upload new files.
+- `git worktree add` is refused, as it writes to `.git`. A skill that wants a worktree gets a clone in the scratch folder.
 - Tools that set git hooks up during install (husky, lefthook) are refused.
 - Docker's socket is not there unless `mayWrite` names it. Naming it gives the whole machine away.
 - Caches of package managers belong to a story, so the first install is slower.

@@ -46,6 +46,50 @@ describe("a story from issue to merge", () => {
 	});
 });
 
+describe("a large spec is sliced first", () => {
+	/** Slices, sent back once; then the work, sent back once. */
+	const slicing: Agent = (run, sim) => {
+		if (run.role === "builder") return finished(sim, ["1-builder", "3-builder"].includes(run.run) ? "sliced" : "ready");
+		return reviewed(sim, ["2-reviewer", "6-reviewer"].includes(run.run) ? [{ id: run.run, blocking: true }] : []);
+	};
+	test("the slices are reviewed, mended and approved before anything is built, and nothing is pushed until the work is approved too", async () => {
+		const sim = new Sim(ONE_REPO, slicing);
+		await sim.pass(20);
+		expect(next(sim)).toEqual({ over: "merged" });
+		expect(sim.story.runs.map((run) => run.cause)).toEqual([
+			{ why: "first" },
+			{ why: "review", slices: true },
+			{ why: "findings", ids: ["2-reviewer"], slices: true },
+			{ why: "review", slices: true },
+			{ why: "slices" },
+			{ why: "review" },
+			{ why: "findings", ids: ["6-reviewer"] },
+			{ why: "review" },
+		]);
+		expect(sim.changes.findIndex((change) => change.startsWith("push:"))).toBeGreaterThan(sim.changes.indexOf("run:8-reviewer"));
+	});
+
+	test("ready-fast does not skip the review of work that was sliced", async () => {
+		const sim = new Sim(ONE_REPO, (run, s) => (run.role === "builder" ? finished(s, run.run === "1-builder" ? "sliced" : "ready-fast") : reviewed(s)));
+		await sim.pass(12);
+		expect(runs(sim)).toEqual(["builder:first", "reviewer:review", "builder:slices", "reviewer:review"]);
+		expect(next(sim)).toEqual({ over: "merged" });
+	});
+
+	test("a builder that is lost while it builds from slices is replaced by one that builds from them", async () => {
+		const sim = new Sim(ONE_REPO, (run, s) => (run.run === "3-builder" ? { how: "lost", why: "it ran out of time" } : run.role === "builder" ? finished(s, run.run === "1-builder" ? "sliced" : "ready") : reviewed(s)));
+		await sim.pass(14);
+		expect(runs(sim)).toEqual(["builder:first", "reviewer:review", "builder:slices", "builder:slices", "reviewer:review"]);
+		expect(next(sim)).toEqual({ over: "merged" });
+	});
+
+	test("slices that are never right stop at the same limit as work", async () => {
+		const sim = new Sim(ONE_REPO, (run, s) => (run.role === "builder" ? finished(s, "sliced") : reviewed(s, [{ id: "R1", blocking: true }])));
+		await sim.pass(20);
+		expect(sim.story.stop?.reason).toBe("finding R1 is still open after 3 rounds");
+	});
+});
+
 describe("the watch dies at any write", () => {
 	// A crash can let the merge overtake freeing the worktree; release:story then frees it as well.
 	const settled = (sim: Sim) => sim.changes.filter((change) => !change.startsWith("release:workspace"));

@@ -11,6 +11,7 @@ import { protectedProblems } from "../agent/finish.ts";
 import { earlierRounds, type Finding, openAfter } from "../agent/review.ts";
 import { BUILTIN_PROTECTED, type CheckRun, ENV_RUN_DIR, type Evidence, evidenceBook, type IssueRef, ownFiles, readJson, RUN, type RunContext, type RunRepo, scratchOf, short, type UserStory, writeJson } from "./context.ts";
 import * as agent from "./process.ts";
+import { aboutSkill, packSkills } from "./skills.ts";
 import type { Failure } from "../forge/pulls.ts";
 import type { Wall } from "../wall.ts";
 
@@ -35,6 +36,8 @@ export interface Assignment {
 	/** Rule files to read, as `<repo>/<path>`. The ones any repo may have are found by themselves. */
 	readonly rules: readonly string[];
 	readonly executors: Readonly<Record<Role, Executor>>;
+	/** Folders of the skills that every agent chooses from. */
+	readonly skills: readonly string[];
 	readonly runMinutes: number;
 	readonly stallMinutes: number;
 	readonly ports: { readonly from: number; readonly to: number };
@@ -104,7 +107,8 @@ function boxFor(ctx: Omit<RunContext, "box">, { sandbox = "commands", personal =
 		repos: ctx.repos.map(({ name, path, writable }) => ({ path, files: writable, commits: writable && ctx.role === "builder", locked: name === ctx.home ? [".claude"] : [] })),
 		home: agentHome(ctx.dir),
 		tmp: tmpOf(scratch),
-		read: [ctx.dir, ctx.runDir, join(PACKAGE, "skills")],
+		// A handoff may name notes that an earlier run left in its scratch folder.
+		read: [ctx.dir, ctx.runDir, ...ctx.earlier.map((runDir) => scratchOf({ runDir }))],
 		write: [scratch],
 		mayRead: [...mayRead, ...(personal ? ["CLAUDE.md", "agents", "commands", "plugins", "rules", "skills"].map((name) => `~/.claude/${name}`) : [])],
 		mayWrite,
@@ -207,6 +211,7 @@ export function runs({ home, assignment, w, now, self = [process.execPath, join(
 				stories: a.stories,
 				// This run is in the story already, as its last.
 				wishes: story.wishes.filter((wish) => wish.after < story.runs.length),
+				...(effect.cause.why === "review" && effect.cause.slices ? { ofSlices: true as const } : {}),
 				protected: [...BUILTIN_PROTECTED, ...a.protected],
 				sessionId: asked?.sessionId ?? crypto.randomUUID(),
 				startedAt,
@@ -242,9 +247,10 @@ export function runs({ home, assignment, w, now, self = [process.execPath, join(
 					? answerMessage(before.end.question, before.answer ?? "", remarks)
 					: asked
 					? remindMessage(effect.role)
-					: firstMessage({ ctx, cause: effect.cause, story, heads, merges, theirs, remarks, logs: Object.keys(ci), passed: passed.map(({ run }) => run), rules: Object.keys(rules), issue: issue !== null, order: a.order, ports: a.ports });
+					: firstMessage({ ctx, cause: effect.cause, story, heads, merges, theirs, remarks, logs: Object.keys(ci), passed: passed.map(({ run }) => run), rules: Object.keys(rules), issue: issue !== null, skills: a.skills.map(aboutSkill), order: a.order, ports: a.ports });
 			const system = systemPrompt(effect.role);
-			const { argv, files } = claude(ctx, executor, system, asked !== null, { mcp, settings });
+			mkdirSync(runDir, { recursive: true });
+			const { argv, files } = claude(ctx, executor, system, asked !== null, { mcp, settings }, packSkills(runDir, a.skills));
 			// A sandbox cannot start another, so this one is only for commands that have none.
 			const hidden = ctx.box === null && canHide() ? hiddenFiles(executor.mayRead) : [];
 			// Without a file that npm may read, yarn stops at the one it may not.

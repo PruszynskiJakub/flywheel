@@ -106,6 +106,7 @@ export async function runSim(plans: readonly RepoPlan[], script: string, over: P
 		protected: [],
 		rules: [],
 		executors: { builder: executor, reviewer: executor },
+		skills: [],
 		runMinutes: 60,
 		stallMinutes: 20,
 		ports: { from: 3000, to: 3009 },

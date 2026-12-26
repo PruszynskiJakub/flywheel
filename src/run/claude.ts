@@ -27,7 +27,7 @@ export interface Launch {
 	readonly files: Readonly<Record<string, string>>;
 }
 
-/** Flywheel's own folder. It is a Claude Code plugin too, which is how its skills reach the agents. */
+/** Flywheel's own folder. */
 export const PACKAGE = resolve(import.meta.dir, "../..");
 
 export const shellQuote = (word: string): string => (/^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`);
@@ -43,7 +43,7 @@ export interface FromRepos {
 
 export const SERVER = "flywheel";
 
-export function claude(ctx: RunContext, executor: Executor, system: string, resumes: boolean, repos: FromRepos): Launch {
+export function claude(ctx: RunContext, executor: Executor, system: string, resumes: boolean, repos: FromRepos, plugin: string | null): Launch {
 	const settings = join(ctx.runDir, RUN.settings);
 	// With its arguments apart, a hook is not run through the shell, and so not in the sandbox.
 	const onEvent = (event: string) => [{ matcher: "*", hooks: [{ type: "command", command: join(ctx.runDir, RUN.bin), args: ["hook", event] }] }];
@@ -62,7 +62,7 @@ export function claude(ctx: RunContext, executor: Executor, system: string, resu
 			...["--append-system-prompt", system],
 			...["--settings", settings],
 			...["--permission-mode", "auto"],
-			...["--plugin-dir", PACKAGE],
+			...(plugin === null ? [] : ["--plugin-dir", plugin]),
 			...["--add-dir", ctx.dir, ctx.runDir],
 			...["--setting-sources", sources.join()],
 			// It would make a clone outside the sandbox.

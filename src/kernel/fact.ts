@@ -55,8 +55,11 @@ export interface Repair {
 export type Cause =
 	| { readonly why: "first" }
 	| { readonly why: "continue" }
-	| { readonly why: "review" }
-	| { readonly why: "findings"; readonly ids: readonly string[] }
+	/** `slices`: of the plan, before anything is built. */
+	| { readonly why: "review"; readonly slices?: true }
+	/** The slices are approved: build them. */
+	| { readonly why: "slices" }
+	| { readonly why: "findings"; readonly ids: readonly string[]; readonly slices?: true }
 	| { readonly why: "repair"; readonly repairs: readonly Repair[] }
 	| { readonly why: "resumed" }
 	/** The dev went on with another spec than the one that was built. */
@@ -72,7 +75,8 @@ export interface Finding {
 	readonly blocking: boolean;
 }
 
-export type Outcome = "ready" | "ready-fast" | "continue" | "blocked" | "too-big" | "nothing-to-do";
+/** `sliced`: nothing is built; the spec is cut into slices that wait for a review. */
+export type Outcome = "ready" | "ready-fast" | "sliced" | "continue" | "blocked" | "too-big" | "nothing-to-do";
 
 export type RunEnd =
 	| { readonly how: "finished"; readonly outcome: Outcome; readonly summary: string; readonly revision: Revision }

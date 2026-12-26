@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { type Member, originFor, parseMachine, parseRepo, rolesOf } from "../../src/intake/config.ts";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
+import { loadMachine, type Member, originFor, parseMachine, parseRepo, rolesOf } from "../../src/intake/config.ts";
 import type { Checked } from "../../src/intake/shape.ts";
 import { checkSpec, plansOf, storiesOf } from "../../src/intake/spec.ts";
 import { SPEC } from "./fixture.ts";
@@ -20,6 +23,27 @@ describe("the machine config", () => {
 		expect([of(""), of("personal: true\n")]).toEqual([false, true]);
 		expect(good(parseMachine("minFreePercent: 0")).minFreePercent).toBe(0);
 		expect([good(parseMachine("")).busyPercent, good(parseMachine("busyPercent: 100")).busyPercent]).toEqual([80, 100]);
+	});
+	test("skills come from folders, each one or many, and those for people are left out", () => {
+		expect(good(parseMachine("skills: [~/s/a, /s/b/]")).skills).toEqual([`${homedir()}/s/a`, "/s/b"]);
+		const dir = mkdtempSync(join(tmpdir(), "flywheel-config-"));
+		try {
+			for (const [name, more] of [["all/jobs", ""], ["all/manual", "disable-model-invocation: true\n"], ["all/review", ""], ["more/jobs", ""]] as const) {
+				mkdirSync(join(dir, name), { recursive: true });
+				writeFileSync(join(dir, name, "SKILL.md"), `---\nname: x\n${more}---\ntext\n`);
+			}
+			writeFileSync(join(dir, "all/README.md"), "not a skill");
+			const load = (...names: string[]) => {
+				writeFileSync(join(dir, "config.yaml"), `skills: [${names.map((name) => join(dir, name)).join(", ")}]`);
+				return loadMachine(dir);
+			};
+			const both = [join(dir, "all/jobs"), join(dir, "all/review")];
+			expect(good(load("all")).skills).toEqual(both);
+			expect(good(load("all", "all/jobs")).skills).toEqual(both);
+			expect(wrong(load("gone", "all", "more"))).toMatch(/no skill in .*gone[^]*two are called jobs/);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
 	});
 	test("a command that tells the dev", () => {
 		expect(good(parseMachine("notify: say \"$FLYWHEEL_TEXT\"")).notify).toBe('say "$FLYWHEEL_TEXT"');
