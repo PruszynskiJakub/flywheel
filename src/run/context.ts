@@ -77,6 +77,9 @@ export const RUN = {
 	rules: "rules",
 	/** Logs of the CI checks that failed, `ci/<repo>/<check>.log`. */
 	ci: "ci",
+	/** What the checks printed when `finish` ran them, and a list of them. Of a run that finished `ready`, all have passed. */
+	checks: "checks",
+	checkList: "checks.json",
 	/** What macOS keeps the agent from. */
 	sandbox: "sandbox.sb",
 	npmrc: "npmrc",
@@ -125,6 +128,15 @@ export function readContext(env: Readonly<Record<string, string | undefined>>): 
 	} catch {
 		return null;
 	}
+}
+
+/** A check that `finish` ran. */
+export interface CheckRun {
+	readonly repo: RepoName;
+	readonly check: string;
+	readonly seconds: number;
+	/** What it printed, in the run's folder. */
+	readonly file: string;
 }
 
 export type Verdict = "pass" | "fail" | "person" | "unverified";

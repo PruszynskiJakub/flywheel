@@ -1,6 +1,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { canHide } from "../../src/run/credentials.ts";
+import { passedChecks } from "../../src/run/runs.ts";
 import { HUB, ONE_REPO } from "../sim.ts";
 import { APPROVE, BUILD, git, type RunSim, runSim, SPEC_DIR } from "./fixture.ts";
 
@@ -50,6 +51,18 @@ esac`,
 	expect(review).toContain("— Approve");
 	expect(await sim.real.show("home", "main", `${SPEC_DIR}/handoffs.md`)).toContain("| 1. As a user I can log in. | pass | logged in |");
 
+	for (const run of ["2-reviewer", "4-reviewer"]) {
+		expect(sim.read(run, "stdin")).toMatch(/Flywheel ran these checks itself .*\n  - `test -s app.txt`: \d+ s, output in `\$FLYWHEEL_RUN_DIR\/checks\/home-1.log`/);
+		expect(sim.read(run, "checks/home-1.log")).toBe("$ test -s app.txt\n\n\n");
+	}
+	expect(sim.read("3-builder", "stdin")).not.toContain("Flywheel ran these checks");
+	const dirOf = (run: string): string => sim.runDir(run);
+	const built = { ...sim.story, runs: sim.story.runs.slice(0, 3) };
+	const { heads } = (built.runs[2]?.end as { revision: { heads: Record<string, string> } }).revision;
+	expect(passedChecks(built, heads, dirOf)).toHaveLength(1);
+	// Other code, or a builder that did not get to the end: nobody has seen it pass.
+	expect(passedChecks(built, { home: "other" }, dirOf)).toEqual([]);
+	expect(passedChecks({ ...built, runs: built.runs.map((run, i) => (i === 2 ? { ...run, end: { how: "lost", why: "x", at: 1 } } : run)) }, heads, dirOf)).toEqual([]);
 	expect(sim.read("3-builder", "stdin")).toContain("R1 (blocking, `home/app.txt:1`)");
 	expect(sim.read("4-reviewer", "stdin")).toContain("changed since the last round");
 	expect(sim.read("4-reviewer", "proof.json")).toContain("logged in");

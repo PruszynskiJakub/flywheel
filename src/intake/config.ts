@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import type { Git } from "../git/git.ts";
 import type { Limits, Role } from "../kernel/fact.ts";
+import { BUSY_PERCENT } from "../kernel/tick.ts";
 import type { Executor } from "../run/claude.ts";
 import { type Checked, parseYaml, Shape } from "./shape.ts";
 
@@ -25,6 +26,8 @@ export interface MachineConfig {
 	readonly notify: string | null;
 	/** Below this much free disk no new story is started. */
 	readonly minFreePercent: number;
+	/** Above this much of the processor in use, no agent is started. 100: never held back. */
+	readonly busyPercent: number;
 	/** Null: defined, but its harness cannot be used yet. */
 	readonly executors: Readonly<Record<string, Executor | null>>;
 	/** Credentials that agents may read after all. */
@@ -39,7 +42,7 @@ export function parseMachine(text: string): Checked<MachineConfig> {
 	const yaml = parseYaml(text);
 	if ("problems" in yaml) return yaml;
 	const s = new Shape();
-	const raw = s.map(yaml.ok, "the config", ["cap", "pollSeconds", "retentionDays", "notify", "minFreePercent", "personal", "mayRead", "executors", "repos", "bins"], ["runner", "herdr", "briefingMaxBytes"]);
+	const raw = s.map(yaml.ok, "the config", ["cap", "pollSeconds", "retentionDays", "notify", "minFreePercent", "busyPercent", "personal", "mayRead", "executors", "repos", "bins"], ["runner", "herdr", "briefingMaxBytes"]);
 	const bins = s.map(raw.bins, "bins", ["claude", "gh", "glab", "git"], ["pi"]);
 	const claude = s.text(bins.claude, "bins.claude", "claude");
 	const personal = s.flag(raw.personal, "personal", false);
@@ -70,6 +73,7 @@ export function parseMachine(text: string): Checked<MachineConfig> {
 		pollSeconds: s.count(raw.pollSeconds, "pollSeconds", 30),
 		retentionDays: s.count(raw.retentionDays, "retentionDays", 30),
 		minFreePercent: s.count(raw.minFreePercent, "minFreePercent", 5, 0),
+		busyPercent: s.count(raw.busyPercent, "busyPercent", BUSY_PERCENT),
 		notify: raw.notify === undefined || raw.notify === null ? null : s.text(raw.notify, "notify"),
 		executors,
 		mayRead,

@@ -40,7 +40,7 @@ the machine's cap: work under way goes first, then the oldest. Nothing is kept i
 | `src/exec.ts` | Running a command to its end | built |
 | `src/git/` | Workspaces, revisions, base merges, pushes | built |
 | `src/forge/` | Issues on GitHub over `gh`, PRs there or on a GitLab over `glab`, and the texts people read there | built |
-| `src/disk.ts` | How much room is left | built |
+| `src/disk.ts`, `src/load.ts` | How much room is left, and how busy the machine is | built |
 | `src/service.ts` | The launchd file that keeps the watch running | built |
 | `src/secrets.ts` | Tokens in what is about to leave the machine | built |
 | `src/notify.ts` | Telling the dev that something waits for them | built |
@@ -89,6 +89,9 @@ The dev's logins are kept from agents by macOS itself: the usual files (`~/.npmr
 profiles that hold a key, and variables with a name such as `*_TOKEN`. A project that needs one says so in the machine
 config, as `mayRead: ["~/.npmrc", $OPENAI_API_KEY]` ([record 13](adr/0013-macos-keeps-agents-from-credentials.md)).
 
+A reviewer gets the output of the checks that `finish` ran, when the code is still the same, and is asked not to run them
+all again. It is asked, not stopped. CI runs everything once more in any case.
+
 A run that repairs CI finds the log of each failed job in `ci/<repo>/`, up to its error and without secrets. When a
 log cannot be had, the file says why, and the run starts all the same.
 
@@ -124,6 +127,11 @@ The journal says what the dev has been told, so a restart repeats nothing. A com
 - **A config that cannot be read.** The watch goes on with the config as it was before, says so once, and starts
   nothing new on it. Only a watch that has just started has nothing to go back to; it waits until the config is fixed.
 - **A full disk.** Below `minFreePercent` (5) no new story starts. Work under way goes on, and requests are kept.
+- **A busy machine.** Before an agent starts, the watch looks at the processor for four seconds, and at the memory. Above
+  `busyPercent` (80), or with less than 10% of the memory free, none starts, whoever causes it. Agents start at least a
+  minute apart, so that each shows in the load first. After ten minutes in which none started or ended, one goes ahead.
+  `flywheel status` says when agents are held back. `busyPercent: 100` turns all of this off. Agents at work are not
+  slowed down: for that there is `cap`.
 - **A damaged journal.** Only its own story stands still, and `flywheel status` names the file. Nothing is guessed.
 - **Programs an agent left running** end with its run, also detached ones: they are known by `FLYWHEEL_RUN_DIR` in their
   environment, so nothing of the dev's is touched. macOS hides that for its own tools (`sleep`, `sh`), which are missed.

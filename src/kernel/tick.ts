@@ -41,6 +41,10 @@ export interface Deps {
 	readonly now: () => Millis;
 	/** Agent runs at once, over all stories. */
 	readonly cap: number;
+	/** Measured only when an agent is about to start. Without it, agents start whatever the machine is doing. */
+	readonly load?: () => Promise<Load>;
+	/** Above this much of the processor in use, no agent starts. */
+	readonly busyPercent?: number;
 	readonly log: (line: string) => void;
 }
 
@@ -57,6 +61,34 @@ export interface Outage {
 	readonly times: number;
 	/** An agent has been started since the last death, and may yet show that the trouble is over. */
 	readonly probing: boolean;
+}
+
+export interface Load {
+	/** Of the processor, in percent. */
+	readonly busy: number;
+	/** Of the memory, in percent. Null: not known. */
+	readonly freeMemory: number | null;
+}
+
+/** What an agent starts shows in the load only after a while. */
+const SETTLES = 60_000;
+/** The load may be the dev's own, and last all day. */
+const LONGEST_HOLD = 10 * 60_000;
+const LEAST_MEMORY = 10;
+export const BUSY_PERCENT = 80;
+
+/**
+ * Why the next agent is held back for now, though there is a place for it. `since`: from when on its story has wanted it.
+ * After ten minutes in which no agent started or ended one goes ahead all the same.
+ */
+export async function held(stories: readonly Story[], since: Millis, now: Millis, load: () => Promise<Load>, busyPercent = BUSY_PERCENT): Promise<{ readonly why: string; readonly load: Load | null } | null> {
+	if (busyPercent >= 100) return null;
+	const runs = stories.flatMap((story) => story.runs);
+	if (runs.some(({ end, startedAt }) => end === null && now - startedAt < SETTLES)) return { why: "another agent has only just started", load: null };
+	if (now - Math.max(since, ...runs.map(({ end, startedAt }) => end?.at ?? startedAt)) >= LONGEST_HOLD) return null;
+	const is = await load();
+	if (is.busy > busyPercent) return { why: "this machine is busy", load: is };
+	return is.freeMemory !== null && is.freeMemory < LEAST_MEMORY ? { why: "this machine is short of memory", load: is } : null;
 }
 
 /** Stories that have an agent, or will want one as soon as they are moved on. The others wait for people or a forge. */
@@ -155,6 +187,14 @@ export async function tick(deps: Deps): Promise<void> {
 	wanting.sort((a, b) => died(a) - died(b) || isNew(a) - isNew(b) || a.openedAt - b.openedAt || a.id.localeCompare(b.id));
 	for (const story of wanting.slice(0, Math.max(0, room))) {
 		try {
+			if (deps.load) {
+				const now = all.map((id) => fold(deps.journal.read(id)));
+				const hold = await held(now, deps.journal.read(story.id).at(-1)?.at ?? 0, deps.now(), deps.load, deps.busyPercent);
+				if (hold) {
+					deps.log(`no agent starts for now: ${hold.why}`);
+					break;
+				}
+			}
 			await advance(deps, story.id, true);
 		} catch (error) {
 			deps.log(`${story.id}: ${message(error)}`);

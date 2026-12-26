@@ -6,7 +6,7 @@ import { isOver, latest } from "../intake/intake.ts";
 import { decide, type Decision } from "../kernel/decide.ts";
 import type { Millis, RepoName, RunEnd } from "../kernel/fact.ts";
 import { lastRun, type Run, type Story } from "../kernel/story.ts";
-import { type Journal, outage } from "../kernel/tick.ts";
+import { type Journal, type Load, outage } from "../kernel/tick.ts";
 import { RUN } from "../run/context.ts";
 
 const MINUTE = 60_000;
@@ -28,7 +28,7 @@ function doing(story: Story, next: Decision, now: Millis): string {
 	const prs = (names: readonly RepoName[]): string => (names.length === 1 ? `  ${story.prs.get(names[0] as RepoName)?.url ?? ""}` : names.map((name) => `\n        ${name}  ${story.prs.get(name)?.url ?? ""}`).join(""));
 	if ("over" in next) return `${next.over}${pr ? `  ${pr}` : ""}`;
 	if ("stop" in next) return `stopping: ${firstLine(next.stop)}`;
-	if ("do" in next) return next.do.do !== "run" ? `about to ${next.do.do}` : story.pending ? `starting a ${next.do.role}` : `waiting for room to start a ${next.do.role}`;
+	if ("do" in next) return next.do.do !== "run" ? `about to ${next.do.do}` : story.pending ? `starting a ${next.do.role}` : `waiting to start a ${next.do.role}`;
 	const { wait } = next;
 	switch (wait.for) {
 		case "run":
@@ -57,6 +57,16 @@ export function outageText(stories: readonly Story[], now: Millis): string {
 	const next = trouble.probing ? "one is trying now" : now < trouble.until ? `one tries again in ${ago(trouble.until - now)}` : "one tries on the next pass";
 	return `AGENTS CANNOT WORK, so none is started; ${next}: ${firstLine(trouble.why)}`;
 }
+
+/** It would start an agent now if it could. */
+export const wantsAgent = (story: Story, now: Millis): boolean => {
+	const next = decide(story, now);
+	return "do" in next && next.do.do === "run" && !story.pending;
+};
+
+/** Why an agent waits though there is a place for it. */
+export const heldText = ({ why, load }: { readonly why: string; readonly load: Load | null }): string =>
+	`NO AGENT STARTS FOR NOW: ${why}${load ? ` (processor ${Math.round(load.busy)}% in use${load.freeMemory === null ? "" : `, ${load.freeMemory}% of the memory free`})` : ""}. After ten quiet minutes one starts all the same.`;
 
 /** The open stories, and the ones that ended in the last week. */
 export function statusText(stories: readonly Story[], now: Millis): string {

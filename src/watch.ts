@@ -14,7 +14,7 @@ import { inbox, intake, isOver, repoOfStory } from "./intake/intake.ts";
 import { issueLocks } from "./intake/lock.ts";
 import type { Millis, StoryId } from "./kernel/fact.ts";
 import { fold } from "./kernel/story.ts";
-import { type Journal, outage, readAll, tick, type World } from "./kernel/tick.ts";
+import { type Journal, outage, readAll, tick, type World, type Load } from "./kernel/tick.ts";
 import { type Assignment, folderOf, runs, runsOf } from "./run/runs.ts";
 import { type News, notify, waitsForDev } from "./notify.ts";
 import { ownSecrets } from "./secrets.ts";
@@ -87,12 +87,14 @@ export interface WatchDeps {
 	readonly self?: readonly string[];
 	/** How much of the disk is free, in percent. */
 	readonly free?: (dir: string) => number;
+	/** How busy the machine is. Without it, agents are never held back for that. */
+	readonly load?: () => Promise<Load>;
 }
 
 const DAY = 24 * 60 * 60_000;
 
 /** One pass. The configs are read each time, so a change needs no restart. */
-export function passes({ home, exec, now, log, self, free = freePercent }: WatchDeps): () => Promise<{ readonly pollSeconds: number }> {
+export function passes({ home, exec, now, log, self, free = freePercent, load }: WatchDeps): () => Promise<{ readonly pollSeconds: number }> {
 	mkdirSync(home, { recursive: true });
 	const journal = journalOf(home);
 	const told = new Set<string>();
@@ -161,7 +163,7 @@ export function passes({ home, exec, now, log, self, free = freePercent }: Watch
 					return real.perform(story, effect);
 				},
 			};
-			await tick({ journal, world: heard, now, cap: machine.cap, log: tell });
+			await tick({ journal, world: heard, now, cap: machine.cap, busyPercent: machine.busyPercent, ...(load ? { load } : {}), log: tell });
 			if (machine.notify !== null) await tellDev(machine.notify, tell);
 			for (const story of readAll(journal).stories) {
 				// The journal stays: it is small, and it is the only record of how the work went.

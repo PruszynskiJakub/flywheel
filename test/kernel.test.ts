@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { decide } from "../src/kernel/decide.ts";
 import { fold } from "../src/kernel/story.ts";
-import { outage, tick } from "../src/kernel/tick.ts";
+import { type Load, outage, tick } from "../src/kernel/tick.ts";
 import { type Agent, finished, goodAgent, HUB, MINUTE, ONE_REPO, reviewed, Sim } from "./sim.ts";
 
 const next = (sim: Sim) => decide(sim.story, sim.now);
@@ -522,6 +522,69 @@ test("the cap holds over all stories, and work under way goes first", async () =
 	}
 	expect(most).toBe(1);
 	expect(sims.map((s) => decide(s.story, now))).toEqual([{ over: "merged" }, { over: "merged" }, { over: "merged" }]);
+});
+
+describe("a busy machine", () => {
+	const idle: Load = { busy: 20, freeMemory: 70 };
+	/** Three new stories, looked at every half minute. `starts`: how many agents have been started by then. */
+	const machine = (load: () => Load, busyPercent?: number) => {
+		const sims = [1, 2, 3].map((n) => new Sim(ONE_REPO, goodAgent, `acme/home#${n}`));
+		const of = (id: string): Sim => sims.find((s) => s.id === id) as Sim;
+		for (const sim of sims) sim.busy = true;
+		const logs: string[] = [];
+		let asked = 0;
+		let now = sims[0]?.now ?? 0;
+		const deps = {
+			journal: { stories: () => sims.map((s) => s.id), read: (id: string) => of(id).journal.read(id), append: (id: string, f: never) => of(id).journal.append(id, f) },
+			world: { observe: (s: { id: string }) => of(s.id).observe(s as never), perform: (s: { id: string }, e: never) => of(s.id).perform(s as never, e) },
+			now: () => now,
+			cap: 6,
+			...(busyPercent === undefined ? {} : { busyPercent }),
+			load: async () => (asked++, load()),
+			log: (line: string) => void logs.push(line),
+		};
+		const starts = async (passes: number): Promise<number> => {
+			for (let i = 0; i < passes; i++) {
+				now += MINUTE / 2;
+				await tick(deps);
+			}
+			return sims.reduce((n, s) => n + s.story.runs.length, 0);
+		};
+		return { starts, logs, asked: () => asked };
+	};
+
+	test("agents start one after the other, so that each shows in the load first", async () => {
+		const all = machine(() => idle);
+		const seen = [];
+		for (let i = 0; i < 6; i++) seen.push(await all.starts(1));
+		expect(seen).toEqual([1, 1, 2, 2, 3, 3]);
+		expect(all.logs).toContain("no agent starts for now: another agent has only just started");
+		// Nobody wants to start any more, so nothing is measured.
+		const before = all.asked();
+		await all.starts(5);
+		expect(all.asked()).toBe(before);
+	});
+
+	test("none starts while it is busy or short of memory, and one does when that is over", async () => {
+		for (const [bad, why] of [[{ busy: 95, freeMemory: 70 }, "this machine is busy"], [{ busy: 20, freeMemory: 5 }, "this machine is short of memory"]] as const) {
+			let is: Load = bad;
+			const all = machine(() => is);
+			expect(await all.starts(10)).toBe(0);
+			expect(new Set(all.logs)).toEqual(new Set([`no agent starts for now: ${why}`]));
+			is = { busy: 80, freeMemory: null };
+			expect(await all.starts(1)).toBe(1);
+		}
+	});
+
+	test("one goes ahead after ten quiet minutes, and then the next after ten more; 100 holds nobody back", async () => {
+		const all = machine(() => ({ busy: 100, freeMemory: 70 }));
+		const seen = [];
+		for (let i = 0; i < 6; i++) seen.push(await all.starts(10));
+		expect(seen).toEqual([0, 1, 1, 2, 2, 3]);
+		const free = machine(() => ({ busy: 100, freeMemory: 1 }), 100);
+		expect(await free.starts(1)).toBe(3);
+		expect(free.asked()).toBe(0);
+	});
 });
 
 test("a journal must begin with opened", () => {

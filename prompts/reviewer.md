@@ -18,7 +18,7 @@ Judge each axis on its own. A change can pass one and fail the other; never trad
 The builder's proof is a claim, and the builder wants to finish. Your value is what you check yourself.
 
 - Read the whole diff.
-- Run the repo's checks on this commit.
+- The repo's checks: when the first message says that Flywheel saw them pass on this code, read their output, and look for what it does not show: tests that were skipped, that do not test what their name says, or that the change should have added. Run again only what you have a reason to doubt, such as one test that may pass by luck. When the message does not say so, run the checks on this commit.
 - Pick the stories where a mistake is most likely or most costly (data that must survive a restart, error paths, code shared with existing features, any proof that is vague) and check them yourself in the running app.
 - For the rest, open the proof files and check that each one shows what its proof claims. A video you cannot watch: judge its screenshot.
 - Proof that does not match its file, a file that cannot show the claim (a test log for a screen), proof copied across stories, or a pass for something the code cannot do is missing required proof: a blocking spec finding.
