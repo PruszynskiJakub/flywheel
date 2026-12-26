@@ -32,6 +32,8 @@ wrote there ran later with the dev's rights.
 
 - **macOS is not tried yet.** The rules for `sandbox-exec` are written and their text is tested; no agent has run under
   them. Browsers and Xcode are the likeliest to need more. This record stays proposed until one has.
+- Where Xcode is the chosen developer folder, its app can be read, as `git` and the compilers are in it. `/usr/bin/git` by
+  its full path takes seconds there: it may not write its cache, by which the dev's own `git` is found.
 - The network is open. An agent can still send away what it can read, and reach servers on this machine.
 - It is no wall against a hole in the kernel, in Claude Code or in the guard. For that, run Flywheel in a VM.
 - The guard looks at a path before Claude Code opens it. A program of the agent's that swaps a link in between could get a

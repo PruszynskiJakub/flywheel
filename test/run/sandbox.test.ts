@@ -8,7 +8,7 @@ import { cwdFile, startsServer } from "../../src/agent/shell.ts";
 import { exec } from "../../src/exec.ts";
 import { pathOf, workspaces } from "../../src/git/workspace.ts";
 import { ENV_RUN_DIR, readContext, RUN, type RunContext } from "../../src/run/context.ts";
-import { boxOf, boxTrouble, claudeTmpOf, commandEnv, execIn, seatbelt, withinBox } from "../../src/run/sandbox.ts";
+import { boxOf, boxTrouble, claudeTmpOf, commandEnv, execIn, seatbelt, withinBox, xcodeTools } from "../../src/run/sandbox.ts";
 import { commitAll, git, realRepos, write } from "../git/repos.ts";
 import { APPROVE, BUILD, runSim } from "./fixture.ts";
 import { ONE_REPO } from "../sim.ts";
@@ -98,6 +98,15 @@ describe.if(boxes)("in the box", () => {
 		expect(readdirSync(outside)).toEqual(["secret"]);
 		rmSync(join(repo, "link"));
 	});
+
+	test.if(xcodeTools() !== null)("git and the compiler are Xcode's own, which nobody can change", async () => {
+		const xcode = xcodeTools() as string;
+		expect(await run("command -v git")).toBe(join(xcode, "usr/bin/git"));
+		expect(await run("echo '#include <stdio.h>\nint main(){puts(\"built\");}' > ~/m.c && cc ~/m.c -o ~/m && ~/m")).toBe("built");
+		expect(await run(`touch ${xcode}/x`)).toBe("refused");
+		// The dev's own git is found by what is cached here.
+		expect(await run('touch "$(getconf DARWIN_USER_TEMP_DIR)/xcrun_db-x"')).toBe("refused");
+	}, 30_000);
 
 	test("a reviewer changes no commit", async () => {
 		expect(await run("git status > /dev/null && git log --format=%s", false)).toBe("one");

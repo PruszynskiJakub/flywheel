@@ -76,6 +76,25 @@ function toolsOf(path: string, home: string): string[] {
 	return [...new Set([...named, ...onPath, dirname(process.execPath)])].filter(existsSync);
 }
 
+/** Where Xcode keeps its tools, when it is what `/usr/bin/git`, `cc` and the like stand for on this Mac. The Command Line Tools are open to all as it is. */
+export function xcodeTools(chosen = process.env.DEVELOPER_DIR): string | null {
+	if (!MAC) return null;
+	const dir = realish(chosen || "/var/db/xcode_select_link");
+	return /\.app\/Contents\/Developer$/.test(dir) && existsSync(dir) ? dir : null;
+}
+/** Its tools load parts from all over the app, and do not start before they see that its license was accepted. */
+const xcodeFiles = (tools: string | null): string[] => (tools === null ? [] : [dirname(tools), "/Library/Preferences/com.apple.dt.Xcode.plist"]);
+
+/**
+ * What is in /usr/bin only looks for the real tool. That takes seconds without its cache, which is in the dev's own
+ * folder for temporary files and says which program the dev's `git` is, so no command may write it. Hence the real
+ * ones go before it. A compiler that is called by itself has to be told where the headers are.
+ */
+function withXcode(tools: string, path: string, sdk = join(tools, "Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk")): Record<string, string> {
+	const real = [join(tools, "usr/bin"), join(tools, "Toolchains/XcodeDefault.xctoolchain/usr/bin")];
+	return { PATH: path.split(delimiter).flatMap((dir) => (dir === "/usr/bin" ? [...real, dir] : [dir])).join(delimiter), SDKROOT: sdk };
+}
+
 export interface BoxRequest {
 	readonly repos: readonly BoxRepo[];
 	readonly home: string;
@@ -88,7 +107,7 @@ export interface BoxRequest {
 }
 
 export function boxOf({ repos, home, tmp, read = [], write = [], mayRead = [], mayWrite = [] }: BoxRequest, theirs = homedir(), path = process.env.PATH ?? ""): Box {
-	return { repos, home, tmp, variables: mayRead.filter((entry) => entry.startsWith("$")).map((entry) => entry.slice(1)), read: [...new Set([...toolsOf(path, theirs), ...read, ...pathsIn(mayRead, theirs)])], write: [...write, ...pathsIn(mayWrite, theirs)] };
+	return { repos, home, tmp, variables: mayRead.filter((entry) => entry.startsWith("$")).map((entry) => entry.slice(1)), read: [...new Set([...toolsOf(path, theirs), ...xcodeFiles(xcodeTools()), ...read, ...pathsIn(mayRead, theirs)])], write: [...write, ...pathsIn(mayWrite, theirs)] };
 }
 
 /** Makes the folders of a box. What the dev shares from their home is found in the box's home under the same name. */
@@ -129,8 +148,10 @@ export function commandEnv(box: Box, from: Readonly<Record<string, string | unde
 	const env: Record<string, string> = {};
 	for (const [name, value] of Object.entries(from)) if (value !== undefined && (box.variables.includes(name) || (!NAMED.test(name) && !DROPPED.test(name)))) env[name] = value;
 	const tmp = MAC ? box.tmp : "/tmp";
+	const xcode = xcodeTools(from.DEVELOPER_DIR);
 	return {
 		...env,
+		...(xcode && env.PATH ? withXcode(xcode, env.PATH, env.SDKROOT) : {}),
 		HOME: box.home,
 		TMPDIR: tmp,
 		TMP: tmp,
