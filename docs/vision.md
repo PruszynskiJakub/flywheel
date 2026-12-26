@@ -90,7 +90,7 @@ Found in a client project: a home on GitHub, two members on the client's own Git
 ## Branches and worktrees
 
 - The story gets one branch, `<issue-id>-<slug>`, with the same name in the home and in every member it changes. Each is cut from that repo's main.
-- The story gets one folder, `.agents/worktrees/<issue-id>-<slug>/`, with one worktree per repo: `home/` and one per changed member. In one repo the folder holds a single worktree.
+- The story gets one folder, `.agents/worktrees/<issue-id>-<slug>/`, with one clone per repo: `home/` and one per changed member. In one repo the folder holds a single clone.
 - The agent works from the story folder. It reads the spec and Flywheel's files in `home/` by path, and references from their clones. Nothing is copied into a member.
 - Each slice gets a worktree and a branch cut from the story branch of its member.
 - A finished slice is merged into the story branch by code.
@@ -193,8 +193,8 @@ Taken from norn and limen:
 
 ## Guardrails
 
-- Hooks first. The isolation layer is designed so an OS sandbox can replace it later.
-- The agent gets no GitHub token in its environment, and the hook denies every `gh` command except reading an issue of its own repo (`gh issue view`). The machine's `gh` login still exists, so with hooks only this is a rule, not something enforced.
+- An OS sandbox holds every command of an agent; hooks hold its file tools and explain ([record 14](adr/0014-commands-run-in-a-sandbox.md), proposed).
+- The agent gets no GitHub token in its environment, and the machine's `gh` login is not in the sandbox.
 - The dev's other logins (files, and keys in the environment) are kept from the agent by macOS. The machine config can allow some.
 - Hooks block writes to protected files: Flywheel config, `AGENTS.md`, `CLAUDE.md`, `.claude/`, skills, and the spec's `spec.md`, `handoffs.md` and `review.md`. They also block `git push` and `--no-verify`.
 - Limits: time per run, 20 minutes without a tool starting or finishing, retries, `continue`s, review rounds and the CI wait. No cost limit.
@@ -239,7 +239,7 @@ The prompt guides; code enforces. The agent gets a goal, what done means and how
 
 Rules:
 - The prompt states outcomes and never names skills.
-- The agent reads the issue itself, from GitHub, with the one GitHub command it may run (`gh issue view`). Everything else on GitHub stays code's.
+- The agent gets the issue and its comments as a file. GitHub stays code's.
 - Pass material by reference: name the file and what it holds. Do not paste it.
 - Code enforces a hard size cap. Too big means the run stops.
 - Each attempt gets a fresh session. A session is resumed only after an answer.
