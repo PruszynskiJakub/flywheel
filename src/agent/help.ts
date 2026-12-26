@@ -5,22 +5,23 @@ import { SHAPE } from "./review.ts";
 const topics = (): Readonly<Record<string, string>> => ({
 	evidence: `# evidence
 
-$FLYWHEEL_BIN agent evidence --story N --verdict pass|fail|person|unverified --proof "what you did and saw" [--repro "steps"] [--file path]...
+evidence: story, verdict pass|fail|person|unverified, proof, repro (for a fail), file (a list of paths)
 
 - One verdict per story (N is the story's number in the spec). Recording a story again replaces its earlier verdict. Verdicts are kept per issue, across runs.
-- --proof: what you did and what you saw. Its first line is the short check shown in the handoff table, so make that line the summary.
-- --repro: the exact steps; required before finish for every fail.
-- --file: repeatable; every pass and fail needs at least one. Pick what shows the claim: a screenshot of the screen, the saved request and response of an API, a command's output or log. A video needs a screenshot with it: the reviewer cannot watch video.
-- Each file is copied into the spec folder's evidence/ as <first 12 hex of its sha256>.<ext>; the same file is one copy for every story that uses it. The command prints the path: commit that file, and link that path from pr.md.
+- proof: what you did and what you saw. Its first line is the short check shown in the handoff table, so make that line the summary.
+- repro: the exact steps; required before finish for every fail.
+- file: every pass and fail needs at least one. Pick what shows the claim: a screenshot of the screen, the saved request and response of an API, a command's output or log. A video needs a screenshot with it: the reviewer cannot watch video.
+- Each file is copied into the spec folder's evidence/ as <first 12 hex of its sha256>.<ext>; the same file is one copy for every story that uses it. The tool tells the path: commit that file, and link that path from pr.md.
 `,
 	finish: `# finish
 
-$FLYWHEEL_BIN agent finish --outcome ready|ready-fast|continue|blocked|too-big|nothing-to-do --summary "..." --next "..."
+finish: outcome ready|ready-fast|continue|blocked|too-big|nothing-to-do, summary, next
 
 - ready: every story is done and proven. ready-fast: the same, for a small change your tests and proof fully show; it skips review, and code honours it only on a first pass (no review yet, nothing pushed, no repair), otherwise it is reviewed. nothing-to-do: the spec is already true or nothing needs to change; the issue stops with your summary. continue: the work is on track but not done; a fresh builder run carries on from your branch and handoff (a few times per issue, then the issue stops as too big). blocked: a person must act before anyone can go on. too-big: the spec must be sliced before it can be built.
+- The checks run in the same sandbox as your commands.
 - Every outcome needs a clean git tree. Flywheel writes and commits handoffs.md itself.
-- ready also needs: every repo check passes (the list is in the first message), every story has a verdict and none is a fail, every pass has a proof file, no protected file is changed, no commit holds a secret, and pr.md is committed with the shape \`$FLYWHEEL_BIN agent help pr\` prints.
-- --summary is what the reviewer and the next builder read first: what changed, what is proven, what is not, and any risk. --next is the one next action for whoever continues.
+- ready also needs: every repo check passes (the list is in the first message), every story has a verdict and none is a fail, every pass has a proof file, no protected file is changed, no commit holds a secret, and pr.md is committed with the shape that \`help\` with topic \`pr\` prints.
+- summary is what the reviewer and the next builder read first: what changed, what is proven, what is not, and any risk. next is the one next action for whoever continues.
 - When finish refuses, it lists every problem; fix them and call it again. Once it is accepted, stop.
 `,
 	pr: `# pr.md
@@ -36,9 +37,7 @@ ${PR_SHAPE.map((line) => `- ${line}`).join("\n")}
 `,
 	review: `# review
 
-$FLYWHEEL_BIN agent review < review.json   (or a heredoc)
-
-Send one JSON object on stdin, shaped like this:
+Its input is shaped like this:
 ${SHAPE}
 
 - statuses: every finding that was open before this round gets one, keeping its id. open and withdrawn need a why.
@@ -59,7 +58,9 @@ Code starts a repair run when a PR cannot merge as it is: it conflicts with the 
 `,
 });
 
+export const HELP_TOPICS: readonly string[] = ["evidence", "finish", "pr", "review", "repair"];
+
 export function helpText(topic: string | undefined): string {
 	const all = topics();
-	return (topic === undefined ? undefined : all[topic]) ?? `Topics: ${Object.keys(all).join(", ")}. Run: $FLYWHEEL_BIN agent help <topic>`;
+	return (topic === undefined ? undefined : all[topic]) ?? `Topics: ${Object.keys(all).join(", ")}. Ask for one with the \`help\` tool.`;
 }

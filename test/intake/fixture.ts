@@ -8,7 +8,7 @@ import { fold, type Story } from "../../src/kernel/story.ts";
 import { journalOf, passes } from "../../src/watch.ts";
 import { FakeGitHub } from "../forge/fake-github.ts";
 import { FakeGitLab } from "../forge/fake-gitlab.ts";
-import { commitAll, git, runSim, SPEC_DIR, write } from "../run/fixture.ts";
+import { commitAll, git, runSim, SANDBOX, SPEC_DIR, write } from "../run/fixture.ts";
 import { HUB, ONE_REPO } from "../sim.ts";
 
 export const SPEC = `# Login
@@ -60,7 +60,7 @@ export async function watched(script: string, hub = false, host: string | null =
 	mkdirSync(home);
 	writeFileSync(
 		join(home, "config.yaml"),
-		`executors:\n  strong: { harness: claude, model: big }\n  fast: { harness: claude, model: small }\nrepos:\n  - { slug: acme/home, path: ${clone} }\nbins: { claude: ${assignment.executors.builder.bin} }\n`,
+		`sandbox: ${SANDBOX}\nexecutors:\n  strong: { harness: claude, model: big }\n  fast: { harness: claude, model: small }\nrepos:\n  - { slug: acme/home, path: ${clone} }\nbins: { claude: ${assignment.executors.builder.bin} }\n`,
 	);
 	await real.mateCommits("home", ".agents/flywheel.yaml", 'roles: { builder: [strong], reviewer: [strong, fast] }\nchecks: ["test -s app.txt"]\n' + (hub ? members(real.root, host) : ""));
 

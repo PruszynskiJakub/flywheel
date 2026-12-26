@@ -16,6 +16,7 @@ import type { Millis, StoryId } from "./kernel/fact.ts";
 import { fold } from "./kernel/story.ts";
 import { type Journal, outage, readAll, tick, type World, type Load } from "./kernel/tick.ts";
 import { type Assignment, folderOf, runs, runsOf } from "./run/runs.ts";
+import { boxOf, withinBox } from "./run/sandbox.ts";
 import { type News, notify, waitsForDev } from "./notify.ts";
 import { ownSecrets } from "./secrets.ts";
 import { fileJournal } from "./store/file-journal.ts";
@@ -149,7 +150,7 @@ export function passes({ home, exec, now, log, self, free = freePercent, load }:
 			const git = gitWith(exec, machine.bins.git);
 			const hosts = new Set<string>();
 			const own = ownSecrets(exec, { gh: machine.bins.gh, glab: machine.bins.glab, hosts });
-			const w = workspaces(git, own);
+			const w = workspaces(git, own, withinBox(exec, machine.sandbox === "none" ? null : boxOf({ repos: [], home: "", tmp: "", mayRead: machine.mayRead, mayWrite: machine.mayWrite }), machine.bins.git));
 			const forge = github(githubApi(exec, machine.bins.gh));
 			const locks = issueLocks(git, machineId(home));
 			const configs = await intake({ machine, git, forge, locks, journal, inbox: inbox(home), now, log: tell, told, lastGood, full: diskText(free(home), machine.minFreePercent) });

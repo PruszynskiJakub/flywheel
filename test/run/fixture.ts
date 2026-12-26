@@ -6,12 +6,16 @@ import { decide, type Decision } from "../../src/kernel/decide.ts";
 import type { Effect, Pr, RepoPlan } from "../../src/kernel/fact.ts";
 import { isMerged, type Story } from "../../src/kernel/story.ts";
 import { type Assignment, runDirOf, runs } from "../../src/run/runs.ts";
+import { boxTrouble } from "../../src/run/sandbox.ts";
 import { Sim } from "../sim.ts";
 
 export const SPEC_DIR = ".agents/specs/1-login";
 const w = workspaces(git);
 
 export const PR_MD = "## Summary\n\n```text\nlogin\n```\n\n## Evidence\n\nran it\n\n## Merge Danger\n\n**Door:** two-way\n\n**Blast Radius:** small\n";
+
+/** Tests use the real sandbox where there is one. */
+export const SANDBOX = boxTrouble() === null ? "commands" : "none";
 
 /** Lines every fake agent starts with. `run` is the run's id. */
 const PRELUDE = `#!/bin/sh
@@ -23,7 +27,7 @@ env > "$FLYWHEEL_RUN_DIR/env"
 cat > "$FLYWHEEL_RUN_DIR/stdin"
 fw() { "$FLYWHEEL_BIN" agent "$@"; }
 commit() { git add -A && git commit -qm "$1"; }
-prove() { echo "saw it" > /tmp/proof-$$.txt; fw evidence --story 1 --verdict pass --proof "logged in" --file /tmp/proof-$$.txt; rm /tmp/proof-$$.txt; }
+prove() { echo "saw it" > "$FLYWHEEL_SCRATCH/proof.txt"; fw evidence --story 1 --verdict pass --proof "logged in" --file "$FLYWHEEL_SCRATCH/proof.txt"; }
 review() { fw review; }
 `;
 export const BUILD = `echo "work of $run" >> app.txt; cat > $spec/pr.md <<'MD'\n${PR_MD}MD\nprove; commit work; fw finish --outcome ready --summary done --next none`;
@@ -79,14 +83,14 @@ export class RunSim extends Sim {
 }
 
 /** A story on real repos, with `script` as the agent. */
-export async function runSim(plans: readonly RepoPlan[], script: string, over: Partial<Assignment> = {}): Promise<RunSim> {
+export async function runSim(plans: readonly RepoPlan[], script: string, over: Partial<Assignment> = {}, sandbox: "commands" | "none" = SANDBOX): Promise<RunSim> {
 	const writable = plans.filter((p) => p.access === "changes").map((p) => p.name);
 	const real = await realRepos(writable, plans.filter((p) => p.access === "reads").map((p) => p.name));
 	await real.mateCommits("home", `${SPEC_DIR}/spec.md`, "# Login\n\n1. As a user I can log in.\n");
 	const bin = join(real.root, "fake-claude");
 	writeFileSync(bin, `${PRELUDE}\n${script}\n`);
 	chmodSync(bin, 0o755);
-	const executor = { harness: "claude", model: "fake", effort: "low", bin } as const;
+	const executor = { harness: "claude", model: "fake", effort: "low", bin, sandbox } as const;
 	return new RunSim(plans, real, {
 		title: "Login",
 		issue: null,

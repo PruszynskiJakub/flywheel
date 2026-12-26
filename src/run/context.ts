@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Site, Workspace } from "../git/workspace.ts";
+import type { Box } from "./sandbox.ts";
 import type { Millis, RepoName, Revision, Role, RunId, StoryId } from "../kernel/fact.ts";
 import type { Wish } from "../kernel/story.ts";
 
@@ -53,6 +54,8 @@ export interface RunContext {
 	readonly startedAt: Millis;
 	readonly deadline: Millis;
 	readonly stallMinutes: number;
+	/** What the agent's commands run in. Null when the machine config turns the sandbox off, and not there in a run from before it. */
+	readonly box?: Box | null;
 }
 
 /** Files in a run's folder. */
@@ -73,6 +76,14 @@ export const RUN = {
 	launch: "launch.sh",
 	/** What $FLYWHEEL_BIN points at. */
 	bin: "flywheel",
+	/** What Claude Code hands every command line to. */
+	shell: "in-the-box",
+	/** The one folder of the run that commands may write in. */
+	scratch: "scratch",
+	/** The issue with its comments, as it was when the run began. */
+	issue: "issue.md",
+	/** The MCP servers: Flywheel's own, and those of the repos as the base has them. */
+	mcp: "mcp",
 	/** The repos' rule files as the base has them, `rules/<repo>/<path>`. */
 	rules: "rules",
 	/** Logs of the CI checks that failed, `ci/<repo>/<check>.log`. */
@@ -80,12 +91,14 @@ export const RUN = {
 	/** What the checks printed when `finish` ran them, and a list of them. Of a run that finished `ready`, all have passed. */
 	checks: "checks",
 	checkList: "checks.json",
-	/** What macOS keeps the agent from. */
+	/** What macOS keeps the agent from when its commands are in no sandbox. */
 	sandbox: "sandbox.sb",
 	npmrc: "npmrc",
 } as const;
 
 export const ENV_RUN_DIR = "FLYWHEEL_RUN_DIR";
+export const ENV_SCRATCH = "FLYWHEEL_SCRATCH";
+export const scratchOf = (ctx: Pick<RunContext, "runDir">): string => join(ctx.runDir, RUN.scratch);
 
 export const BUILTIN_PROTECTED: readonly string[] = [
 	".agents/flywheel.yaml",

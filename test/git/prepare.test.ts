@@ -31,10 +31,11 @@ describe("prepare", () => {
 		expect(readFileSync(join(home(), "app.txt"), "utf8")).toBe("half done\n");
 	});
 
-	test("brings back commits that were never pushed after the folder is gone", async () => {
+	test("brings back commits that were never pushed after the folder is gone, once they were collected", async () => {
 		await w.prepare(repos.ws);
 		write(home(), "new.txt", "work\n");
 		const sha = await commitAll(home(), "work");
+		await w.collect(repos.ws);
 		rmSync(repos.ws.dir, { recursive: true });
 		await w.prepare(repos.ws);
 		expect(await head(home())).toBe(sha);
@@ -58,6 +59,7 @@ describe("prepare", () => {
 		await git(home(), "reset", "--quiet", "--hard", "HEAD~1");
 		write(home(), "b.txt", "b\n");
 		const ours = await commitAll(home(), "b");
+		await w.collect(repos.ws);
 		rmSync(repos.ws.dir, { recursive: true });
 		await expect(w.prepare(repos.ws)).rejects.toThrow("gone different ways");
 		expect(await git(repos.at("clone", "home"), "rev-parse", repos.ws.branch)).toBe(ours);
@@ -86,6 +88,9 @@ describe("prepare", () => {
 		await w.push(repos.ws, "api", await commitAll(pathOf(repos.ws, "api"), "work"));
 		await repos.mergePr("api");
 		const after = { ...repos.ws, sites: repos.ws.sites.map((s) => (s.name === "api" ? { ...s, writable: false } : s)) };
+		await twice(() => w.prepare(after));
+		// Also when its folder was made after the merge.
+		await w.release(after);
 		await twice(() => w.prepare(after));
 		expect(await git(pathOf(after, "api"), "branch", "--show-current")).toBe("");
 		expect(existsSync(join(pathOf(after, "api"), "new.txt"))).toBe(true);
