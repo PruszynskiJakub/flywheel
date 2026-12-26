@@ -3,8 +3,9 @@ import type { Exec } from "../exec.ts";
 import type { workspaces } from "../git/workspace.ts";
 import type { Outcome } from "../kernel/fact.ts";
 import { textCrossings } from "../wall.ts";
-import { type Evidence, evidenceBook, homeOf, ownFiles, type RunContext, specFile, workspaceOf } from "../run/context.ts";
-import { existsSync, readFileSync } from "node:fs";
+import { plainLog } from "../forge/pulls.ts";
+import { type CheckRun, type Evidence, evidenceBook, homeOf, ownFiles, RUN, type RunContext, specFile, workspaceOf, writeJson } from "../run/context.ts";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const CHECK_TIMEOUT = 10 * 60_000;
@@ -82,14 +83,21 @@ export async function finishProblems(ctx: RunContext, outcome: Outcome, deps: { 
 
 	const writable = ctx.repos.filter((repo) => repo.writable);
 	const heads = await deps.w.heads(ws);
+	const ran: CheckRun[] = [];
+	mkdirSync(join(ctx.runDir, RUN.checks), { recursive: true });
 	for (const repo of writable) {
-		for (const check of repo.checks) {
+		for (const [i, check] of repo.checks.entries()) {
+			const from = Date.now();
 			const result = await deps.exec({ argv: ["sh", "-c", check], cwd: repo.path, timeoutMs: CHECK_TIMEOUT });
+			const file = join(RUN.checks, `${repo.name}-${i + 1}.log`);
+			writeFileSync(join(ctx.runDir, file), `$ ${check}\n\n${plainLog(`${result.stdout}\n${result.stderr}`).trim()}\n`);
+			ran.push({ repo: repo.name, check, seconds: Math.round((Date.now() - from) / 1000), file });
 			if (result.code === 0) continue;
 			const tail = `${result.stdout}\n${result.stderr}`.trim().split("\n").slice(-40).join("\n");
 			problems.push(`A check fails in ${repo.name}/. Fix the code until it passes:\n     $ ${check}  (${result.timedOut ? "timed out" : `exit ${result.code}`})\n${indent(tail)}`);
 		}
 	}
+	writeJson(join(ctx.runDir, RUN.checkList), ran);
 	problems.push(...(await protectedProblems(ctx, deps.w)));
 	problems.push(...evidenceProblems(ctx.stories.map((s) => s.number), evidenceBook(ctx)));
 

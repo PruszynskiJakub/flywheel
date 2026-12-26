@@ -8,14 +8,15 @@ import { exec } from "./exec.ts";
 import { githubApi } from "./forge/api.ts";
 import { github } from "./forge/github.ts";
 import { gitWith } from "./git/git.ts";
+import { machineLoad } from "./load.ts";
 import { loadMachine, loadRepo } from "./intake/config.ts";
 import { inbox, isOver, latest } from "./intake/intake.ts";
-import { readAll, taking } from "./kernel/tick.ts";
+import { held, readAll, taking } from "./kernel/tick.ts";
 import type { Story } from "./kernel/story.ts";
 import { runDirOf } from "./run/runs.ts";
 import { launchdFile } from "./service.ts";
 import { day, doctor, doctorText } from "./view/doctor.ts";
-import { logsText, outageText, statusText, untakenText } from "./view/status.ts";
+import { heldText, logsText, outageText, statusText, untakenText, wantsAgent } from "./view/status.ts";
 import { flywheelHome, journalOf, locksSeenBy, watch, watching } from "./watch.ts";
 
 const USAGE = `Usage: flywheel <command>
@@ -62,7 +63,7 @@ switch (area) {
 	case "watch": {
 		const stop = new AbortController();
 		for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => stop.abort());
-		await watch({ home, exec }, args.includes("--once"), stop.signal).catch((error: Error) => fail(error.message));
+		await watch({ home, exec, load: machineLoad }, args.includes("--once"), stop.signal).catch((error: Error) => fail(error.message));
 		break;
 	}
 	case "run": {
@@ -97,6 +98,11 @@ switch (area) {
 			if (full) console.log(`\nDISK ALMOST FULL: ${full}.`);
 			const taken = taking(stories, Date.now());
 			if (taken >= loaded.ok.cap) console.log(`\nNO ROOM: ${taken} stories need the ${loaded.ok.cap} places for agents (\`cap\`). More issues are taken when one is free.`);
+			else if (!trouble) {
+				const since = stories.filter((story) => wantsAgent(story, Date.now())).map((story) => journal.read(story.id).at(-1)?.at ?? 0);
+				const hold = since.length > 0 ? await held(stories, Math.min(...since), Date.now(), () => machineLoad(1500), loaded.ok.busyPercent) : null;
+				if (hold) console.log(`\n${heldText(hold)}`);
+			}
 			const git = gitWith(exec, loaded.ok.bins.git);
 			// A person waits for this one.
 			const forge = github(githubApi((request) => exec({ ...request, timeoutMs: 10_000 }), loaded.ok.bins.gh));

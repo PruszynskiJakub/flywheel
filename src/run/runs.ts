@@ -7,7 +7,7 @@ import { answerMessage, firstMessage, PROOF_FILE, proofOf, type Remark, remindMe
 import { canHide, confined, hiddenFiles, isHiddenVariable, npmrcWithoutLogin, sandboxProfile } from "./credentials.ts";
 import { claude, type Executor, PACKAGE, shellJoin } from "./claude.ts";
 import { earlierRounds, type Finding, openAfter } from "../agent/review.ts";
-import { BUILTIN_PROTECTED, ENV_RUN_DIR, type Evidence, evidenceBook, type IssueRef, ownFiles, readJson, RUN, type RunContext, type RunRepo, type UserStory, writeJson } from "./context.ts";
+import { BUILTIN_PROTECTED, type CheckRun, ENV_RUN_DIR, type Evidence, evidenceBook, type IssueRef, ownFiles, readJson, RUN, type RunContext, type RunRepo, type UserStory, writeJson } from "./context.ts";
 import * as agent from "./process.ts";
 import type { Failure } from "../forge/pulls.ts";
 import type { Wall } from "../wall.ts";
@@ -80,6 +80,15 @@ function lastWords(runDir: string): { readonly words: string; readonly inOrder: 
 	} catch {
 		return { words: last ? `: ${last.slice(0, 500)}` : "", inOrder: false };
 	}
+}
+
+/** The checks that passed in the last builder's `finish`, for each repo that is still at the commit it handed over. */
+export function passedChecks(story: Story, heads: Readonly<Record<RepoName, string>>, dirOf: (run: RunId) => string): { readonly run: CheckRun; readonly text: string }[] {
+	const builder = story.runs.findLast((run) => run.role === "builder");
+	if (builder?.end?.how !== "finished" || !["ready", "ready-fast"].includes(builder.end.outcome)) return [];
+	const { revision } = builder.end;
+	const dir = dirOf(builder.id);
+	return (readJson<CheckRun[]>(join(dir, RUN.checkList)) ?? []).flatMap((run) => (heads[run.repo] === revision.heads[run.repo] && existsSync(join(dir, run.file)) ? [{ run, text: readFileSync(join(dir, run.file), "utf8") }] : []));
 }
 
 /** Each failed check's log as a file in the run's folder. */
@@ -169,13 +178,15 @@ export function runs({ home, assignment, w, now, self = [process.execPath, join(
 				if (text !== null) rules[at] = text;
 			}
 			const ci = ciFiles(failures);
+			const heads = await w.heads(ws);
+			const passed = effect.role === "reviewer" ? passedChecks(story, heads, (run) => dirOf(story.id, run)) : [];
 			const before = story.runs.find((run) => run.id === effect.resumes);
 			const message =
 				asked && before?.end?.how === "asked"
 					? answerMessage(before.end.question, before.answer ?? "", remarks)
 					: asked
 					? remindMessage(effect.role)
-					: firstMessage({ ctx, cause: effect.cause, story, heads: await w.heads(ws), merges, theirs, remarks, logs: Object.keys(ci), rules: Object.keys(rules), order: a.order, ports: a.ports });
+					: firstMessage({ ctx, cause: effect.cause, story, heads, merges, theirs, remarks, logs: Object.keys(ci), passed: passed.map(({ run }) => run), rules: Object.keys(rules), order: a.order, ports: a.ports });
 			const system = systemPrompt(effect.role);
 			const executor = a.executors[effect.role];
 			const { argv, files } = claude(ctx, executor, system, asked !== null);
@@ -192,6 +203,7 @@ export function runs({ home, assignment, w, now, self = [process.execPath, join(
 				...(hidden.length > 0 ? { [RUN.sandbox]: sandboxProfile(hidden) } : {}),
 				...(hidesNpmrc ? { [RUN.npmrc]: npmrcWithoutLogin() } : {}),
 				...ci,
+				...Object.fromEntries(passed.map(({ run, text }) => [run.file, text])),
 				[RUN.bin]: `#!/bin/sh\nexec ${shellJoin(self)} "$@"\n`,
 				...(effect.role === "reviewer" ? { [PROOF_FILE]: proofOf(ctx) } : {}),
 			};

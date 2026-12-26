@@ -19,6 +19,7 @@ describe("the machine config", () => {
 		const of = (text: string) => good(parseMachine(`${text}executors: { a: { model: m } }`)).executors.a?.personal;
 		expect([of(""), of("personal: true\n")]).toEqual([false, true]);
 		expect(good(parseMachine("minFreePercent: 0")).minFreePercent).toBe(0);
+		expect([good(parseMachine("")).busyPercent, good(parseMachine("busyPercent: 100")).busyPercent]).toEqual([80, 100]);
 	});
 	test("a command that tells the dev", () => {
 		expect(good(parseMachine("notify: say \"$FLYWHEEL_TEXT\"")).notify).toBe('say "$FLYWHEEL_TEXT"');

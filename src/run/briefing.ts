@@ -8,7 +8,7 @@ import { prFile } from "../agent/finish.ts";
 import { earlierRounds, type Finding, openAfter } from "../agent/review.ts";
 import type { Cause, Limits, RepoName, Role } from "../kernel/fact.ts";
 import { isMerged, pushedTo, type Run, type Story } from "../kernel/story.ts";
-import { evidenceBook, homeOf, RUN, type RunContext, short, showHeads, specFile } from "./context.ts";
+import { type CheckRun, evidenceBook, homeOf, RUN, type RunContext, short, showHeads, specFile } from "./context.ts";
 
 /** A comment that asks for nothing by its form. */
 export interface Remark {
@@ -31,6 +31,8 @@ export interface BriefingInput {
 	readonly remarks: readonly Remark[];
 	/** Logs of failed CI checks, as paths in the run's folder. */
 	readonly logs: readonly string[];
+	/** Checks that Flywheel itself has seen pass on this code. */
+	readonly passed: readonly CheckRun[];
 	/** Rule files of the repos, as `<repo>/<path>`. Their text from the base is in the run's folder. */
 	readonly rules: readonly string[];
 	/** In which people merge the PRs of the repos other than the home. */
@@ -140,6 +142,12 @@ function situation(input: BriefingInput): string[] {
 	out.push(...remarked(input.remarks));
 	if (ctx.role === "reviewer") {
 		out.push("- The builder's full proof per story: `$FLYWHEEL_RUN_DIR/proof.json`");
+		if (input.passed.length > 0)
+			out.push(
+				"- Flywheel ran these checks itself when the builder finished, on this very code (only `handoffs.md` was added since), and they passed:",
+				...input.passed.map(({ repo, check, seconds, file }) => `  - ${ctx.repos.length > 1 ? `in ${code(`${repo}/`)}, ` : ""}${code(check)}: ${seconds} s, output in ${code(`$FLYWHEEL_RUN_DIR/${file}`)}`),
+				"  Read the output instead of running them all again: a second full run finds little, and slows down everything else on this machine. Run what you have a reason to doubt.",
+			);
 		const last = earlierRounds(ctx).at(-1);
 		for (const [repo, sha] of Object.entries(last?.revision.heads ?? {})) {
 			if (input.heads[repo] !== undefined && input.heads[repo] !== sha) out.push(`- ${code(`${repo}/`)} changed since the last round: ${code(`git -C ${repo} diff ${short(sha)} HEAD`)}`);
