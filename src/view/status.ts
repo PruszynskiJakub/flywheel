@@ -1,10 +1,12 @@
 /** What a person sees of the stories. Reads the journal, writes nothing. */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { Issue } from "../forge/github.ts";
+import { isOver, latest } from "../intake/intake.ts";
 import { decide, type Decision } from "../kernel/decide.ts";
 import type { Millis, RepoName, RunEnd } from "../kernel/fact.ts";
 import { lastRun, type Run, type Story } from "../kernel/story.ts";
-import { outage } from "../kernel/tick.ts";
+import { type Journal, outage } from "../kernel/tick.ts";
 import { RUN } from "../run/context.ts";
 
 const MINUTE = 60_000;
@@ -65,6 +67,20 @@ export function statusText(stories: readonly Story[], now: Millis): string {
 		return [`${story.id}  ${story.work?.title ?? ""}\n    ${doing(story, next, now)}`];
 	});
 	return lines.length > 0 ? lines.join("\n") : "No stories. Label an issue, or run `flywheel run <issue>`.";
+}
+
+/** Issues with the label that no story is about yet. The watch may simply not have looked since. */
+export function untakenText(repo: string, issues: readonly Issue[], journal: Journal, now: Millis): string {
+	const untaken = issues.filter(({ number }) => {
+		try {
+			const { story } = latest(journal, repo, number);
+			return !story || isOver(story, now);
+		} catch {
+			// Its journal cannot be read, which is told by itself.
+			return false;
+		}
+	});
+	return untaken.map(({ number, title }) => `${repo}#${number}  ${title}\n    labelled, not taken yet`).join("\n");
 }
 
 function ending(end: RunEnd | null): string {

@@ -169,6 +169,7 @@ The journal says what the dev has been told, so a restart repeats nothing. A com
 - Closing the issue ends the story, and its agent with it. The spec branch goes only once its spec is merged.
 - After the merge the issue is closed if GitHub has not done it, and the story branch goes from every repo where its PR
   merged, unless someone has pushed to it since.
+- `flywheel status` asks GitHub for issues that have the label and no story yet, so a new one shows at once.
 - An issue is taken only when an agent can start on it here, so that another machine may take it. `flywheel status` says
   when there is no room, and when a repo's config is broken.
 - An issue has one story at a time; `owner/name#42~2` is its second. A lock on origin keeps other machines away.
