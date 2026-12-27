@@ -268,6 +268,10 @@ its PRs ready itself, a home on GitLab, and shared resources that one run at a t
 `bun run check` runs the type check and the test files, a few at a time. A test file must not depend on
 another one, and a test that needs repositories takes its own copy (`test/git/repos.ts`).
 
+GitHub runs the same on Linux for every PR and for `main` (`.github/workflows/ci.yml`). On macOS it runs only when
+started by hand, with `gh workflow run CI --ref <branch>`. It fails where the sandbox does not work, as the tests of it
+would be left out there.
+
 `bun test/run/live.ts [model]` takes one small story through real agents. It costs about two agent runs, so it is
 started by hand.
 
