@@ -13,7 +13,8 @@ interface Preparation {
 
 export type Preparations = ReturnType<typeof preparations>;
 
-export function preparations() {
+/** `onOver` hears of each that has come to its end by itself, well or not. */
+export function preparations(onOver: () => void = () => {}) {
 	const under = new Map<StoryId, Preparation>();
 	/** For each clone, the end of the line. */
 	const lines = new Map<string, Promise<unknown>>();
@@ -92,6 +93,7 @@ export function preparations() {
 					mine.result = { error };
 				}
 				resolve();
+				if (!signal.aborted) onOver();
 			})();
 			return "not yet";
 		},

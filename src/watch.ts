@@ -251,19 +251,31 @@ export async function watch(deps: Omit<WatchDeps, "log" | "now" | "preparing">, 
 		console.log(text);
 		appendFileSync(join(home, "watch.log"), `${text}\n`);
 	};
-	const preparing = preparations();
+	/** Ends the wait for the next pass. */
+	let wake = (): void => {};
+	/** A run was launched, or failed to be, since the last pass began. It is recorded at once: its clock starts there. */
+	let news = false;
+	const preparing = preparations(() => {
+		news = true;
+		wake();
+	});
 	// At once: a pass may still have a while to go.
-	const close = (): void => void preparing.close();
+	const close = (): void => {
+		void preparing.close();
+		wake();
+	};
 	stop.addEventListener("abort", close, { once: true });
 	try {
 		const pass = passes({ ...deps, now: Date.now, log, preparing });
 		do {
+			news = false;
 			const { pollSeconds } = await pass();
 			if (once) await preparing.settled();
 			if (once || stop.aborted) break;
+			if (news) continue;
 			await new Promise<void>((done) => {
 				const timer = setTimeout(done, pollSeconds * 1000);
-				stop.addEventListener("abort", () => (clearTimeout(timer), done()), { once: true });
+				wake = () => (clearTimeout(timer), done());
 			});
 		} while (!stop.aborted);
 	} finally {

@@ -9,7 +9,7 @@ import { APPROVE, BUILD, commitAll, git, SPEC_DIR, write } from "../run/fixture.
 import { inbox } from "../../src/intake/intake.ts";
 import { OWN_TOKEN } from "../forge/fake-github.ts";
 import { doctor, doctorText } from "../../src/view/doctor.ts";
-import { watching } from "../../src/watch.ts";
+import { watch, watching } from "../../src/watch.ts";
 import { SPEC, watched } from "./fixture.ts";
 
 const roots: string[] = [];
@@ -556,4 +556,24 @@ test.concurrent("a repo that takes long to prepare holds up nobody; a stop and a
 	await it.quickPass();
 	expect(hanging).toBe(0);
 	expect(it.next()).toEqual({ over: "closed" });
+}, 60_000);
+
+test.concurrent("the watch records a launch when it happens, not a pass later", async () => {
+	const it = await start("sleep 60");
+	it.label();
+	await it.spec(SPEC);
+	const stop = new AbortController();
+	// Between two passes are 30 seconds.
+	const going = watch({ home: it.home, exec: it.exec }, false, stop.signal);
+	const giveUp = Date.now() + 25_000;
+	while (Date.now() < giveUp && !(it.journal.stories().length > 0 && it.story().done.has("run:1-builder"))) await Bun.sleep(50);
+	const { done, runs } = it.story();
+	const context = JSON.parse(readFileSync(join(runsOf(it.home, it.story().id), "1-builder", "run.json"), "utf8")) as { startedAt: number };
+	inbox(it.home).ask("acme/home", 1, "stop");
+	stop.abort();
+	await going;
+	expect(runs).toHaveLength(1);
+	expect((done.get("run:1-builder") ?? Number.POSITIVE_INFINITY) - context.startedAt).toBeLessThan(10_000);
+	// Ends the agent.
+	await it.pass();
 }, 60_000);
