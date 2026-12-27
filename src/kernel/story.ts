@@ -31,6 +31,8 @@ export interface Pending {
 	readonly refusals: number;
 	readonly lastTryAt: Millis;
 	readonly error: string | null;
+	/** From when on the other side could not be asked. Null: it could, or was not asked yet. */
+	readonly unreachableSince: Millis | null;
 }
 
 /** Everything known about a story. Only ever computed from its facts, never stored. */
@@ -91,7 +93,7 @@ const editRun = (story: Story, id: RunId, patch: Partial<Run>): Story => ({
 });
 
 function intend(story: Story, effect: Effect, at: Millis): Story {
-	const next: Story = { ...story, pending: { effect, tries: 0, refusals: 0, lastTryAt: at, error: null } };
+	const next: Story = { ...story, pending: { effect, tries: 0, refusals: 0, lastTryAt: at, error: null, unreachableSince: null } };
 	if (effect.do !== "run") return next;
 	const touched = story.runs.some((run) => run.end?.how === "reviewed") || [...story.done.keys()].some((key) => key.startsWith("push:"));
 	const run: Run = { id: effect.run, role: effect.role, cause: effect.cause, retry: effect.retry, startedAt: at, firstPass: !touched, end: null, answer: null, resumes: effect.resumes };
@@ -116,7 +118,7 @@ function apply(story: Story, fact: Recorded): Story {
 		case "failed": {
 			const p = story.pending;
 			if (!p) throw new Error(`${story.id}: ${fact.key} failed but was not pending`);
-			return { ...story, pending: { ...p, tries: p.tries + 1, refusals: p.refusals + (fact.kind === "refused" ? 1 : 0), lastTryAt: at, error: fact.error } };
+			return { ...story, pending: { ...p, tries: p.tries + 1, refusals: p.refusals + (fact.kind === "refused" ? 1 : 0), lastTryAt: at, error: fact.error, unreachableSince: fact.kind === "refused" ? null : (p.unreachableSince ?? at) } };
 		}
 		case "ended":
 			return editRun(story, fact.run, { end: { ...fact.end, at } });
@@ -138,8 +140,12 @@ function apply(story: Story, fact: Recorded): Story {
 		}
 		case "told":
 			return { ...story, told: new Set(story.told).add(fact.about) };
-		case "seen":
-			return { ...story, seen: new Map(story.seen).set(fact.repo, { state: fact.state, at }) };
+		case "seen": {
+			// The words may change while it stays out of reach. It has been so since the first of them.
+			const before = story.seen.get(fact.repo);
+			const since = before?.state.is === "unreachable" && fact.state.is === "unreachable" ? before.at : at;
+			return { ...story, seen: new Map(story.seen).set(fact.repo, { state: fact.state, at: since }) };
+		}
 		case "stopped": {
 			// A run that never got off the ground is over too, or the story would wait for it forever.
 			const p = story.pending;
@@ -151,6 +157,9 @@ function apply(story: Story, fact: Recorded): Story {
 			const wanted: Cause | null = fact.work ? { why: "respec" } : (story.wanted ?? (theirs.length > 0 ? { why: "pushed", repos: theirs } : null));
 			return { ...story, pending: null, stop: null, resumedAt: at, limits: fact.limits ?? story.limits, repos: fact.repos ?? story.repos, work: fact.work ?? story.work, wanted };
 		}
+		default:
+			// From a newer Flywheel. To go on without it would be a guess.
+			throw new Error(`${story.id}: this version of Flywheel does not know the fact "${(fact satisfies never as Recorded).type}"`);
 	}
 }
 

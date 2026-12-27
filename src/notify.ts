@@ -7,7 +7,7 @@ import { lastRun, type Story } from "./kernel/story.ts";
 export interface News {
 	/** The same for as long as the same thing waits. */
 	readonly about: string;
-	readonly what: "question" | "stopped" | "ready" | "agents";
+	readonly what: "question" | "stopped" | "ready" | "agents" | "unreachable";
 	readonly text: string;
 	readonly url: string;
 }
@@ -33,6 +33,19 @@ export function waitsForDev(story: Story, now: Millis): News | null {
 		default:
 			return null;
 	}
+}
+
+/** A network that is away for a moment comes back by itself. After this long the dev may have to do something, such as sign in. */
+export const LONG_AWAY = 30 * 60_000;
+
+/** What the story waits for because it cannot be reached, and since when. */
+export function outOfReach(story: Story, now: Millis): { readonly since: Millis; readonly why: string } | null {
+	const next = decide(story, now);
+	if (!("wait" in next)) return null;
+	const { wait } = next;
+	if (wait.for === "retry") return story.pending?.unreachableSince != null ? { since: story.pending.unreachableSince, why: wait.error } : null;
+	const seen = wait.for === "forge" ? story.seen.get(wait.repo) : undefined;
+	return seen?.state.is === "unreachable" ? { since: seen.at, why: seen.state.cause } : null;
 }
 
 /** Runs the command. The news is in its environment and never in the command itself, since agents write some of it. */

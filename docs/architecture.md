@@ -132,8 +132,9 @@ pictures and other binary files, a login kept elsewhere that has no known shape,
 ## Telling the dev
 
 `notify` in `~/.flywheel/config.yaml` is a command for `sh`. It runs when a story starts to wait for the dev (a question,
-a stop, a PR to merge) and when agents cannot work. It finds what happened in `$FLYWHEEL_WHAT`, `$FLYWHEEL_TITLE`,
-`$FLYWHEEL_TEXT` and `$FLYWHEEL_URL`. On a Mac, for example:
+a stop, a PR to merge), when agents cannot work, and when a forge or a git server could not be reached for half an hour, as
+with a login that expired. The last is told once for all that waits then. The command finds what happened in
+`$FLYWHEEL_WHAT`, `$FLYWHEEL_TITLE`, `$FLYWHEEL_TEXT` and `$FLYWHEEL_URL`. On a Mac, for example:
 
 ```yaml
 notify: osascript -e 'display notification (system attribute "FLYWHEEL_TEXT") with title (system attribute "FLYWHEEL_TITLE")'
@@ -151,7 +152,8 @@ The journal says what the dev has been told, so a restart repeats nothing. A com
   minute apart, so that each shows in the load first. After ten minutes in which none started or ended, one goes ahead.
   `flywheel status` says when agents are held back. `busyPercent: 100` turns all of this off. Agents at work are not
   slowed down: for that there is `cap`.
-- **A damaged journal.** Only its own story stands still, and `flywheel status` names the file. Nothing is guessed.
+- **A damaged journal**, or one with facts of a newer Flywheel. Only its own story stands still, and `flywheel status`
+  names the file. Nothing is guessed.
 - **Programs an agent left running** end with its run, also detached ones: they are known by `FLYWHEEL_RUN_DIR` in their
   environment, so nothing of the dev's is touched. macOS hides that for its own tools (`sleep`, `sh`), which are missed.
   A daemon that an agent started and other stories use as well, such as `adb`, ends too.

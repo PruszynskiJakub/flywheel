@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { decide } from "../src/kernel/decide.ts";
+import type { Recorded } from "../src/kernel/fact.ts";
 import { fold } from "../src/kernel/story.ts";
-import { type Load, outage, tick } from "../src/kernel/tick.ts";
-import { type Agent, finished, goodAgent, HUB, MINUTE, ONE_REPO, reviewed, Sim } from "./sim.ts";
+import { outOfReach } from "../src/notify.ts";
+import { type Load, outage, readAll, tick } from "../src/kernel/tick.ts";
+import { type Agent, finished, goodAgent, HUB, LIMITS, MINUTE, ONE_REPO, reviewed, Sim } from "./sim.ts";
 
 const next = (sim: Sim) => decide(sim.story, sim.now);
 const runs = (sim: Sim) => sim.story.runs.map((run) => `${run.role}:${run.cause.why}`);
@@ -142,6 +144,32 @@ describe("unreachable is not refused", () => {
 		sim.down.clear();
 		await sim.pass();
 		expect(next(sim)).toEqual({ wait: { for: "ci", repos: ["home"] } });
+	});
+
+	test("how long something is out of reach counts from the first time, whatever the words, and not while it only refuses", async () => {
+		const sim = new Sim(ONE_REPO);
+		sim.ci = () => "pending";
+		await sim.pass(4);
+		expect(outOfReach(sim.story, sim.now)).toBeNull();
+		const since = sim.now;
+		for (const cause of ["timed out", "HTTP 401"]) {
+			sim.record({ type: "seen", repo: "home", state: { is: "unreachable", cause } });
+			sim.now += 20 * MINUTE;
+		}
+		expect(outOfReach(sim.story, sim.now)).toEqual({ since, why: "HTTP 401" });
+
+		const down = new Sim(ONE_REPO);
+		down.down.add("home");
+		await down.pass(4);
+		const began = outOfReach(down.story, down.now)?.since as number;
+		await down.pass(40);
+		expect(outOfReach(down.story, down.now)).toEqual({ since: began, why: "VPN is off" });
+
+		const refused = new Sim(ONE_REPO);
+		refused.refuse = (effect) => (effect.do === "push" ? "protected branch" : null);
+		await refused.pass(3);
+		expect(next(refused)).toMatchObject({ wait: { for: "retry" } });
+		expect(outOfReach(refused.story, refused.now)).toBeNull();
 	});
 
 	test("an effect refused three times stops the story and says why", async () => {
@@ -633,4 +661,14 @@ describe("a busy machine", () => {
 
 test("a journal must begin with opened", () => {
 	expect(() => fold([])).toThrow("starts with an opened fact");
+});
+
+test("a fact of a newer Flywheel is an error in its own story and hides no other", () => {
+	const sim = new Sim(ONE_REPO);
+	const newer = "acme/home#2";
+	sim.journal.append(newer, { type: "opened", story: newer, home: "home", repos: ONE_REPO, limits: LIMITS, at: 1 });
+	sim.journal.append(newer, { type: "paused", at: 2 } as unknown as Recorded);
+	const { stories, broken } = readAll(sim.journal);
+	expect(stories.map(({ id }) => id)).toEqual([sim.id]);
+	expect(broken).toEqual([{ id: newer, why: `${newer}: this version of Flywheel does not know the fact "paused"` }]);
 });
