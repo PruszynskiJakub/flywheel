@@ -17,11 +17,13 @@ merge. In a trial, a start that took three seconds held the next story up for th
 - **What is under way is kept in memory only.** The journal stays the only state. A watch that starts again finds the run
   pending and begins its preparation again. A clone that was cut off starts from nothing.
 - **A run that is being prepared takes one of the places for agents**, so no more than `cap` are prepared at once.
-- **One preparation at a time works in a repo's clone.** Others that need the same repo wait for it.
+- **One at a time clones a repo or fetches into its clone.** Others that need the same wait. Taking in new issues of a home
+  is left to the next pass when its clone is in use.
 - **An agent's clock starts when it is launched**, which is when its effect is recorded as done. Until then the run says
   nothing about whether agents can work.
-- **A stop ends the preparation**, its git processes too, and is looked at once more right before the agent is launched. So
-  does the end of the watch. `watch --once` waits for what it began.
+- **A stop ends the preparation**, and is looked at once more right before the agent is launched. So does the end of the
+  watch. A clone that is being made is cut off. A fetch is left to end by itself, as cutting it off leaves lock files in
+  the clone. Short work in the story's folder is waited for. `watch --once` waits for what it began.
 - `status` says that a run is being prepared, and for how long. It is not told as something out of reach.
 
 ## What was tried
@@ -34,14 +36,16 @@ On a copy of the kernel, with a simulated world in which each run needs some mor
 - Two clones of one new repo at the same time, made as Flywheel makes them, both failed: each removes the other's folder.
 - A program that the watch has started goes on when the watch ends. Today a new watch could meet the git of the old one.
 
-The real preparation has not been moved yet. Stopping it halfway is not tried.
+And with real git:
+
+- Two fetches of the same changed branches into one clone at the same time: one of them failed in 30 of 30 rounds.
+- Of 29 fetches that were asked to stop, 3 left lock files. Of 27 that were killed, 10 did.
 
 ## Cost
 
 - The watch does two things at once, which it never did. The rules above on clones and stopping are there for that, and
-  each needs a test against real git.
-- `prepare` must be safe to cut off at any point, not only to repeat. It is written that way, as folders are made next door
-  and then moved, but only a crash has asked for it so far.
+  each needs a test.
+- `prepare` must be safe to cut off at any point, not only to repeat. Folders are made next door and then moved.
 - A slow clone takes a place that an agent could have had. With `cap: 1` the other stories still wait for new agents, but
   their PRs, questions and stops are looked after.
 - Pushes, and bringing commits over from a story's clone, still hold up a pass. They are cut off after 5 and 10 minutes.

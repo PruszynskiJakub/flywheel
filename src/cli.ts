@@ -70,7 +70,8 @@ switch (area) {
 		const stop = new AbortController();
 		for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => stop.abort());
 		await watch({ home, exec, load: machineLoad }, args.includes("--once"), stop.signal).catch((error: Error) => fail(error.message));
-		break;
+		// A fetch that was left to end by itself must not hold this process.
+		process.exit(0);
 	}
 	case "run": {
 		const { repo, issue } = target(args);

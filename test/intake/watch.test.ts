@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { issueLocks } from "../../src/intake/lock.ts";
 import { runsOf } from "../../src/run/runs.ts";
 import { logsText, statusText } from "../../src/view/status.ts";
-import { APPROVE, BUILD, git, SPEC_DIR } from "../run/fixture.ts";
+import { APPROVE, BUILD, commitAll, git, SPEC_DIR, write } from "../run/fixture.ts";
 import { inbox } from "../../src/intake/intake.ts";
 import { OWN_TOKEN } from "../forge/fake-github.ts";
 import { doctor, doctorText } from "../../src/view/doctor.ts";
@@ -503,4 +503,57 @@ test.concurrent("`flywheel status` tells of issues not taken yet, of GitHub out 
 	const broken = await status();
 	expect(broken).toContain("THE CONFIG OF acme/home IS BROKEN, so nothing new starts there:");
 	expect(broken).toContain("chekcs");
+}, 60_000);
+
+test.concurrent("a repo that takes long to prepare holds up nobody; a stop and a closed issue end it", async () => {
+	const it = await start(`case $FLYWHEEL_RUN_DIR in */home-2/*) spec=.agents/specs/2-login;; esac; case $run in *builder) ${BUILD};; *) ${APPROVE};; esac`);
+	const exec = it.exec;
+	/** Stories whose clone never gets done. */
+	const stuck = ["home-1"];
+	let hanging = 0;
+	it.exec = async (request) => {
+		if (!stuck.some((name) => request.argv.some((arg) => arg.includes(`/stories/acme/${name}/`))) || !request.argv.includes("--update-shallow")) return exec(request);
+		hanging++;
+		try {
+			return await exec({ ...request, argv: ["sleep", "120"] });
+		} finally {
+			hanging--;
+		}
+	};
+	const quickUntil = async (done: () => boolean): Promise<void> => {
+		const giveUp = Date.now() + 40_000;
+		while (!done()) {
+			if (Date.now() > giveUp) throw new Error(`still waiting; ${it.logs.join("\n")}`);
+			await it.quickPass();
+			await Bun.sleep(60);
+		}
+	};
+	it.label();
+	it.label(2);
+	await it.spec(SPEC);
+	const mate = it.real.at("mate", "home");
+	await git(mate, "checkout", "--quiet", "-B", "spec/2-login", "origin/main");
+	write(mate, ".agents/specs/2-login/spec.md", SPEC);
+	await commitAll(mate, "spec");
+	await git(mate, "push", "--quiet", "origin", "spec/2-login");
+	await quickUntil(() => hanging === 1);
+	await quickUntil(it.waitsFor("merge", "acme/home#2"));
+	expect(hanging).toBe(1);
+	expect(it.logs.filter((line) => line === "acme/home#1 run:1-builder")).toHaveLength(1);
+	expect(statusText([it.story()], it.now() + 5 * 60_000)).toContain("preparing a builder for 5m");
+
+	// Stopped: its git ends, and no agent starts.
+	inbox(it.home).ask("acme/home", 1, "stop");
+	await it.quickPass();
+	expect(hanging).toBe(0);
+	expect(it.waitsFor("dev")()).toBe(true);
+	expect(existsSync(join(runsOf(it.home, "acme/home#1"), "1-builder"))).toBe(false);
+
+	// Closed while the next one is prepared.
+	it.ask();
+	await quickUntil(() => hanging === 1);
+	Object.assign(it.github.issues.get(1) as object, { state: "closed" });
+	await it.quickPass();
+	expect(hanging).toBe(0);
+	expect(it.next()).toEqual({ over: "closed" });
 }, 60_000);

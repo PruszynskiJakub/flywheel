@@ -1,6 +1,6 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { agentHome, type Workspace, type workspaces } from "../git/workspace.ts";
+import { agentHome, type Background, type Workspace, type workspaces } from "../git/workspace.ts";
 import type { Effect, Millis, Observation, RepoName, Role, RunEnd, RunId, StoryId } from "../kernel/fact.ts";
 import { isMerged, lastRun, type Story } from "../kernel/story.ts";
 import { answerMessage, firstMessage, PROOF_FILE, proofOf, type Remark, remindMessage, systemPrompt } from "./briefing.ts";
@@ -10,6 +10,7 @@ import { type Box, boxOf, boxTrouble, claudeTmpOf, dropTmp, furnish, tmpOf } fro
 import { protectedProblems } from "../agent/finish.ts";
 import { earlierRounds, type Finding, openAfter } from "../agent/review.ts";
 import { BUILTIN_PROTECTED, type CheckRun, ENV_RUN_DIR, type Evidence, evidenceBook, type IssueRef, ownFiles, readJson, RUN, type RunContext, type RunRepo, scratchOf, short, type UserStory, writeJson } from "./context.ts";
+import { preparations, type Preparations } from "./preparations.ts";
 import * as agent from "./process.ts";
 import { aboutSkill, packSkills } from "./skills.ts";
 import type { Failure } from "../forge/pulls.ts";
@@ -51,6 +52,15 @@ export interface RunsDeps {
 	readonly now: () => Millis;
 	/** How to call Flywheel, for the agent's commands and hooks. */
 	readonly self?: readonly string[];
+	/** Outlives this object, which is made anew on every pass. */
+	readonly preparing?: Preparations;
+}
+
+/** What a run is told beside the spec. */
+export interface Material {
+	readonly remarks?: readonly Remark[];
+	readonly failures?: Readonly<Record<RepoName, readonly Failure[]>>;
+	readonly issue?: string | null;
 }
 
 /** How long an agent may go on after its last command was accepted. */
@@ -130,7 +140,7 @@ function ciFiles(failures: Readonly<Record<RepoName, readonly Failure[]>>): Reco
 	return files;
 }
 
-export function runs({ home, assignment, w, now, self = [process.execPath, join(PACKAGE, "src/cli.ts")] }: RunsDeps) {
+export function runs({ home, assignment, w, now, self = [process.execPath, join(PACKAGE, "src/cli.ts")], preparing = preparations() }: RunsDeps) {
 	const dirOf = (story: StoryId, run: RunId): string => runDirOf(home, story, run);
 
 	/** The story's repos as they stand: one whose PR has merged is only read from then on. */
@@ -173,15 +183,22 @@ export function runs({ home, assignment, w, now, self = [process.execPath, join(
 			return { dir, branch, sites: reposOf(story) };
 		},
 
+		/** Has a run started in the background, and says "not yet" until its agent is there. */
+		async begin(story: Story, effect: RunEffect, material: () => Promise<Material> = async () => ({})): Promise<"not yet" | void> {
+			if (agent.wasStarted(dirOf(story.id, effect.run))) return preparing.giveUp(story.id);
+			return preparing.begin(story.id, effect.run, async (background) => this.start(story, effect, await material(), background));
+		},
+
 		/** Prepares the workspace, writes the run's folder and starts the agent. A run that was started is left alone. */
-		async start(story: Story, effect: RunEffect, remarks: readonly Remark[] = [], failures: Readonly<Record<RepoName, readonly Failure[]>> = {}, issue: string | null = null): Promise<void> {
+		async start(story: Story, effect: RunEffect, { remarks = [], failures = {}, issue = null }: Material = {}, background?: Background): Promise<void> {
 			const runDir = dirOf(story.id, effect.run);
 			if (agent.wasStarted(runDir)) return;
 			const a = assignment(story.id);
 			const ws = this.workspace(story);
 			// The dev has just said how to go on, so they know what they pushed. Otherwise such a commit stops the story.
 			const takesTheirs = ["pushed", "respec", "wish"].includes(effect.cause.why);
-			await w.prepare(ws, takesTheirs);
+			await w.prepare(ws, takesTheirs, background);
+			background?.signal.throwIfAborted();
 			if (a.spec) await w.carry(ws, a.home, a.spec.sha, a.specDir, `spec: ${a.title}`);
 			const theirs: Record<RepoName, readonly string[]> = {};
 			for (const { name } of takesTheirs ? ws.sites.filter((site) => site.writable) : []) {
@@ -285,6 +302,8 @@ export function runs({ home, assignment, w, now, self = [process.execPath, join(
 			}
 			for (const program of [RUN.bin, RUN.shell]) chmodSync(join(runDir, program), 0o755);
 			writeJson(join(runDir, RUN.context), ctx);
+			// The last look: from here on it is an agent, which is ended in another way.
+			background?.signal.throwIfAborted();
 			await agent.launch(runDir, { ...agentEnv(runDir, a.ports, executor.mayRead), ...claudeEnv(ctx), ...(hidesNpmrc ? { NPM_CONFIG_USERCONFIG: join(runDir, RUN.npmrc) } : {}) });
 		},
 
@@ -299,15 +318,19 @@ export function runs({ home, assignment, w, now, self = [process.execPath, join(
 			const run = lastRun(story);
 			if (!run) return [];
 			const runDir = dirOf(story.id, run.id);
+			await preparing.giveUp(story.id);
 			await stopAgent(story, run.id);
-			// Ended already, or its effect is still pending: there is nothing to tell.
-			if (run.end || !agent.wasStarted(runDir)) return [];
+			if (run.end) return [];
+			// Never started, and nobody wants it any more.
+			if (!agent.wasStarted(runDir)) return [{ type: "ended", run: run.id, end: { how: "lost", why } }];
 			return [{ type: "ended", run: run.id, end: (await endOf(story, run.id)) ?? { how: "lost", why } }];
 		},
 
 		/** How the current run ended, if it has. Ends a process that is done, late or silent. */
 		async observe(story: Story): Promise<Observation[]> {
 			const run = lastRun(story);
+			// A stop and going on again may both have come since the last pass. What was prepared before is not wanted then.
+			await preparing.giveUp(story.id, run && !run.end ? run.id : null);
 			if (!run || run.end) return [];
 			const runDir = dirOf(story.id, run.id);
 			// Not started yet: its effect is still pending.

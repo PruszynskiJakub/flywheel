@@ -80,7 +80,8 @@ test.concurrent("a member that cannot be cloned holds the story; other repos on 
 	const origin = it.real.at("origin", "app");
 	await git(it.real.root, "clone", "--quiet", "--bare", origin, `${origin}.away`);
 	rmSync(origin, { recursive: true });
-	await it.pass();
+	// One begins to prepare the run, the next hears how it went.
+	await it.pass(2);
 	expect(it.next()).toMatchObject({ wait: { for: "retry", error: expect.stringContaining("clone") } });
 	expect(existsSync(join(it.home, "clones", "acme__app"))).toBe(false);
 	await git(it.real.root, "clone", "--quiet", "--bare", `${origin}.away`, origin);
