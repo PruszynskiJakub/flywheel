@@ -101,6 +101,11 @@ describe.if(boxes)("in the box", () => {
 
 	test.if(xcodeTools() !== null)("git and the compiler are Xcode's own, which nobody can change", async () => {
 		const xcode = xcodeTools() as string;
+		// A git that the machine has before Apple's, such as Homebrew's, is the one that counts there.
+		const run = async (script: string) => {
+			const { code, stdout } = await execIn(exec, box())({ argv: ["/bin/sh", "-c", script], cwd: repo, env: { ...process.env, PATH: "/usr/bin:/bin" } });
+			return code === 0 ? stdout.trim() : "refused";
+		};
 		expect(await run("command -v git")).toBe(join(xcode, "usr/bin/git"));
 		expect(await run("echo '#include <stdio.h>\nint main(){puts(\"built\");}' > ~/m.c && cc ~/m.c -o ~/m && ~/m")).toBe("built");
 		expect(await run(`touch ${xcode}/x`)).toBe("refused");
