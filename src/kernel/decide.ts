@@ -139,6 +139,16 @@ export function decide(story: Story, now: Millis): Decision {
 	}
 }
 
+/** Nothing is left but for people to merge: what has to be green is green, and nothing is in the way. */
+export function onlyToMerge(story: Story, now: Millis): boolean {
+	const next = decide(story, now);
+	if (!("wait" in next) || next.wait.for !== "merge") return false;
+	return story.repos.every(({ name, access, ci }) => {
+		const state = story.seen.get(name)?.state;
+		return access === "reads" || state?.is === "merged" || (state?.is === "open" && state.merge === "clean" && (!ci || state.ci === "green"));
+	});
+}
+
 function afterReview(story: Story, review: Extract<Run["end"], { how: "reviewed" }>, now: Millis): Decision {
 	const blocking = review.open.filter((finding) => finding.blocking);
 	const built = story.runs.findLast((run) => run.end?.how === "finished")?.end;

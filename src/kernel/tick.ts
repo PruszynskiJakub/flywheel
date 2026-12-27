@@ -158,25 +158,51 @@ async function advance(deps: Deps, id: StoryId, mayRun: boolean): Promise<boolea
 	throw new Error(`no rest after ${MAX_STEPS} steps`);
 }
 
-/** One pass over every story. It keeps nothing in memory between passes, so a restart is just the next pass. */
+/** How many stories are looked at side by side. Each asks its forges several things at once. */
+const LOOKS = 4;
+
+/** Carries work out one after the other, in the order in which it comes. */
+export function oneByOne(): <T>(work: () => Promise<T>) => Promise<T> {
+	let line: Promise<unknown> = Promise.resolve();
+	return (work) => {
+		const mine = line.then(work);
+		line = mine.catch(() => {});
+		return mine;
+	};
+}
+
+/** One pass over every story. They are looked at side by side, and moved on one by one, so the others go on while one forge is slow. It keeps nothing in memory between passes, so a restart is just the next pass. */
 export async function tick(deps: Deps): Promise<void> {
 	const wanting: Story[] = [];
 	const all: StoryId[] = [];
 	let live = 0;
-	for (const id of deps.journal.stories()) {
+	const inTurn = oneByOne();
+	const move = async (id: StoryId): Promise<void> => {
 		try {
-			let story = fold(deps.journal.read(id));
-			if (!("over" in decide(story, deps.now()))) {
-				for (const seen of await deps.world.observe(story)) {
+			const before = fold(deps.journal.read(id));
+			if ("over" in decide(before, deps.now())) return;
+			const observed = await deps.world.observe(before);
+			await inTurn(async () => {
+				let story = before;
+				for (const seen of observed) {
 					if (!isNews(story, seen)) continue;
 					deps.journal.append(id, { ...seen, at: deps.now() });
 					story = fold(deps.journal.read(id));
 				}
 				if (await advance(deps, id, false)) wanting.push(fold(deps.journal.read(id)));
-			}
+			});
 		} catch (error) {
 			deps.log(`${id}: ${message(error)}`);
 		}
+	};
+	const ids = deps.journal.stories();
+	const left = [...ids];
+	await Promise.all(
+		Array.from({ length: LOOKS }, async () => {
+			for (let id = left.shift(); id !== undefined; id = left.shift()) await move(id);
+		}),
+	);
+	for (const id of ids) {
 		try {
 			if (lastRun(fold(deps.journal.read(id)))?.end === null) live++;
 			all.push(id);

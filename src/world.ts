@@ -7,7 +7,7 @@ import type { workspaces } from "./git/workspace.ts";
 import { withoutSecrets } from "./secrets.ts";
 import type { Effect, Observation, Pr, RepoName, Sha, StoryId } from "./kernel/fact.ts";
 import { isMerged, pushedTo, type Story } from "./kernel/story.ts";
-import type { World } from "./kernel/tick.ts";
+import { oneByOne, type World } from "./kernel/tick.ts";
 import type { issueLocks } from "./intake/lock.ts";
 import type { IssueRef } from "./run/context.ts";
 import type { Assignment, runs } from "./run/runs.ts";
@@ -34,6 +34,8 @@ const message = (error: unknown): string => (error instanceof Error ? error.mess
 
 /** The real world: agents, git and the forges. */
 export function world({ assignment, runs, w, forge, pullsAt, locks, own = async () => [], log = () => {} }: WorldDeps): World {
+	/** Stories are looked at side by side. What works on this machine's clones and agents is done one at a time all the same. */
+	const here = oneByOne();
 	const targetOf = (story: Story, repo: RepoName): Target => {
 		const found = assignment(story.id).repos.find((r) => r.name === repo);
 		if (!found) throw new Error(`${story.id} has no repo ${repo}`);
@@ -200,10 +202,10 @@ export function world({ assignment, runs, w, forge, pullsAt, locks, own = async 
 	return {
 		async observe(story) {
 			// The dev stopped it: that comes before anything the agent may still do.
-			const halted = story.stop ? await runs.halt(story, "the dev stopped it") : [];
+			const halted = story.stop ? await here(() => runs.halt(story, "the dev stopped it")) : [];
 			if (halted.length > 0) return halted;
 			// How a run ended is on this machine. It is taken first, and no trouble with a forge may hide it.
-			const ended = await runs.observe(story);
+			const ended = await here(() => runs.observe(story));
 			if (ended.length > 0) return ended;
 			const watched = [...story.prs].filter(([repo]) => !isMerged(story, repo));
 			// The issue is asked first: a merge closes it, so a PR looked at after that shows the merge.
@@ -212,13 +214,13 @@ export function world({ assignment, runs, w, forge, pullsAt, locks, own = async 
 			const home = seen.find((o) => o.type === "seen" && o.repo === story.home);
 			const is = home?.type === "seen" ? home.state.is : null;
 			// Merged or closed: whatever an agent is still doing, nobody waits for it.
-			const over = dropped || is === "merged" || is === "closed" ? await runs.halt(story, dropped ? "the issue was closed" : `the ${story.home} PR was ${is}`) : [];
+			const over = dropped || is === "merged" || is === "closed" ? await here(() => runs.halt(story, dropped ? "the issue was closed" : `the ${story.home} PR was ${is}`)) : [];
 			const homeMerged = is === "merged" || is === "unreachable";
 			if (!dropped || homeMerged) return [...over, ...answers, ...seen, ...(over.length > 0 || is === "merged" || is === "closed" ? [] : await wishes(story))];
 			return [...over, ...seen.filter((o) => o.type !== "seen" || o.repo !== story.home), { type: "seen", repo: story.home, state: { is: "closed" } }];
 		},
 
-		async perform(story, effect) {
+		perform: (story, effect) => here(async () => {
 			const a = assignment(story.id);
 			switch (effect.do) {
 				case "run":
@@ -260,6 +262,6 @@ export function world({ assignment, runs, w, forge, pullsAt, locks, own = async 
 					return locks.release(clone, a.issue.number);
 				}
 			}
-		},
+		}),
 	};
 }

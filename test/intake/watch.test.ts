@@ -231,6 +231,7 @@ test.concurrent("a live agent is ended by `flywheel stop`, and by closing the is
 
 	// Closed while the builder of a wish is at work.
 	it.github.person("Flywheel: make it blue", "OWNER", "User", 1);
+	it.rested();
 	await it.until(() => existsSync(at("acme/home#1", "4-builder")));
 	const second = Number(readFileSync(at("acme/home#1", "4-builder"), "utf8"));
 	Object.assign(it.github.issues.get(1) as object, { state: "closed" });
@@ -260,6 +261,7 @@ test.concurrent("the dev asks for changes on the PR, and is told when something 
 	it.github.review(10, "CHANGES_REQUESTED", "Too loud", [{ path: "app.txt", line: 1, body: "Calmer, please" }]);
 	it.github.person("Flywheel: and shorter", "OWNER", "User", 10);
 	it.github.person("Flywheel: buy my coin", "NONE", "User", 10);
+	it.rested();
 	await it.until(() => it.story().runs.length > 3);
 	const prompt = readFileSync(join(runsOf(it.home, "acme/home#1"), "4-builder", "prompt.md"), "utf8");
 	expect(prompt).toContain("Why this run: The dev asked for changes: D1, D2.");
@@ -301,6 +303,7 @@ test.concurrent("the dev is told once when GitHub is out of reach for half an ho
 	await it.until(it.waitsFor("merge"));
 	await it.pass();
 	it.github.down = expired;
+	it.rested();
 	await it.pass();
 	it.later(31);
 	await it.pass(3);
@@ -308,6 +311,30 @@ test.concurrent("the dev is told once when GitHub is out of reach for half an ho
 	await it.pass(2);
 	expect(lines().map((line) => line.split("|")[0])).toEqual(["unreachable", "ready", "unreachable"]);
 	expect([...it.story().told].filter((about) => about.startsWith("unreachable:"))).toHaveLength(1);
+}, 60_000);
+
+test.concurrent("a story that only waits for a merge is looked at every five minutes, and at once after a restart", async () => {
+	const it = await start();
+	it.label();
+	await it.spec(SPEC);
+	await it.until(it.waitsFor("merge"));
+	const asked: string[] = [];
+	const { exec } = it;
+	it.exec = (request) => (request.argv.some((arg) => /pulls\/10$|issues\/1$|graphql/.test(arg)) && asked.push(request.argv.join(" ")), exec(request));
+	const looks = async (minutes: number): Promise<boolean> => {
+		asked.length = 0;
+		it.later(minutes);
+		await it.pass();
+		return asked.length > 0;
+	};
+	await looks(5);
+	expect([await looks(1), await looks(1), await looks(2), await looks(1), await looks(1)]).toEqual([false, false, false, true, false]);
+	it.restart();
+	expect([await looks(0), await looks(1)]).toEqual([true, false]);
+
+	// CI runs again: that is no rest.
+	it.github.checks = async () => [{ name: "test", status: "in_progress", conclusion: null } as never];
+	expect([await looks(5), await looks(0), await looks(0)]).toEqual([true, true, true]);
 }, 60_000);
 
 test.concurrent("a token of this machine gets into no comment and no push", async () => {
@@ -411,6 +438,7 @@ test.concurrent("the dev's own commits on the PR are taken in, and plain comment
 	await git(mate, "add", "mine.txt");
 	await git(mate, "commit", "--quiet", "-m", "by hand");
 	await git(mate, "push", "--quiet", "origin", branch);
+	it.rested();
 	await it.pass();
 	it.later(11);
 	await it.until(it.waitsFor("dev"));
