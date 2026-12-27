@@ -3,6 +3,7 @@ import { appendFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmS
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { issueLocks } from "../../src/intake/lock.ts";
+import { notesOf } from "../../src/run/friction.ts";
 import { runsOf } from "../../src/run/runs.ts";
 import { logsText, statusText } from "../../src/view/status.ts";
 import { APPROVE, BUILD, commitAll, git, SPEC_DIR, write } from "../run/fixture.ts";
@@ -59,9 +60,11 @@ test.concurrent("a label starts a story; the merge ends it and cleans up; a new 
 	// Old runs go; what is known about the story stays.
 	expect(existsSync(runsOf(it.home, "acme/home#1"))).toBe(true);
 	await it.until(it.waitsFor("merge", "acme/home#1~2"));
+	writeFileSync(join(runsOf(it.home, "acme/home#1"), "1-builder", "friction.jsonl"), '{"role":"builder","note":"Slow tests"}\n');
 	it.later(31 * 24 * 60);
-	await it.pass();
-	expect(existsSync(runsOf(it.home, "acme/home#1"))).toBe(false);
+	await it.pass(2);
+	expect(readdirSync(runsOf(it.home, "acme/home#1"), { recursive: true })).toEqual(["1-builder", "1-builder/friction.jsonl"]);
+	expect(notesOf(it.home, it.story()).map(({ note }) => note)).toEqual(["Slow tests"]);
 	expect(existsSync(runsOf(it.home, "acme/home#1~2"))).toBe(true);
 	expect(it.story().runs).toHaveLength(2);
 }, 60_000);

@@ -16,7 +16,8 @@ import type { Millis, StoryId } from "./kernel/fact.ts";
 import { fold } from "./kernel/story.ts";
 import { type Journal, outage, readAll, tick, type World, type Load } from "./kernel/tick.ts";
 import { preparations, type Preparations } from "./run/preparations.ts";
-import { type Assignment, folderOf, runs, runsOf } from "./run/runs.ts";
+import { dropRuns } from "./run/friction.ts";
+import { type Assignment, folderOf, runs } from "./run/runs.ts";
 import { boxOf, withinBox } from "./run/sandbox.ts";
 import { LONG_AWAY, type News, notify, outOfReach, waitsForDev } from "./notify.ts";
 import { ownSecrets } from "./secrets.ts";
@@ -191,7 +192,7 @@ export function passes({ home, exec, now, log, self, free = freePercent, load, p
 			if (machine.notify !== null) await tellDev(machine.notify, tell);
 			for (const story of readAll(journal).stories) {
 				// The journal stays: it is small, and it is the only record of how the work went.
-				if (now() - (journal.read(story.id).at(-1)?.at ?? 0) > machine.retentionDays * DAY && isOver(story, now())) rmSync(runsOf(home, story.id), { recursive: true, force: true });
+				if (now() - (journal.read(story.id).at(-1)?.at ?? 0) > machine.retentionDays * DAY && isOver(story, now())) dropRuns(home, story.id);
 			}
 			return { pollSeconds: machine.pollSeconds };
 		} catch (error) {
