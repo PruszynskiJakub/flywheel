@@ -132,7 +132,10 @@ export async function watched(script: string, hub = false, host: string | null =
 			await commitAll(mate, "spec");
 			await git(mate, "push", "--quiet", "--force", "origin", branch);
 		},
+		/** The watch has not looked for a while at a story that only waits for a merge, so the next pass does. */
+		rested: () => self.later(5),
 		async merge(index = 0): Promise<void> {
+			self.rested();
 			const pull = github.pulls[index] as FakeGitHub["pulls"][number];
 			const name = pull.repo.split("/")[1] as string;
 			await land(name, pull.branch);
@@ -142,6 +145,7 @@ export async function watched(script: string, hub = false, host: string | null =
 		async mergeOnGitLab(): Promise<void> {
 			const [merge] = gitlab.merges;
 			if (!merge) throw new Error("there is no MR");
+			self.rested();
 			await land(merge.repo.split("/").at(-1) as string, merge.branch);
 			merge.state = "merged";
 		},
