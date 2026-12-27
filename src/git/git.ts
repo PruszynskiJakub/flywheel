@@ -33,14 +33,18 @@ export const isUnreachable = (result: Pick<ExecResult, "stderr" | "timedOut">): 
 /** What an agent may have put in a repo must not run with the dev's rights, and no hook is for us. */
 const HARMLESS = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"];
 
+/** Every story waits while git works, so nothing may take for ever. But what is cut off starts from nothing the next time. */
+const LOCAL_TIMEOUT = 10 * 60_000;
 const REMOTE_TIMEOUT = 5 * 60_000;
+/** The whole of a repo, once for each on this machine. */
+const CLONE_TIMEOUT = 30 * 60_000;
 
 export function gitWith(exec: Exec, bin = "git"): Git {
 	const env: Record<string, string | undefined> = { ...process.env, LC_ALL: "C", GIT_TERMINAL_PROMPT: "0" };
 	for (const name of LOCATION) delete env[name];
 
-	const run = (cwd: string, args: readonly string[], timeoutMs?: number): Promise<ExecResult> =>
-		exec({ argv: [bin, "-C", cwd, ...HARMLESS, ...args], env, ...(timeoutMs === undefined ? {} : { timeoutMs }) });
+	const run = (cwd: string, args: readonly string[], timeoutMs = LOCAL_TIMEOUT): Promise<ExecResult> =>
+		exec({ argv: [bin, "-C", cwd, ...HARMLESS, ...args], env, timeoutMs });
 	const failure = (args: readonly string[], result: ExecResult): string =>
 		`git ${args.join(" ")}: ${result.timedOut ? "timed out" : result.stderr.trim() || result.stdout.trim() || `exit ${result.code}`}`;
 
@@ -56,7 +60,7 @@ export function gitWith(exec: Exec, bin = "git"): Git {
 			return result.code === 0;
 		},
 		async remote(cwd: string, ...args: string[]) {
-			const result = await run(cwd, args, REMOTE_TIMEOUT);
+			const result = await run(cwd, args, args[0] === "clone" ? CLONE_TIMEOUT : REMOTE_TIMEOUT);
 			if (result.code === 0) return result.stdout.trimEnd();
 			throw isUnreachable(result) ? new Unreachable(failure(args, result)) : new Error(failure(args, result));
 		},
