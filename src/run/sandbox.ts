@@ -174,15 +174,16 @@ const pattern = (path: string): string => realish(path).replace(/[.+*?^${}()|[\]
 
 /**
  * pnpm 12 locks its store in folders of these names, wherever TMPDIR points, and does not start without them. They are
- * the dev's pnpm's as well. So no link may be made there: it would send the dev's pnpm elsewhere.
+ * the dev's pnpm's as well. So only plain files may be made there: a link would send the dev's pnpm elsewhere, and it
+ * fails on a folder. None may go, as a lock that is held would then be free for another.
  */
-function pnpmLocks(uid = process.getuid?.() ?? 0): string {
-	const folder = `^/private/tmp/pnpm-[a-z-]+-locks-${uid}`;
+function pnpmLocks(): string {
+	const folder = `^/private/tmp/pnpm-[a-z-]+-locks-${process.getuid?.() ?? 0}`;
 	const [folders, locks] = [`(regex #"${folder}$")`, `(regex #"${folder}/[^/]+\\.lock$")`];
 	return `(allow file-read-data ${folders} ${locks})
-(allow file-write-create file-write-mode ${folders})
-(allow file-write* ${locks})
-(deny file-write-create (require-all (regex #"${folder}(/|$)") (vnode-type SYMLINK)))
+(allow file-write-create (require-all ${folders} (vnode-type DIRECTORY)) (require-all ${locks} (vnode-type REGULAR-FILE)))
+(allow file-write-mode ${folders} ${locks})
+(allow file-write-data ${locks})
 `;
 }
 

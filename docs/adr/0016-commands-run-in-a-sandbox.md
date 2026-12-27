@@ -38,7 +38,8 @@ wrote there ran later with the dev's rights.
 - On macOS commands may use the service that watches files (FSEvents), as dev servers do not start without it. It tells
   them the names of files that change anywhere, also the dev's, but not what is in them.
 - On macOS commands may write pnpm's lock files in `/tmp`, which pnpm 12 does not start without. The dev's own pnpm uses the
-  same ones, so an agent can make it wait. Links are refused there.
+  same ones, so an agent can make it wait. Only plain files can be made there, and none can be removed or renamed: a folder
+  in the place of a lock would make the dev's pnpm fail.
 - Flutter does not run: its SDK writes to its own folder. `mayWrite` for that folder would let an agent change a program
   that the dev runs.
 - The network is open. An agent can still send away what it can read, and reach servers on this machine.
