@@ -2,6 +2,8 @@
 import { existsSync } from "node:fs";
 import { resolve, sep } from "node:path";
 import { agentCommand } from "./agent/commands.ts";
+import { serve } from "./agent/mcp.ts";
+import { shell } from "./agent/shell.ts";
 import { hook } from "./agent/guard.ts";
 import { diskText, freePercent } from "./disk.ts";
 import { exec } from "./exec.ts";
@@ -13,6 +15,7 @@ import { loadMachine, loadRepo } from "./intake/config.ts";
 import { inbox, isOver, latest } from "./intake/intake.ts";
 import { held, readAll, taking } from "./kernel/tick.ts";
 import type { Story } from "./kernel/story.ts";
+import { readContext } from "./run/context.ts";
 import { runDirOf } from "./run/runs.ts";
 import { launchdFile } from "./service.ts";
 import { day, doctor, doctorText } from "./view/doctor.ts";
@@ -57,6 +60,9 @@ function storyOf(repo: string, issue: number): Story | null {
 		return fail(`The story of ${repo}#${issue} cannot be read: ${error instanceof Error ? error.message : String(error)}`);
 	}
 }
+
+const asAgent = (argv: readonly string[], stdin: () => Promise<string>) => agentCommand(argv, { env: process.env, cwd: process.cwd(), exec, git: gitWith(exec), stdin });
+const serveTools = (): Promise<void> => serve(readContext(process.env)?.role ?? null, (argv, stdin) => asAgent(argv, async () => stdin));
 
 const [area, ...args] = process.argv.slice(2);
 switch (area) {
@@ -146,11 +152,17 @@ switch (area) {
 		break;
 	}
 	case "agent": {
-		const reply = await agentCommand(args, { env: process.env, cwd: process.cwd(), exec, git: gitWith(exec), stdin: () => Bun.stdin.text() });
+		const reply = await asAgent(args, () => Bun.stdin.text());
 		console.log(reply.text);
 		process.exit(reply.code);
 		break;
 	}
+	case "mcp":
+		await serveTools();
+		break;
+	case "box":
+		process.exit(await shell(args[0] ?? "", process.env, process.cwd(), serveTools));
+		break;
 	case "hook": {
 		const out = hook(args[0] ?? "", await Bun.stdin.text(), process.env);
 		if (out) console.log(out);

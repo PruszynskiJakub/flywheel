@@ -1,10 +1,11 @@
 /**
- * `flywheel agent <command>`: the agent's only way to talk to Flywheel. Commands check, write files in
+ * The agent's only way to talk to Flywheel: as tools (`mcp.ts`), or as `flywheel agent <command>`. They run outside
+ * the sandbox, and whatever they do with files of the agent's, they do inside it. Commands check, write files in
  * the run's folder and commit the files only code writes. When a run's last command is accepted, its
  * end is complete on disk; the watch only reads it.
  */
 import { createHash } from "node:crypto";
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs";
+import { appendFileSync, existsSync } from "node:fs";
 import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { Exec } from "../exec.ts";
@@ -12,7 +13,8 @@ import { ownSecrets, secretsIn } from "../secrets.ts";
 import type { Git } from "../git/git.ts";
 import { workspaces } from "../git/workspace.ts";
 import type { Outcome, Revision, RunEnd } from "../kernel/fact.ts";
-import { type Evidence, homeOf, readContext, RUN, type RunContext, showHeads, specFile, type Verdict, workspaceOf, writeJson } from "../run/context.ts";
+import { type Evidence, homeOf, readContext, RUN, type RunContext, scratchOf, showHeads, specFile, type Verdict, workspaceOf, writeJson } from "../run/context.ts";
+import { execIn, withinBox } from "../run/sandbox.ts";
 import { finishProblems, renderHandoff } from "./finish.ts";
 import { helpText } from "./help.ts";
 import { earlierRounds, openAfter, parseSubmission, renderReview, SHAPE, toKernel, toRound } from "./review.ts";
@@ -31,20 +33,19 @@ export interface Reply {
 	readonly text: string;
 }
 
-export const USAGE = `Usage: $FLYWHEEL_BIN agent <command> [flags]
+export const USAGE = `The tools and their fields:
 
-  evidence --story N --verdict pass|fail|person|unverified --proof "what you did and saw"
-           [--repro "steps"] [--file path]...                             (builder)
-  ask      --question "..."                                               (builder; then stop)
-  finish   --outcome ready|ready-fast|sliced|continue|blocked|too-big|nothing-to-do
-           --summary "..." --next "..."                                   (builder; ends the run)
-  review   < JSON on stdin                                                (reviewer; ends the run)
-  friction --note "..."                                                   (both)
-  help     [evidence|finish|pr|review|repair]
+  evidence  story, verdict pass|fail|person|unverified, proof, repro, file    (builder)
+  ask       question                                                         (builder; then stop)
+  finish    outcome ready|ready-fast|sliced|continue|blocked|too-big|nothing-to-do,
+            summary, next                                                    (builder; ends the run)
+  review    statuses, findings, unverified                                   (reviewer; ends the run)
+  friction  note                                                             (both)
+  help      topic evidence|finish|pr|review|repair
 `;
 
-const VERDICTS: readonly string[] = ["pass", "fail", "person", "unverified"] satisfies Verdict[];
-const OUTCOMES: readonly string[] = ["ready", "ready-fast", "sliced", "continue", "blocked", "too-big", "nothing-to-do"] satisfies Outcome[];
+export const VERDICTS: readonly string[] = ["pass", "fail", "person", "unverified"] satisfies Verdict[];
+export const OUTCOMES: readonly string[] = ["ready", "ready-fast", "sliced", "continue", "blocked", "too-big", "nothing-to-do"] satisfies Outcome[];
 const IMAGE = /\.(png|jpe?g|gif|webp|svg)$/i;
 const VIDEO = /\.(mp4|mov|webm|mkv|avi|m4v)$/i;
 
@@ -67,45 +68,52 @@ function flagsOf(command: string, args: readonly string[], names: readonly strin
 }
 const one = (flags: Flags, name: string): string => flags[name]?.at(-1)?.trim() ?? "";
 
+/** The first of these files that is there, read as the agent's own commands could. An agent must not get at more by naming a file here. */
+async function read(inBox: Exec, files: readonly string[]): Promise<{ readonly at: string; readonly bytes: Buffer } | null> {
+	const { code, stdout } = await inBox({ argv: ["sh", "-c", 'for f do [ -f "$f" ] && [ -r "$f" ] && { printf "%s\\n" "$f"; base64 < "$f"; exit 0; }; done; exit 3', "sh", ...files] });
+	const cut = stdout.indexOf("\n");
+	return code === 0 ? { at: stdout.slice(0, cut), bytes: Buffer.from(stdout.slice(cut + 1), "base64") } : null;
+}
+
 /** Keeps a proof file in the spec folder under a name made from its content, so that stories can share it. */
-function keep(ctx: RunContext, from: string): string {
+async function keep(ctx: RunContext, inBox: Exec, { at, bytes }: { readonly at: string; readonly bytes: Buffer }): Promise<string> {
 	const home = homeOf(ctx).path;
 	const dir = join(home, specFile(ctx, "evidence"));
-	const hash = createHash("sha256").update(readFileSync(from)).digest("hex").slice(0, 12);
-	const to = join(dir, `${hash}${extname(from).toLowerCase()}`);
-	if (from !== to) {
-		mkdirSync(dir, { recursive: true });
+	const hash = createHash("sha256").update(bytes).digest("hex").slice(0, 12);
+	const to = join(dir, `${hash}${extname(at).toLowerCase()}`);
+	if (at !== to) {
 		// A file the agent put straight into evidence/ is moved, so it does not stay there under two names.
-		const already = existsSync(to);
-		if (dirname(from) !== dir) already || copyFileSync(from, to);
-		else if (already) rmSync(from);
-		else renameSync(from, to);
+		const { code, stderr } = await inBox({ argv: ["sh", "-c", 'mkdir -p -- "$(dirname -- "$1")" && base64 --decode > "$1" && { [ -z "$2" ] || rm -f -- "$2"; }', "sh", to, dirname(at) === dir ? at : ""], stdin: bytes.toString("base64") });
+		if (code !== 0) throw new Error(`cannot write ${relative(home, to)}: ${stderr.trim()}`);
 	}
 	return relative(home, to);
 }
 
-function evidence(ctx: RunContext, args: readonly string[], cwd: string, own: readonly string[]): string {
+async function evidence(ctx: RunContext, args: readonly string[], cwd: string, own: readonly string[], inBox: Exec): Promise<string> {
 	const flags = flagsOf("evidence", args, ["story", "verdict", "proof", "repro", "file"]);
 	const story = Number(one(flags, "story"));
 	const verdict = one(flags, "verdict");
 	const proof = one(flags, "proof");
-	const files = (flags.file ?? []).map((file) => {
-		if (isAbsolute(file)) return file;
-		// Agents move between the story folder and its repos; take the file from wherever it is.
-		return [cwd, homeOf(ctx).path, ctx.dir].map((base) => resolve(base, file)).find(existsSync) ?? resolve(cwd, file);
-	});
+	const files = flags.file ?? [];
+	// Agents move between the story folder and its repos; take the file from wherever it is.
+	const found = await Promise.all(files.map((file) => read(inBox, isAbsolute(file) ? [file] : [cwd, homeOf(ctx).path, ctx.dir, scratchOf(ctx)].map((base) => resolve(base, file)))));
+	const proofs = found.filter((file) => file !== null);
 	const problems = [
-		...(ctx.stories.some((s) => s.number === story) ? [] : [`--story must be one of ${ctx.stories.map((s) => s.number).join(", ")}`]),
-		...(VERDICTS.includes(verdict) ? [] : [`--verdict must be one of ${VERDICTS.join(", ")}`]),
-		...(proof ? [] : ["--proof is required: what you did and what you saw"]),
-		...files.filter((file) => !existsSync(file)).map((file) => `there is no file ${file}`),
+		...(ctx.stories.some((s) => s.number === story) ? [] : [`story must be one of ${ctx.stories.map((s) => s.number).join(", ")}`]),
+		...(VERDICTS.includes(verdict) ? [] : [`verdict must be one of ${VERDICTS.join(", ")}`]),
+		...(proof ? [] : ["proof is required: what you did and what you saw"]),
+		...files.filter((_, i) => found[i] === null).map((file) => `there is no file ${file} that your commands can read`),
 		...(files.some((f) => VIDEO.test(f)) && !files.some((f) => IMAGE.test(f)) ? ["a video needs a screenshot with it: the reviewer cannot watch video"] : []),
 	];
 	if (problems.length > 0) refuse("evidence", problems);
 	// Before it is committed: taking a secret out of the history is a lot more work.
-	const holds = [["--proof", proof], ["--repro", one(flags, "repro")], ...files.map((file) => [file, readFileSync(file, "utf8")])].flatMap(([where = "", text = ""]) => secretsIn(text, own).map((kind) => `${where} holds ${kind}`));
+	const holds = [["proof", proof], ["repro", one(flags, "repro")], ...proofs.map(({ at, bytes }) => [at, bytes.toString("utf8")])].flatMap(([where = "", text = ""]) => secretsIn(text, own).map((kind) => `${where} holds ${kind}`));
 	if (holds.length > 0) refuse("evidence", holds, LEAVE_OUT);
-	const kept = [...new Set(files.map((file) => keep(ctx, file)))];
+	const kept: string[] = [];
+	for (const file of proofs) {
+		const at = await keep(ctx, inBox, file);
+		if (!kept.includes(at)) kept.push(at);
+	}
 	const record: Evidence = { spec: ctx.spec, story, verdict: verdict as Verdict, proof, repro: one(flags, "repro") || null, files: kept };
 	appendFileSync(join(ctx.runDir, RUN.evidence), `${JSON.stringify(record)}\n`);
 	return `recorded: story ${story} ${verdict}.${kept.length > 0 ? `\nKept in ${ctx.home}/ as ${kept.join(", ")}. Commit it there; the PR links it from the branch.` : ""}`;
@@ -132,7 +140,9 @@ export async function agentCommand(argv: readonly string[], deps: CommandDeps): 
 
 async function carryOut(command: string, args: readonly string[], ctx: RunContext, deps: CommandDeps): Promise<string> {
 	const own = ownSecrets(deps.exec, { hosts: ctx.repos.flatMap((repo) => (repo.gitlab ? [repo.gitlab] : [])) }, deps.env);
-	const w = workspaces(deps.git, own);
+	const w = workspaces(deps.git, own, withinBox(deps.exec, ctx.box ?? null));
+	/** Where the agent's own commands run. */
+	const inBox = ctx.box ? execIn(deps.exec, ctx.box) : deps.exec;
 	/** What an agent writes here is posted on the issue. */
 	const clean = async (...texts: readonly string[]): Promise<void> => {
 		const kinds = secretsIn(texts.join("\n"), await own());
@@ -146,14 +156,14 @@ async function carryOut(command: string, args: readonly string[], ctx: RunContex
 	};
 	switch (command) {
 		case "evidence":
-			return evidence(ctx, args, deps.cwd, await own());
+			return evidence(ctx, args, deps.cwd, await own(), inBox);
 		case "friction": {
-			const note = one(flagsOf(command, args, ["note"]), "note") || refuse(command, ["--note is required"]);
+			const note = one(flagsOf(command, args, ["note"]), "note") || refuse(command, ["note is required"]);
 			appendFileSync(join(ctx.runDir, RUN.friction), `${JSON.stringify({ role: ctx.role, note })}\n`);
 			return "friction noted; carry on.";
 		}
 		case "ask": {
-			const question = one(flagsOf(command, args, ["question"]), "question") || refuse(command, ["--question is required"]);
+			const question = one(flagsOf(command, args, ["question"]), "question") || refuse(command, ["question is required"]);
 			await clean(question);
 			end(ctx, { how: "asked", question });
 			return "Question recorded; Flywheel passes it to the dev. Stop now and do nothing else. This session resumes with the answer.";
@@ -162,14 +172,14 @@ async function carryOut(command: string, args: readonly string[], ctx: RunContex
 			const flags = flagsOf(command, args, ["outcome", "summary", "next"]);
 			const [outcome, summary, next] = [one(flags, "outcome"), one(flags, "summary"), one(flags, "next")];
 			const wrong = [
-				...(OUTCOMES.includes(outcome) ? [] : [`--outcome must be one of ${OUTCOMES.join(", ")}`]),
-				...(summary ? [] : ["--summary is required: what changed, what is proven, what is not"]),
-				...(next ? [] : ['--next is required: the next action for whoever continues ("none" when done)']),
+				...(OUTCOMES.includes(outcome) ? [] : [`outcome must be one of ${OUTCOMES.join(", ")}`]),
+				...(summary ? [] : ["summary is required: what changed, what is proven, what is not"]),
+				...(next ? [] : ['next is required: the next action for whoever continues ("none" when done)']),
 			];
 			if (wrong.length > 0) refuse(command, wrong);
 			await clean(summary, next);
-			const problems = await finishProblems(ctx, outcome as Outcome, { exec: deps.exec, w });
-			if (problems.length > 0) refuse(command, problems, "Fix these, then call finish again. If you cannot, finish with --outcome blocked.");
+			const problems = await finishProblems(ctx, outcome as Outcome, { exec: inBox, w });
+			if (problems.length > 0) refuse(command, problems, "Fix these, then call finish again. If you cannot, finish with outcome blocked.");
 			const revision = await commitOwn("handoffs.md", renderHandoff(ctx, outcome as Outcome, summary, next), "flywheel: handoff");
 			end(ctx, { how: "finished", outcome: outcome as Outcome, summary, revision });
 			return `finished (${outcome}) at ${showHeads(revision)}. Flywheel takes it from here. Stop now.`;
@@ -179,7 +189,7 @@ async function carryOut(command: string, args: readonly string[], ctx: RunContex
 			const said = await deps.stdin();
 			await clean(said);
 			const parsed = parseSubmission(said, openAfter(earlier, ctx.wishes).map((f) => f.id), ctx.repos.map((r) => r.name));
-			if ("problems" in parsed) return refuse(command, parsed.problems, `Send one JSON object on stdin, shaped like this:\n${SHAPE}`);
+			if ("problems" in parsed) return refuse(command, parsed.problems, `Its input is shaped like this:\n${SHAPE}`);
 			const round = { ...toRound(parsed.ok, earlier, ctx.run, await w.revision(ws)), ...(ctx.ofSlices ? { ofSlices: true as const } : {}) };
 			const rounds = [...earlier, round];
 			const revision = await commitOwn("review.md", renderReview(rounds, ctx.wishes), `flywheel: review round ${rounds.length}`);

@@ -8,7 +8,7 @@ import { prFile } from "../agent/finish.ts";
 import { earlierRounds, type Finding, openAfter } from "../agent/review.ts";
 import type { Cause, Limits, RepoName, Role } from "../kernel/fact.ts";
 import { isMerged, onlySliced, pushedTo, type Run, type Story } from "../kernel/story.ts";
-import { type CheckRun, evidenceBook, homeOf, RUN, type RunContext, short, showHeads, SLICES, slicesOf, specFile } from "./context.ts";
+import { type CheckRun, evidenceBook, homeOf, RUN, type RunContext, scratchOf, short, showHeads, SLICES, slicesOf, specFile } from "./context.ts";
 
 /** A comment that asks for nothing by its form. */
 export interface Remark {
@@ -35,6 +35,8 @@ export interface BriefingInput {
 	readonly passed: readonly CheckRun[];
 	/** Rule files of the repos, as `<repo>/<path>`. Their text from the base is in the run's folder. */
 	readonly rules: readonly string[];
+	/** Whether the issue is in the run's folder. */
+	readonly issue: boolean;
 	/** What this run can choose from: what to call each by, and what it says of itself. */
 	readonly skills: readonly { readonly name: string; readonly about: string }[];
 	/** In which people merge the PRs of the repos other than the home. */
@@ -63,7 +65,7 @@ const refs = (findings: readonly Finding[]): string => findings.map((f) => `${f.
 
 const isWish = ({ wishes }: RunContext, { id }: Finding): boolean => wishes.some((wish) => wish.id === id);
 
-function task({ ctx, rules, story }: BriefingInput): string[] {
+function task({ ctx, rules, story, issue: hasIssue }: BriefingInput): string[] {
 	const { issue } = ctx;
 	return [
 		"# Task",
@@ -72,7 +74,7 @@ function task({ ctx, rules, story }: BriefingInput): string[] {
 		"",
 		"Read these first (paths are from the story folder):",
 		"",
-		...(issue ? [`- The issue: ${issue.url}. Read it with ${code(`gh issue view ${issue.number} --repo ${issue.repo} --json title,body,comments`)}.`] : ["- There is no GitHub issue for this one: the spec is all there is."]),
+		...(issue ? [`- The issue: ${issue.url}. ${hasIssue ? `It is in ${code(`$FLYWHEEL_RUN_DIR/${RUN.issue}`)} with its comments, as it is now.` : "GitHub could not be asked for it just now: the spec has the whole scope."}`] : ["- There is no GitHub issue for this one: the spec is all there is."]),
 		`- The spec, the whole scope: ${code(inHome(ctx, "spec.md"))} (${count(ctx.stories.length, "user story")})`,
 		...(slicesOf(ctx).length > 0 ? [`- ${ctx.ofSlices ? "The slices, which this review is about" : onlySliced(story) ? "The slices the spec is cut into" : "The slices the spec is built by"}: ${code(`${inHome(ctx, SLICES)}/`)} (${slicesOf(ctx).map((name) => code(name)).join(", ")}). They say how the work is cut; what is asked for is in the spec.`] : []),
 		...(rules.length > 0 ? [`- ${ctx.repos.length > 1 ? "Each repo's rules, for work in that repo" : "The repo's rules"}: ${rules.map((at) => code(`$FLYWHEEL_RUN_DIR/${RUN.rules}/${at}`)).join(", ")}, as they are on the base branch. Paths in them are relative to the repo. Where they disagree with your system prompt, the system prompt holds.`] : []),
@@ -91,10 +93,10 @@ function skillsOf({ ctx, skills }: BriefingInput): string[] {
 		"",
 		"They were written for work with a person at hand, and nobody is here:",
 		"",
-		`- Where a skill says to ask, show or wait for the user, take the way you would recommend, say so in ${ctx.role === "builder" ? "your summary" : "your review"}, and carry on.${ctx.role === "builder" ? " `$FLYWHEEL_BIN agent ask` stays for what your system prompt says to ask." : ""}`,
+		`- Where a skill says to ask, show or wait for the user, take the way you would recommend, say so in ${ctx.role === "builder" ? "your summary" : "your review"}, and carry on.${ctx.role === "builder" ? " The `ask` tool stays for what your system prompt says to ask." : ""}`,
 		"- What a skill needs a yes for, you do not have a yes for.",
-		"- What you hand over, in which form and through which command, stays as your system prompt says. A skill may add to it.",
-		`- There is no issue tracker to write to, and no PR to open. What a skill would put there, and its notes, plans and worktrees, go under ${code("$FLYWHEEL_RUN_DIR")}, never into a repo.${ctx.role === "builder" ? " Your work counts once it is on the story's branch. Name in the handoff what the next run should read." : ""}`,
+		"- What you hand over, in which form and through which tool, stays as your system prompt says. A skill may add to it.",
+		`- There is no issue tracker to write to, and no PR to open. What a skill would put there, and its notes and plans, go under ${code("$FLYWHEEL_SCRATCH")}, never into a repo. Where it wants a git worktree, make a clone there instead.${ctx.role === "builder" ? " Your work counts once it is on the story's branch. Name in the handoff, by its full path, what the next run should read." : ""}`,
 		...(ctx.role === "builder" ? [`- Slices are the exception: they are part of the story. They go into ${code(`${inHome(ctx, SLICES)}/`)}, one markdown file each, and are committed.`] : []),
 	];
 }
@@ -227,7 +229,14 @@ function facts({ ctx, heads, ports, story, order }: BriefingInput): string[] {
 	if (ctx.role === "builder") {
 		const files = ctx.repos.filter((r) => r.writable).map((r) => code(`${ctx.home}/${prFile(ctx, r.name)}`));
 		out.push(`- PR descriptions to write and commit: ${files.join(", ")}. Commit in each repo you change.${ctx.repos.some((r) => r.writable && r.wall) ? " The first `# ` line of a `pr-<repo>.md` is that PR's title." : ""}`);
-	} else out.push(`- Scratch folder, the only place you may write: ${code("$FLYWHEEL_RUN_DIR")} (${code(ctx.runDir)})`, `- Start every finding's file with its repo's folder, such as ${code(`${ctx.home}/src/x.ts`)}.`);
+	} else out.push(`- Start every finding's file with its repo's folder, such as ${code(`${ctx.home}/src/x.ts`)}.`);
+	out.push(`- Scratch folder${ctx.role === "reviewer" ? ", the only place you may write" : ", for files that belong to no repo"}: ${code("$FLYWHEEL_SCRATCH")} (${code(scratchOf(ctx))}). What Flywheel gives you is in ${code("$FLYWHEEL_RUN_DIR")} (${code(ctx.runDir)}), to be read only.`);
+	if (ctx.box) {
+		out.push(
+			`- Your commands run in a sandbox. They can write the ${ctx.role === "builder" ? "repos you change and the" : "ignored files of the repos, such as build output, and the"} scratch folder; most of this machine is not there for them, such as the dev's home folder and logins. ${code("$HOME")} is a folder of this story's own. When a refusal is in your way, do not look for a way around it${ctx.role === "builder" ? ": ask" : ", and say what you could not check"}.`,
+			`- Temporary files go in ${code("$TMPDIR")}, ${process.platform === "darwin" ? "not in `/tmp`" : `which your other tools know as ${code(ctx.box.tmp)}`}. Whatever a command starts with ${code("&")} may end with it: start servers as a command in the background, and stop them the same way, not with ${code("kill")}.`,
+		);
+	}
 	out.push(
 		`- You have ${minutes} minutes, until ${new Date(ctx.deadline).toISOString().slice(11, 16)} UTC; then the process is stopped. So is a run in which no tool starts or finishes for ${ctx.stallMinutes} minutes: run long commands in the background and check on them.`,
 		`- Ports for anything you start: ${ports.from} to ${ports.to}.`,
@@ -275,7 +284,7 @@ function now(input: BriefingInput): string[] {
 		case "repair": {
 			const conflicted = Object.values(merges).some((files) => files.length > 0);
 			return [
-				`Make ${cause.repairs.length > 1 ? "these PRs" : "the PR"} mergeable, and change nothing else. ${code("$FLYWHEEL_BIN agent help repair")} says how a repair works.`,
+				`Make ${cause.repairs.length > 1 ? "these PRs" : "the PR"} mergeable, and change nothing else. ${code("help")} with topic ${code("repair")} says how a repair works.`,
 				"",
 				conflicted
 					? "1. Resolve each conflict so that both sides keep working, and commit the merge. Regenerate generated files instead of merging them by hand."
@@ -339,7 +348,7 @@ export const answerMessage = (question: string, answer: string, remarks: readonl
 
 /** All that a session is told that stopped without saying how it went. */
 export const remindMessage = (role: Role): string =>
-	`You stopped without telling how it went, so nothing you did counts yet. ${role === "builder" ? "If the work is done, call `$FLYWHEEL_BIN agent finish`. If something is left, do it first. When you need the dev, use `$FLYWHEEL_BIN agent ask`; what you only write in a message reaches nobody." : "Submit your review with `$FLYWHEEL_BIN agent review`; what you only write in a message reaches nobody."} This is a new run with its own time limit, and there is no second reminder.\n`;
+	`You stopped without telling how it went, so nothing you did counts yet. ${role === "builder" ? "If the work is done, call the `finish` tool. If something is left, do it first. When you need the dev, use `ask`; what you only write in a message reaches nobody." : "Submit your review with the `review` tool; what you only write in a message reaches nobody."} This is a new run with its own time limit, and there is no second reminder.\n`;
 
 /** What a reviewer gets as proof.json. */
 export const proofOf = (ctx: RunContext): string => `${JSON.stringify([...evidenceBook(ctx).values()], null, "\t")}\n`;

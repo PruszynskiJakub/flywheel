@@ -1,13 +1,15 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import type { Workspace, workspaces } from "../git/workspace.ts";
+import { agentHome, type Workspace, type workspaces } from "../git/workspace.ts";
 import type { Effect, Millis, Observation, RepoName, Role, RunEnd, RunId, StoryId } from "../kernel/fact.ts";
 import { isMerged, lastRun, type Story } from "../kernel/story.ts";
 import { answerMessage, firstMessage, PROOF_FILE, proofOf, type Remark, remindMessage, systemPrompt } from "./briefing.ts";
 import { canHide, confined, hiddenFiles, isHiddenVariable, npmrcWithoutLogin, sandboxProfile } from "./credentials.ts";
-import { claude, type Executor, PACKAGE, shellJoin } from "./claude.ts";
+import { claude, claudeEnv, type Executor, PACKAGE, shellJoin } from "./claude.ts";
+import { type Box, boxOf, boxTrouble, claudeTmpOf, dropTmp, furnish, tmpOf } from "./sandbox.ts";
+import { protectedProblems } from "../agent/finish.ts";
 import { earlierRounds, type Finding, openAfter } from "../agent/review.ts";
-import { BUILTIN_PROTECTED, type CheckRun, ENV_RUN_DIR, type Evidence, evidenceBook, type IssueRef, ownFiles, readJson, RUN, type RunContext, type RunRepo, type UserStory, writeJson } from "./context.ts";
+import { BUILTIN_PROTECTED, type CheckRun, ENV_RUN_DIR, type Evidence, evidenceBook, type IssueRef, ownFiles, readJson, RUN, type RunContext, type RunRepo, scratchOf, short, type UserStory, writeJson } from "./context.ts";
 import * as agent from "./process.ts";
 import { aboutSkill, packSkills } from "./skills.ts";
 import type { Failure } from "../forge/pulls.ts";
@@ -94,6 +96,25 @@ export function passedChecks(story: Story, heads: Readonly<Record<RepoName, stri
 	return (readJson<CheckRun[]>(join(dir, RUN.checkList)) ?? []).flatMap((run) => (heads[run.repo] === revision.heads[run.repo] && existsSync(join(dir, run.file)) ? [{ run, text: readFileSync(join(dir, run.file), "utf8") }] : []));
 }
 
+/** What an agent's commands may do: a builder changes and commits the story's repos, a reviewer commits nothing. */
+function boxFor(ctx: Omit<RunContext, "box">, { sandbox = "commands", personal = false, mayRead = [], mayWrite = [] }: Executor): Box | null {
+	if (sandbox === "none") return null;
+	const wrong = boxTrouble();
+	if (wrong !== null) throw new Error(`no agent is started, as its commands cannot be kept in a sandbox: ${wrong}. \`sandbox: none\` in the machine config lets agents run without one`);
+	const scratch = scratchOf(ctx);
+	return boxOf({
+		// A hook in the project's settings would run outside.
+		repos: ctx.repos.map(({ name, path, writable }) => ({ path, files: writable, commits: writable && ctx.role === "builder", locked: name === ctx.home ? [".claude"] : [] })),
+		home: agentHome(ctx.dir),
+		tmp: tmpOf(scratch),
+		// A handoff may name notes that an earlier run left in its scratch folder.
+		read: [ctx.dir, ctx.runDir, ...ctx.earlier.map((runDir) => scratchOf({ runDir }))],
+		write: [scratch],
+		mayRead: [...mayRead, ...(personal ? ["CLAUDE.md", "agents", "commands", "plugins", "rules", "skills"].map((name) => `~/.claude/${name}`) : [])],
+		mayWrite,
+	});
+}
+
 /** Each failed check's log as a file in the run's folder. */
 function ciFiles(failures: Readonly<Record<RepoName, readonly Failure[]>>): Record<string, string> {
 	const files: Record<string, string> = {};
@@ -123,6 +144,29 @@ export function runs({ home, assignment, w, now, self = [process.execPath, join(
 		}));
 	}
 
+	/** The end that a run left, looked at again: what it hands over must be there, and must not change the rules it is judged by. */
+	async function endOf(story: Story, run: RunId): Promise<RunEnd | null> {
+		const runDir = dirOf(story.id, run);
+		const end = readJson<RunEnd>(join(runDir, RUN.end));
+		if (end?.how !== "finished" && end?.how !== "reviewed") return end;
+		const { dir, branch } = assignment(story.id);
+		const ws: Workspace = { dir, branch, sites: reposOf(story) };
+		for (const [name, sha] of Object.entries(end.revision.heads)) if (!(await w.has(ws, name, sha))) return { how: "lost", why: `it says that it handed over ${name} ${short(sha)}, and there is no such commit` };
+		const ctx = readJson<RunContext>(join(runDir, RUN.context));
+		const held = ctx && end.how === "finished" && ["ready", "ready-fast", "sliced"].includes(end.outcome) ? await protectedProblems(ctx, w) : [];
+		return held.length > 0 ? { how: "lost", why: held.join(" ") } : end;
+	}
+
+	/** Ends the agent, and takes its commits to where it cannot reach them. */
+	async function stopAgent(story: Story, run: RunId): Promise<void> {
+		const runDir = dirOf(story.id, run);
+		await agent.end(runDir);
+		dropTmp(scratchOf({ runDir }));
+		const { dir, branch } = assignment(story.id);
+		// What `finish` handed over is there already. A repo that cannot be read is told of when it is needed.
+		if (agent.wasStarted(runDir)) await w.collect({ dir, branch, sites: reposOf(story) }).catch(() => {});
+	}
+
 	return {
 		workspace(story: Story): Workspace {
 			const { dir, branch } = assignment(story.id);
@@ -130,7 +174,7 @@ export function runs({ home, assignment, w, now, self = [process.execPath, join(
 		},
 
 		/** Prepares the workspace, writes the run's folder and starts the agent. A run that was started is left alone. */
-		async start(story: Story, effect: RunEffect, remarks: readonly Remark[] = [], failures: Readonly<Record<RepoName, readonly Failure[]>> = {}): Promise<void> {
+		async start(story: Story, effect: RunEffect, remarks: readonly Remark[] = [], failures: Readonly<Record<RepoName, readonly Failure[]>> = {}, issue: string | null = null): Promise<void> {
 			const runDir = dirOf(story.id, effect.run);
 			if (agent.wasStarted(runDir)) return;
 			const a = assignment(story.id);
@@ -149,7 +193,8 @@ export function runs({ home, assignment, w, now, self = [process.execPath, join(
 
 			const asked = effect.resumes === null ? null : readJson<RunContext>(join(dirOf(story.id, effect.resumes), RUN.context));
 			const startedAt = now();
-			const ctx: RunContext = {
+			const executor = a.executors[effect.role];
+			const base: Omit<RunContext, "box"> = {
 				run: effect.run,
 				story: story.id,
 				role: effect.role,
@@ -173,6 +218,18 @@ export function runs({ home, assignment, w, now, self = [process.execPath, join(
 				deadline: startedAt + a.runMinutes * 60_000,
 				stallMinutes: a.stallMinutes,
 			};
+			const ctx: RunContext = { ...base, box: boxFor(base, executor) };
+			const scratch = scratchOf(ctx);
+			const homePath = join(a.dir, a.home);
+			// Locked even when there is none yet. Git does not see an empty folder.
+			if (ctx.box) mkdirSync(join(homePath, ".claude"), { recursive: true });
+			const isSettings = (file: string): boolean => file.toLowerCase().startsWith(".claude/");
+			const settings = !(await w.changed(ws, a.home)).some(isSettings) && !(await w.unclean(ws)).some((file) => file.startsWith(`${a.home}/`) && isSettings(file.slice(a.home.length + 1)));
+			const mcp: Record<RepoName, string> = {};
+			for (const { name } of [...ctx.repos.filter((repo) => repo.name === a.home), ...ctx.repos.filter((repo) => repo.writable && repo.name !== a.home)]) {
+				const text = await w.baseFile(ws, name, ".mcp.json");
+				if (text !== null) mcp[name] = `${text}\n`;
+			}
 			// As the base has them: the branch may have changed the rules it is judged by.
 			const named = ctx.repos.filter((repo) => repo.writable).flatMap((repo) => RULE_FILES.map((file) => `${repo.name}/${file}`));
 			const rules: Record<string, string> = {};
@@ -190,25 +247,32 @@ export function runs({ home, assignment, w, now, self = [process.execPath, join(
 					? answerMessage(before.end.question, before.answer ?? "", remarks)
 					: asked
 					? remindMessage(effect.role)
-					: firstMessage({ ctx, cause: effect.cause, story, heads, merges, theirs, remarks, logs: Object.keys(ci), passed: passed.map(({ run }) => run), rules: Object.keys(rules), skills: a.skills.map(aboutSkill), order: a.order, ports: a.ports });
+					: firstMessage({ ctx, cause: effect.cause, story, heads, merges, theirs, remarks, logs: Object.keys(ci), passed: passed.map(({ run }) => run), rules: Object.keys(rules), issue: issue !== null, skills: a.skills.map(aboutSkill), order: a.order, ports: a.ports });
 			const system = systemPrompt(effect.role);
-			const executor = a.executors[effect.role];
 			mkdirSync(runDir, { recursive: true });
-			const { argv, files } = claude(ctx, executor, system, asked !== null, packSkills(runDir, a.skills));
-			const hidden = canHide() ? hiddenFiles(executor.mayRead) : [];
+			const { argv, files } = claude(ctx, executor, system, asked !== null, { mcp, settings }, packSkills(runDir, a.skills));
+			// A sandbox cannot start another, so this one is only for commands that have none.
+			const hidden = ctx.box === null && canHide() ? hiddenFiles(executor.mayRead) : [];
 			// Without a file that npm may read, yarn stops at the one it may not.
 			const hidesNpmrc = hidden.some((path) => path.endsWith("/.npmrc"));
 
+			mkdirSync(scratch, { recursive: true });
+			if (ctx.box) {
+				furnish(ctx.box);
+				mkdirSync(claudeTmpOf(scratch), { recursive: true, mode: 0o700 });
+			}
 			const all: Record<string, string> = {
 				...files,
 				[RUN.prompt]: message,
 				[RUN.system]: system,
-				[RUN.launch]: agent.launchScript(hidden.length > 0 ? confined(argv, join(runDir, RUN.sandbox)) : argv, join(a.dir, a.home)),
+				[RUN.launch]: agent.launchScript(hidden.length > 0 ? confined(argv, join(runDir, RUN.sandbox)) : argv, homePath),
 				...(hidden.length > 0 ? { [RUN.sandbox]: sandboxProfile(hidden) } : {}),
 				...(hidesNpmrc ? { [RUN.npmrc]: npmrcWithoutLogin() } : {}),
 				...ci,
 				...Object.fromEntries(passed.map(({ run, text }) => [run.file, text])),
+				...(issue === null ? {} : { [RUN.issue]: issue }),
 				[RUN.bin]: `#!/bin/sh\nexec ${shellJoin(self)} "$@"\n`,
+				[RUN.shell]: `#!/bin/sh\nexec ${shellJoin(self)} box "$@"\n`,
 				...(effect.role === "reviewer" ? { [PROOF_FILE]: proofOf(ctx) } : {}),
 			};
 			for (const [name, text] of Object.entries(all)) {
@@ -219,9 +283,9 @@ export function runs({ home, assignment, w, now, self = [process.execPath, join(
 				mkdirSync(dirname(join(runDir, RUN.rules, at)), { recursive: true });
 				writeFileSync(join(runDir, RUN.rules, at), `${text}\n`);
 			}
-			chmodSync(join(runDir, RUN.bin), 0o755);
+			for (const program of [RUN.bin, RUN.shell]) chmodSync(join(runDir, program), 0o755);
 			writeJson(join(runDir, RUN.context), ctx);
-			await agent.launch(runDir, { ...agentEnv(runDir, a.ports, executor.mayRead), ...(hidesNpmrc ? { NPM_CONFIG_USERCONFIG: join(runDir, RUN.npmrc) } : {}) });
+			await agent.launch(runDir, { ...agentEnv(runDir, a.ports, executor.mayRead), ...claudeEnv(ctx), ...(hidesNpmrc ? { NPM_CONFIG_USERCONFIG: join(runDir, RUN.npmrc) } : {}) });
 		},
 
 		/** What the story's runs have proven, and the review findings still open. */
@@ -235,10 +299,10 @@ export function runs({ home, assignment, w, now, self = [process.execPath, join(
 			const run = lastRun(story);
 			if (!run) return [];
 			const runDir = dirOf(story.id, run.id);
-			await agent.end(runDir);
+			await stopAgent(story, run.id);
 			// Ended already, or its effect is still pending: there is nothing to tell.
 			if (run.end || !agent.wasStarted(runDir)) return [];
-			return [{ type: "ended", run: run.id, end: readJson<RunEnd>(join(runDir, RUN.end)) ?? { how: "lost", why } }];
+			return [{ type: "ended", run: run.id, end: (await endOf(story, run.id)) ?? { how: "lost", why } }];
 		},
 
 		/** How the current run ended, if it has. Ends a process that is done, late or silent. */
@@ -250,9 +314,9 @@ export function runs({ home, assignment, w, now, self = [process.execPath, join(
 			if (!agent.wasStarted(runDir)) return [];
 			const result = (): RunEnd | null => readJson<RunEnd>(join(runDir, RUN.end));
 			const ended = async (lost: string, more: { early?: true; silent?: true } = {}): Promise<Observation[]> => {
-				await agent.end(runDir);
+				await stopAgent(story, run.id);
 				// It may have finished while we were looking.
-				return [{ type: "ended", run: run.id, end: result() ?? { how: "lost", why: lost, ...more } }];
+				return [{ type: "ended", run: run.id, end: (await endOf(story, run.id)) ?? { how: "lost", why: lost, ...more } }];
 			};
 			if (result()) {
 				// Let it say its last words: they hold what the run cost, and a session that asked is resumed later.

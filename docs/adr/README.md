@@ -24,3 +24,4 @@ how it is built, and why not another way.
 | [13](0013-macos-keeps-agents-from-credentials.md) | macOS keeps agents from the dev's credentials | accepted |
 | [14](0014-agents-choose-from-the-devs-skills.md) | Every agent chooses from the dev's skills | accepted |
 | [15](0015-a-large-spec-is-sliced-and-checked-first.md) | A large spec is sliced, and the slices are checked, before it is built | accepted |
+| [16](0016-commands-run-in-a-sandbox.md) | Every command of an agent runs in a sandbox | proposed |

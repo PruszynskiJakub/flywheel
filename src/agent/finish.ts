@@ -5,7 +5,7 @@ import type { Outcome } from "../kernel/fact.ts";
 import { textCrossings } from "../wall.ts";
 import { plainLog } from "../forge/pulls.ts";
 import { type CheckRun, type Evidence, evidenceBook, homeOf, ownFiles, RUN, type RunContext, SLICES, slicesOf, specFile, workspaceOf, writeJson } from "../run/context.ts";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const CHECK_TIMEOUT = 10 * 60_000;
@@ -54,15 +54,15 @@ function evidenceProblems(stories: readonly number[], book: ReadonlyMap<number, 
 	const noRepro = having((e) => e.verdict === "fail" && !e.repro);
 	const noFile = having((e) => (e.verdict === "pass" || e.verdict === "fail") && e.files.length === 0);
 	return [
-		...(missing.length > 0 ? [`These user stories have no evidence: ${numbers(missing)}. Verify each one and record it with \`$FLYWHEEL_BIN agent evidence\`.`] : []),
-		...(failed.length > 0 ? [`These stories are recorded as fail: ${numbers(failed)}. That is not ready: fix them and record them again, or finish with --outcome continue, or blocked when you cannot.`] : []),
-		...(noRepro.length > 0 ? [`A fail needs --repro "<exact steps>". Record these again: ${numbers(noRepro)}.`] : []),
-		...(noFile.length > 0 ? [`A pass or fail needs a proof file. Record these again with --file <path>: ${numbers(noFile)}.`] : []),
+		...(missing.length > 0 ? [`These user stories have no evidence: ${numbers(missing)}. Verify each one and record it with the \`evidence\` tool.`] : []),
+		...(failed.length > 0 ? [`These stories are recorded as fail: ${numbers(failed)}. That is not ready: fix them and record them again, or finish with outcome continue, or blocked when you cannot.`] : []),
+		...(noRepro.length > 0 ? [`A fail needs its exact steps as repro. Record these again: ${numbers(noRepro)}.`] : []),
+		...(noFile.length > 0 ? [`A pass or fail needs a proof file. Record these again with their files: ${numbers(noFile)}.`] : []),
 	];
 }
 
 /** Protected files that the work changes all the same, as a script can. The rules it is judged by must not be its own. */
-async function protectedProblems(ctx: RunContext, w: ReturnType<typeof workspaces>): Promise<string[]> {
+export async function protectedProblems(ctx: RunContext, w: ReturnType<typeof workspaces>): Promise<string[]> {
 	const out: string[] = [];
 	for (const repo of ctx.repos.filter((r) => r.writable)) {
 		// The spec comes from its own branch, and is brought in again before every run.
@@ -87,7 +87,7 @@ async function slicesProblems(ctx: RunContext, w: ReturnType<typeof workspaces>)
 	return out;
 }
 
-/** Everything that keeps this run from ending with this outcome. Empty means it may. */
+/** Everything that keeps this run from ending with this outcome. Empty means it may. `exec` runs in the sandbox: the checks are the agent's own code. */
 export async function finishProblems(ctx: RunContext, outcome: Outcome, deps: { readonly exec: Exec; readonly w: ReturnType<typeof workspaces> }): Promise<string[]> {
 	const ws = workspaceOf(ctx);
 	const unclean = await deps.w.unclean(ws);
@@ -125,7 +125,8 @@ export async function finishProblems(ctx: RunContext, outcome: Outcome, deps: { 
 		}
 		const file = prFile(ctx, repo.name);
 		const at = join(home.path, file);
-		const text = existsSync(at) ? readFileSync(at, "utf8").trim() : "";
+		const { code, stdout } = await deps.exec({ argv: ["cat", "--", at] });
+		const text = code === 0 ? stdout.trim() : "";
 		if (text === "") {
 			problems.push(`${home.name}/${file} is missing. Write the description of the ${repo.name} PR there and commit it.${repo === home ? ` It must have:\n${PR_SHAPE.map((line) => `     - ${line}`).join("\n")}` : ""}`);
 			continue;

@@ -46,8 +46,8 @@ the machine's cap: work under way goes first, then the oldest. Nothing is kept i
 | `src/notify.ts` | Telling the dev that something waits for them | built |
 | `src/wall.ts` | The client wall: what a member repo must not learn. Asked by git's push and by the forge | built |
 | `src/world.ts` | Agents, git and the forges put together: what the kernel sees and does | built |
-| `src/run/` | Starting, watching and ending agents; the briefing; the Claude Code harness | built |
-| `src/agent/` | The agent's commands, the finish gate, the review ledger, the guard | built |
+| `src/run/` | Starting, watching and ending agents; the sandbox; the briefing; the Claude Code harness | built |
+| `src/agent/` | The agent's tools, the finish gate, the review ledger, the guard | built |
 | `prompts/` | What agents are told | built |
 | `src/run/skills.ts` | The dev's skills, copied into each run as a Claude Code plugin | built |
 | `src/intake/` | Configs, the spec check, the issue lock, opening a story | built |
@@ -83,16 +83,30 @@ ended. The agent's commands write the end, and the watch only reads it, so a wat
 The `started/` folder decides who runs: whoever makes it is the agent, and a second start leaves.
 
 An agent gets the environment without the watch's credentials, and only the MCP servers its repos set up. The
-dev's own Claude Code settings, skills, plugins and memory are off, unless the machine config says `personal: true`. The
-guard is a rule, not a sandbox.
+dev's own Claude Code settings, skills, plugins and memory are off, unless the machine config says `personal: true`.
 
 What agents do get is the skills in the folders that the machine config names, such as `skills: [~/skills/engineering]`,
 copied into `skills/` in the run's folder. Every agent has all of them and chooses for itself
 ([record 14](adr/0014-agents-choose-from-the-devs-skills.md)).
 
-The dev's logins are kept from agents by macOS itself: the usual files (`~/.npmrc`, `~/.ssh`, `~/.aws` and so on), shell
-profiles that hold a key, and variables with a name such as `*_TOKEN`. A project that needs one says so in the machine
-config, as `mayRead: ["~/.npmrc", $OPENAI_API_KEY]` ([record 13](adr/0013-macos-keeps-agents-from-credentials.md)).
+**The sandbox** ([record 16](adr/0016-commands-run-in-a-sandbox.md), proposed; on macOS tried on one small story only). Every
+command runs in one, made by `src/run/sandbox.ts`. Claude Code runs outside, and its file tools are held to the same files by the
+guard.
+
+| | A builder's commands | A reviewer's commands |
+|---|---|---|
+| Clones of the story that change | read, write, commit | read, write; no commits |
+| `.git/config`, `.git/hooks`, `.claude/` | read | read |
+| `$FLYWHEEL_SCRATCH`, the story's own `~` | write | write |
+| The run's folder | read | read |
+| System and toolchains | read | read |
+| All else of the dev's: files, logins, processes on Linux | not there | not there |
+| Network | open | open |
+
+Agents hand in through the tools of an MCP server (`src/agent/mcp.ts`), which runs outside and writes to the run's
+folder. The watch checks what it finds there before it acts on it. In the machine config, `mayRead: ["~/.npmrc",
+$OPENAI_API_KEY]` and `mayWrite: ["~/.gradle"]` open more, and `sandbox: none` turns it off. Then macOS only hides the
+usual logins ([record 13](adr/0013-macos-keeps-agents-from-credentials.md)).
 
 A reviewer gets the output of the checks that `finish` ran, when the code is still the same, and is asked not to run them
 all again. It is asked, not stopped. CI runs everything once more in any case.
