@@ -31,9 +31,16 @@ wrote there ran later with the dev's rights.
 ## Cost
 
 - **macOS is tried on one small story only.** A real builder and reviewer took it to a merge under `sandbox-exec`, on a local
-  repo with a simulated forge. Browsers, simulators and full Xcode builds are not tried, and are the likeliest to need more.
+  repo with a simulated forge. The checks of a Next.js app pass there too, with Playwright's headless Chromium. Other
+  browsers, simulators and full Xcode builds are not tried, and are the likeliest to need more.
 - Where Xcode is the chosen developer folder, its app can be read, as `git` and the compilers are in it. `/usr/bin/git` by
   its full path takes seconds there: it may not write its cache, by which the dev's own `git` is found.
+- On macOS commands may use the service that watches files (FSEvents), as dev servers do not start without it. It tells
+  them the names of files that change anywhere, also the dev's, but not what is in them.
+- On macOS commands may write pnpm's lock files in `/tmp`, which pnpm 12 does not start without. The dev's own pnpm uses the
+  same ones, so an agent can make it wait. Links are refused there.
+- Flutter does not run: its SDK writes to its own folder. `mayWrite` for that folder would let an agent change a program
+  that the dev runs.
 - The network is open. An agent can still send away what it can read, and reach servers on this machine.
 - It is no wall against a hole in the kernel, in Claude Code or in the guard. For that, run Flywheel in a VM.
 - The guard looks at a path before Claude Code opens it. A program of the agent's that swaps a link in between could get a
