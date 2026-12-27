@@ -172,6 +172,21 @@ const paths = (kind: "subpath" | "literal", list: readonly string[]): string => 
 const rule = (what: string, list: string): string => (list === "" ? "" : `(${what} ${list})\n`);
 const pattern = (path: string): string => realish(path).replace(/[.+*?^${}()|[\]\\]/g, "\\$&");
 
+/**
+ * pnpm 12 locks its store in folders of these names, wherever TMPDIR points, and does not start without them. They are
+ * the dev's pnpm's as well. So only plain files may be made there: a link would send the dev's pnpm elsewhere, and it
+ * fails on a folder. None may go, as a lock that is held would then be free for another.
+ */
+function pnpmLocks(): string {
+	const folder = `^/private/tmp/pnpm-[a-z-]+-locks-${process.getuid?.() ?? 0}`;
+	const [folders, locks] = [`(regex #"${folder}$")`, `(regex #"${folder}/[^/]+\\.lock$")`];
+	return `(allow file-read-data ${folders} ${locks})
+(allow file-write-create (require-all ${folders} (vnode-type DIRECTORY)) (require-all ${locks} (vnode-type REGULAR-FILE)))
+(allow file-write-mode ${folders} ${locks})
+(allow file-write-data ${locks})
+`;
+}
+
 const above = (path: string): string[] => (dirname(path) === path ? [path] : [path, ...above(dirname(path))]);
 
 /** For macOS. Later rules win. */
@@ -189,8 +204,10 @@ export function seatbelt(box: Box, file: string | null = null): string {
 ${rule("allow file-read-data", paths("subpath", [...box.read, ...write, ...box.repos.map((repo) => repo.path)]))}${rule("allow file-read-data", paths("literal", box.repos.flatMap((repo) => above(dirname(realish(repo.path))))))}${rule("allow file-write*", paths("subpath", [...write, ...files]))}${rule("deny file-write*", paths("subpath", [...git, ...box.repos.flatMap((repo) => repo.locked.map((path) => join(repo.path, path)))]))}${box.repos
 		.filter((repo) => repo.commits)
 		.map((repo) => `(allow file-write* (regex #"^${pattern(repo.path)}/\\.git/(${GIT_FOLDERS})(/|$)") (regex #"^${pattern(repo.path)}/\\.git/(${GIT_FILES})(\\.lock|\\.new)?$"))\n(deny file-write* (subpath ${JSON.stringify(join(realish(repo.path), ".git/objects/info"))}))\n`)
-		.join("")}${file === null ? "" : rule("allow file-write* file-read-data", paths("literal", [file]))}(deny mach-lookup)
+		.join("")}${pnpmLocks()}${file === null ? "" : rule("allow file-write* file-read-data", paths("literal", [file]))}(deny mach-lookup)
 (allow mach-lookup (global-name "com.apple.bsd.dirhelper") (global-name "com.apple.diagnosticd") (global-name "com.apple.logd") (global-name "com.apple.logd.events") (global-name "com.apple.system.logger") (global-name "com.apple.system.DirectoryService.libinfo_v1") (global-name "com.apple.system.notification_center") (global-name "com.apple.system.opendirectoryd.libinfo") (global-name "com.apple.system.opendirectoryd.membership") (global-name "com.apple.trustd") (global-name "com.apple.trustd.agent") (global-name "com.apple.dnssd.service") (global-name "com.apple.SystemConfiguration.configd") (global-name "com.apple.SystemConfiguration.DNSConfiguration"))
+; Dev servers and test runners that watch files do not start without it. It tells the names of files that change, also of the dev's.
+(allow mach-lookup (global-name "com.apple.FSEvents"))
 ; A browser finds its own parts by these.
 (allow mach-lookup (global-name-regex #"^(org\\.chromium|com\\.google\\.chrome)\\."))
 (deny signal)

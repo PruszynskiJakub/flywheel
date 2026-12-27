@@ -103,6 +103,9 @@ guard.
 | All else of the dev's: files, logins, processes on Linux | not there | not there |
 | Network | open | open |
 
+Two exceptions on macOS, for pnpm and for programs that watch files: commands can write pnpm's lock files in `/tmp`, and
+can learn the names of files that change anywhere, not what is in them.
+
 Agents hand in through the tools of an MCP server (`src/agent/mcp.ts`), which runs outside and writes to the run's
 folder. The watch checks what it finds there before it acts on it. In the machine config, `mayRead: ["~/.npmrc",
 $OPENAI_API_KEY]` and `mayWrite: ["~/.gradle"]` open more, and `sandbox: none` turns it off. Then macOS only hides the
