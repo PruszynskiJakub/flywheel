@@ -137,8 +137,10 @@ describe.if(boxes)("in the box", () => {
 	});
 
 	test("a program can watch files", async () => {
-		writeFileSync(join(repo, "watch.ts"), `import { watch, writeFileSync } from "node:fs";
-const dir = process.env.TMPDIR as string;
+		// A folder of its own: on Linux all of the story is in the box's /tmp here, and Bun stops at the first link in it that leads nowhere.
+		writeFileSync(join(repo, "watch.ts"), `import { mkdirSync, watch, writeFileSync } from "node:fs";
+const dir = process.env.TMPDIR + "/watched";
+mkdirSync(dir, { recursive: true });
 const seen = watch(dir, { recursive: true }, () => { console.log("seen"); process.exit(0); });
 seen.on("error", (e) => { console.error(e); process.exit(1); });
 setInterval(() => writeFileSync(dir + "/w", String(Math.random())), 100);
