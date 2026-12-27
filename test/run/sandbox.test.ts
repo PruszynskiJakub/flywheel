@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { commandOf, answer } from "../../src/agent/mcp.ts";
@@ -107,6 +107,47 @@ describe.if(boxes)("in the box", () => {
 		// The dev's own git is found by what is cached here.
 		expect(await run('touch "$(getconf DARWIN_USER_TEMP_DIR)/xcrun_db-x"')).toBe("refused");
 	}, 30_000);
+
+	test.if(process.platform === "darwin")("pnpm takes its locks, and nothing else can be put in their place", async () => {
+		// The names have no digits in them, and other tests may run at the same time.
+		const own = [...String(process.pid)].map((digit) => "abcdefghij"[Number(digit)]).join("");
+		const folder = (name: string): string => `/private/tmp/pnpm-${name}-${own}-locks-${process.getuid?.()}`;
+		const locks = folder("fwtest");
+		roots.push(locks, folder("fwother"));
+		expect(await run(`mkdir ${locks} && chmod 700 ${locks} && echo > ${locks}/a.lock && cat ${locks}/a.lock && chmod 600 ${locks}/a.lock && echo again > ${locks}/a.lock && echo locked`)).toBe("locked");
+		for (const script of [
+			`ln -s ${outside}/secret ${locks}/c.lock`,
+			`ln -s ${outside}/secret ~/l && mv ~/l ${locks}/c.lock`,
+			`mv -f ~/l ${locks}/a.lock`,
+			`mkdir ${locks}/c.lock`,
+			`mkfifo ${locks}/c.lock`,
+			`rm -f ${locks}/a.lock`,
+			`mv ${locks}/a.lock ${locks}/c.lock`,
+			`mv ${locks}/a.lock ~/a.lock`,
+			`ln ${outside}/secret ${locks}/c.lock`,
+			`mv ${locks} ~/locks`,
+			`rmdir ${locks}`,
+			`ln -s ${outside} ${folder("fwother")}`,
+			`echo x > ${folder("fwother")}`,
+			`echo x > ${locks}/other`,
+			`echo x > /private/tmp/fw-${process.pid}`,
+		]) expect([script, await run(script)]).toEqual([script, "refused"]);
+		expect(readdirSync(locks)).toEqual(["a.lock"]);
+		expect(lstatSync(join(locks, "a.lock")).isFile()).toBe(true);
+	});
+
+	test("a program can watch files", async () => {
+		writeFileSync(join(repo, "watch.ts"), `import { watch, writeFileSync } from "node:fs";
+const dir = process.env.TMPDIR as string;
+const seen = watch(dir, { recursive: true }, () => { console.log("seen"); process.exit(0); });
+seen.on("error", (e) => { console.error(e); process.exit(1); });
+setInterval(() => writeFileSync(dir + "/w", String(Math.random())), 100);
+setTimeout(() => process.exit(1), 8000);
+`);
+		const said = await run(`${process.execPath} watch.ts`);
+		rmSync(join(repo, "watch.ts"));
+		expect(said).toBe("seen");
+	}, 20_000);
 
 	test("a reviewer changes no commit", async () => {
 		expect(await run("git status > /dev/null && git log --format=%s", false)).toBe("one");
