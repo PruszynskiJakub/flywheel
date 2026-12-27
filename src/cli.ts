@@ -12,14 +12,16 @@ import { github } from "./forge/github.ts";
 import { gitWith } from "./git/git.ts";
 import { machineLoad } from "./load.ts";
 import { loadMachine, loadRepo } from "./intake/config.ts";
-import { inbox, isOver, latest } from "./intake/intake.ts";
+import { inbox, isOver, latest, repoOfStory } from "./intake/intake.ts";
 import { held, readAll, taking } from "./kernel/tick.ts";
 import type { Story } from "./kernel/story.ts";
 import { readContext } from "./run/context.ts";
+import { notesOf } from "./run/friction.ts";
 import { runDirOf } from "./run/runs.ts";
 import { launchdFile } from "./service.ts";
 import { day, doctor, doctorText } from "./view/doctor.ts";
 import { heldText, logsText, outageText, statusText, untakenText, wantsAgent } from "./view/status.ts";
+import { frictionText, outcomeOf, statsText } from "./view/stats.ts";
 import { flywheelHome, journalOf, locksSeenBy, watch, watching } from "./watch.ts";
 
 const USAGE = `Usage: flywheel <command>
@@ -27,7 +29,8 @@ const USAGE = `Usage: flywheel <command>
   watch [--once]                 take in labelled issues and move every story on; one per machine
   run [<owner/name>] <issue>     start on an issue, or go on with a story that stopped
   stop [<owner/name>] <issue>    end its agent now; \`run\` goes on with it
-  status                         what every story is doing
+  status [--stats]               what every story is doing, or how the work has gone so far
+  friction [<owner/name>]        what agents say cost them time
   logs [<owner/name>] <issue>    a story's runs, and the last of what its agent did
   unlock [<owner/name>] <issue>  free an issue that a machine holds which is gone for good
   service                        print a launchd file that keeps the watch running (macOS)
@@ -94,6 +97,11 @@ switch (area) {
 	case "status": {
 		const journal = journalOf(home);
 		const { stories, broken } = readAll(journal);
+		if (args.includes("--stats")) {
+			console.log(statsText(stories.map(({ id }) => outcomeOf(journal.read(id), Date.now())), stories.flatMap((story) => notesOf(home, story))));
+			if (broken.length > 0) console.log(`\nNot counted, as their journals cannot be read: ${broken.map(({ id }) => id).join(", ")}`);
+			break;
+		}
 		if (stories.length > 0 || broken.length === 0) console.log(statusText(stories, Date.now()));
 		if (broken.length > 0) console.log(`${stories.length > 0 ? "\n" : ""}CANNOT BE READ, so nothing happens with it until you repair the file:\n${broken.map(({ id, why }) => `${id}\n    ${why}`).join("\n")}`);
 		const trouble = outageText(stories, Date.now());
@@ -127,6 +135,13 @@ switch (area) {
 			for (const text of await Promise.all(said)) if (text) console.log(`\n${text}`);
 		}
 		if (!watching(home)) console.log("\nNo watch is running: start it with `flywheel watch`.");
+		break;
+	}
+	case "friction": {
+		const { stories } = readAll(journalOf(home));
+		const [repo] = args;
+		if (repo !== undefined && !stories.some(({ id }) => repoOfStory(id) === repo)) fail(`${repo} has no stories here.`);
+		console.log(frictionText(stories.filter(({ id }) => repo === undefined || repoOfStory(id) === repo).flatMap((story) => notesOf(home, story))));
 		break;
 	}
 	case "logs": {

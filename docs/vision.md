@@ -257,7 +257,7 @@ Rules:
 
 - Reviews and handoffs live in markdown files in the repo.
 - All other run data stays local on the dev's machine.
-- Local raw data is deleted after 30 days. Configurable.
+- Local raw data is deleted after 30 days. Configurable. Friction notes and journals are kept.
 
 ## Project loops
 
@@ -277,7 +277,7 @@ Follows limen's approach:
 
 - **The home's tracker is the main surface.** Questions, handoffs, reviews and the home PR land there. The dev answers there.
 - Member forges get only their PRs, in the client's terms.
-- Local CLI: `flywheel status`, `logs`, `run`, `stop`, `unlock`, `doctor`, `service`.
+- Local CLI: `flywheel status`, `logs`, `friction`, `run`, `stop`, `unlock`, `doctor`, `service`.
 - No dashboard for now.
 
 ## Success measures
