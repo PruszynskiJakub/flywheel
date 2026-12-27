@@ -25,3 +25,16 @@ describe("unreachable", () => {
 		await expect(hanging.remote("/", "fetch")).rejects.toBeInstanceOf(Unreachable);
 	});
 });
+
+test("a large repo has time to be cloned, and to be copied for a story", async () => {
+	const minutes: Record<string, number> = {};
+	const git = gitWith(async ({ argv, timeoutMs }) => {
+		minutes[argv.at(-1) as string] = (timeoutMs ?? 60_000) / 60_000;
+		return { code: 0, stdout: "", stderr: "", timedOut: false };
+	});
+	await git.remote("/", "clone", "first clone");
+	await git.remote("/", "fetch", "fetch from origin");
+	await git("/", "fetch", "copy for a story");
+	await git.ask("/", "merge-base", "question");
+	expect(minutes).toEqual({ "first clone": 30, "fetch from origin": 5, "copy for a story": 10, question: 10 });
+});
