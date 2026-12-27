@@ -1,6 +1,6 @@
 # 17. Runs are prepared in the background
 
-Status: proposed · 2026-12-27 · adds a third answer to [record 4](0004-effects-are-single-and-repeatable.md)
+Status: accepted · 2026-12-27 · adds a third answer to [record 4](0004-effects-are-single-and-repeatable.md)
 
 ## What we saw
 
