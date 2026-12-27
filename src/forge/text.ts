@@ -131,6 +131,12 @@ export function homeBody(input: BodyInput): string {
 /** The part of review.md that the last round added. No finding can start a line, so the heading is code's. */
 export const lastRound = (review: string): string => review.slice(review.lastIndexOf("\n## Round ") + 1).trim();
 export const questionText = (question: string): string => `**Flywheel has a question**\n\n${question}\n\nReply on this issue and the work goes on with your answer.`;
+/** An issue as a file for the agents, who cannot ask GitHub. What Flywheel posted there is in the repo's files already. */
+export function issueText({ title, url, body }: { readonly title: string; readonly url: string; readonly body: string }, comments: readonly { readonly by: string; readonly at: number; readonly trusted: boolean; readonly body: string }[]): string {
+	const said = comments.map(({ by, at, trusted, body }) => `## Comment by ${by}, ${new Date(at).toISOString().slice(0, 16)}Z${trusted ? "" : " (may not push to this repo: not the dev)"}\n\n${body.trim()}`);
+	return `${[`# ${title}`, url, body.trim() || "(no description)", ...said].join("\n\n")}\n`;
+}
+
 export const stopText = (reason: string, branch: string, issue: IssueRef): string =>
 	`**Flywheel stopped**\n\n${reason}\n\nWhat is done so far is kept on the branch \`${branch}\` on the machine that ran it. To go on, run \`flywheel run ${issue.repo} ${issue.number}\` there. A changed spec is read again. To drop the work, close this issue.`;
 export const rejectedText = (problems: readonly string[]): string => `**Flywheel cannot start on this spec**\n\n${problems.map((problem) => `- ${problem}`).join("\n")}\n\nPush a fix to the spec branch. With the label on this issue, it then starts by itself.`;

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { canHide } from "../../src/run/credentials.ts";
 import { passedChecks } from "../../src/run/runs.ts";
 import { HUB, ONE_REPO } from "../sim.ts";
-import { APPROVE, BUILD, git, type RunSim, runSim, SPEC_DIR } from "./fixture.ts";
+import { APPROVE, BUILD, git, type RunSim, runSim, SANDBOX, SPEC_DIR } from "./fixture.ts";
 
 const roots: string[] = [];
 afterAll(() => {
@@ -129,7 +129,7 @@ test.concurrent("the agent gets no tokens, no session of ours and no personal MC
 	process.env.GH_TOKEN = "secret";
 	process.env.CLAUDECODE = "1";
 	process.env.ACME_API_KEY = "secret";
-	const sim = await start(ONE_REPO, `/usr/bin/sandbox-exec -p "(version 1)(allow default)" true 2> "$FLYWHEEL_RUN_DIR/nested"; case $run in *builder) ${BUILD};; *) ${APPROVE};; esac`);
+	const sim = await start(ONE_REPO, `/usr/bin/sandbox-exec -p "(version 1)(allow default)" true 2> "$FLYWHEEL_RUN_DIR/nested"; case $run in *builder) ${BUILD};; *) ${APPROVE};; esac`, {}, "none");
 	await sim.until(() => sim.has("1-builder", "stdin"));
 	const env = sim.read("1-builder", "env");
 	expect(env).not.toMatch(/^(GH_TOKEN|CLAUDECODE|ACME_API_KEY)=/m);
@@ -141,7 +141,7 @@ test.concurrent("the agent gets no tokens, no session of ours and no personal MC
 	await sim.until(sim.over);
 	if (canHide()) {
 		expect(env).toContain(`NPM_CONFIG_USERCONFIG=${sim.runDir("1-builder")}/npmrc`);
-		// Inside a sandbox no other can be started, so this shows that both roles are in one.
+		// Without a sandbox for commands, macOS keeps the logins from the agent as a whole. In one no other can be started, so this shows that both roles are in one.
 		for (const run of ["1-builder", "2-reviewer"]) expect(sim.read(run, "nested")).toContain("Operation not permitted");
 	}
 }, 60_000);
@@ -162,6 +162,9 @@ test.concurrent("every agent gets all the skills, as they were when the run bega
 	expect(sim.has("1-builder", "skills/skills/jobs/scripts/x.sh")).toBe(true);
 	expect(sim.read("1-builder", "args")).toContain(`--plugin-dir\n${sim.runDir("1-builder")}/skills\n`);
 	await sim.until(sim.over);
+	// Commands cannot write in the run's folder, only in its scratch folder; the next run may read what is left there.
+	expect(sim.read("1-builder", "prompt.md")).toContain("its notes and plans, go under `$FLYWHEEL_SCRATCH`");
+	if (SANDBOX === "commands") expect(JSON.parse(sim.read("2-reviewer", "run.json")).box.read).toContain(join(sim.runDir("1-builder"), "scratch"));
 	for (const run of ["1-builder", "2-reviewer"]) {
 		for (const name of ["jobs", "review"]) expect(sim.has(run, `skills/skills/${name}/SKILL.md`)).toBe(true);
 		expect(sim.read(run, "prompt.md")).toContain("- `flywheel:jobs`: Use for jobs.\n- `flywheel:review`: Use for review.\n");
@@ -217,8 +220,8 @@ test.concurrent("an agent that stops in good order without finishing goes on in 
 	const session = JSON.parse(sim.read("1-builder", "run.json")).sessionId as string;
 	expect(sim.read("2-builder", "args")).toContain(`--resume\n${session}`);
 	expect(sim.read("2-builder", "stdin")).toStartWith("You stopped without telling how it went");
-	expect(sim.read("2-builder", "stdin")).toContain("agent finish");
-	expect(sim.read("4-reviewer", "stdin")).toContain("agent review");
+	expect(sim.read("2-builder", "stdin")).toContain("call the `finish` tool");
+	expect(sim.read("4-reviewer", "stdin")).toContain("the `review` tool");
 }, 60_000);
 
 test.concurrent("an agent that dies before it uses a tool costs no retry", async () => {
@@ -257,8 +260,8 @@ test.concurrent("a secret does not get past the agent's commands", async () => {
 	const sim = await start(
 		ONE_REPO,
 		`case $run in
-1-builder) out="$FLYWHEEL_RUN_DIR/refusal"; echo "token ${token}" > /tmp/leak-$$.log
-	fw evidence --story 1 --verdict pass --proof p --file /tmp/leak-$$.log > $out; cp /tmp/leak-$$.log leak.log; rm /tmp/leak-$$.log; commit leak; git rm -q leak.log; commit "take it out"
+1-builder) out="$FLYWHEEL_RUN_DIR/refusal"; echo "token ${token}" > "$FLYWHEEL_SCRATCH/leak.log"
+	fw evidence --story 1 --verdict pass --proof p --file "$FLYWHEEL_SCRATCH/leak.log" > $out; cp "$FLYWHEEL_SCRATCH/leak.log" leak.log; rm "$FLYWHEEL_SCRATCH/leak.log"; commit leak; git rm -q leak.log; commit "take it out"
 	fw ask --question "Is ${token} right?" >> $out; ${BUILD} >> $out
 	git reset -q --soft origin/main; commit work; fw finish --outcome ready --summary done --next none;;
 *) ${APPROVE};;
@@ -266,7 +269,7 @@ esac`,
 	);
 	await sim.until(sim.over);
 	const refusal = sim.read("1-builder", "refusal");
-	expect(refusal).toMatch(/leak-\d+\.log holds a GitHub token/);
+	expect(refusal).toMatch(/leak\.log holds a GitHub token/);
 	expect(refusal).toContain("ask refused.\n\n1. the text holds a GitHub token");
 	expect(refusal).toMatch(/leak\.log holds a GitHub token \([0-9a-f]+\)/);
 	expect(refusal).not.toContain(token);

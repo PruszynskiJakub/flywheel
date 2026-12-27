@@ -2,7 +2,7 @@ import { prFile } from "./agent/finish.ts";
 import type { github } from "./forge/github.ts";
 import { type Failure, isMarked, type Pulls, type Target } from "./forge/pulls.ts";
 import type { Remark } from "./run/briefing.ts";
-import { homeBody, lastRound, memberBody, questionText, type Sibling, splitTitle, stopText } from "./forge/text.ts";
+import { homeBody, issueText, lastRound, memberBody, questionText, type Sibling, splitTitle, stopText } from "./forge/text.ts";
 import type { workspaces } from "./git/workspace.ts";
 import { withoutSecrets } from "./secrets.ts";
 import type { Effect, Observation, Pr, RepoName, Sha, StoryId } from "./kernel/fact.ts";
@@ -96,6 +96,19 @@ export function world({ assignment, runs, w, forge, pullsAt, locks, own = async 
 		} catch (error) {
 			log(`${story.id}: ${run} starts without the new comments: ${message(error)}`);
 			return [];
+		}
+	}
+
+	/** The issue as it is now. The spec is the scope, so a run can start without it. */
+	async function issueNow(story: Story): Promise<string | null> {
+		const { issue } = assignment(story.id);
+		if (!issue) return null;
+		try {
+			const [found, comments] = await Promise.all([forge.issue(issue.repo, issue.number), forge.comments(issue.repo, issue.number)]);
+			return found && issueText(found, comments.filter(({ body }) => !body.includes(PREFIX)));
+		} catch (error) {
+			log(`${story.id}: a run starts without the issue: ${message(error)}`);
+			return null;
 		}
 	}
 
@@ -209,7 +222,7 @@ export function world({ assignment, runs, w, forge, pullsAt, locks, own = async 
 			const a = assignment(story.id);
 			switch (effect.do) {
 				case "run":
-					return runs.start(story, effect, ...(await Promise.all([remarks(story, effect), failures(story, effect)])));
+					return runs.start(story, effect, ...(await Promise.all([remarks(story, effect), failures(story, effect), issueNow(story)])));
 				case "say":
 					if (a.issue) await forge.say(a.issue.repo, a.issue.number, markOf(story, effect.key), withoutSecrets(await noteText(story, effect, a.issue), await own()));
 					return;
