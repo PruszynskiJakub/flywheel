@@ -64,6 +64,9 @@ export interface Story {
 
 export const lastRun = (story: Story): Run | null => story.runs.at(-1) ?? null;
 
+/** When a run's agent was launched. Null while it is being prepared, and when it ended before that was recorded. */
+export const launchedAt = (story: Story, run: Run): Millis | null => story.done.get(`run:${run.id}`) ?? null;
+
 /** How many of the last runs in a row died before they used a tool. */
 export function diedEarly(story: Story): number {
 	const last = story.runs.findLastIndex((run) => !(run.end?.how === "lost" && run.end.early));
@@ -117,11 +120,14 @@ function apply(story: Story, fact: Recorded): Story {
 			};
 		case "failed": {
 			const p = story.pending;
+			// Before runs were prepared in the background, the start of a run could still fail after its end was known.
+			if (!p && story.runs.some((run) => run.end && fact.key === `run:${run.id}`)) return story;
 			if (!p) throw new Error(`${story.id}: ${fact.key} failed but was not pending`);
 			return { ...story, pending: { ...p, tries: p.tries + 1, refusals: p.refusals + (fact.kind === "refused" ? 1 : 0), lastTryAt: at, error: fact.error, unreachableSince: fact.kind === "refused" ? null : (p.unreachableSince ?? at) } };
 		}
 		case "ended":
-			return editRun(story, fact.run, { end: { ...fact.end, at } });
+			// It may end before its start was recorded as done, or be given up while it is prepared. There is nothing left to start.
+			return { ...editRun(story, fact.run, { end: { ...fact.end, at } }), pending: story.pending?.effect.key === `run:${fact.run}` ? null : story.pending };
 		case "answered":
 			return { ...editRun(story, fact.run, { answer: fact.text }), heard: new Set([...story.heard, ...(fact.from ?? [])]) };
 		case "wished": {

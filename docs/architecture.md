@@ -82,6 +82,10 @@ Each step ends with something that can be shown to work.
 ended. The agent's commands write the end, and the watch only reads it, so a watch that restarts misses nothing.
 The `started/` folder decides who runs: whoever makes it is the agent, and a second start leaves.
 
+A run is prepared beside the passes of the watch (`src/run/preparations.ts`,
+[record 17](adr/0017-runs-are-prepared-in-the-background.md)): clone, fetch, check out, launch. Each pass asks how it stands.
+Meanwhile it takes one of the places for agents. A stop, or a closed issue, ends it. After a restart it begins again.
+
 An agent gets the environment without the watch's credentials, and only the MCP servers its repos set up. The
 dev's own Claude Code settings, skills, plugins and memory are off, unless the machine config says `personal: true`.
 
@@ -213,8 +217,8 @@ A home whose config lists `members` is a hub. No code asks whether a story is in
 and that is the only difference.
 
 - The spec's `Repos` section says which members change, which are only read, and the merge order. Flywheel clones a
-  member itself, under `clones/`, before the first run that needs it. That may take half an hour, and every other story
-  waits meanwhile. A member lives on the home's host unless its `remote` says otherwise.
+  member itself, under `clones/`, before the first run that needs it. That may take half an hour.
+  A member lives on the home's host unless its `remote` says otherwise.
 - All members' PRs are marked ready as soon as they are green. The merge order is told, not enforced. The home's PR
   is marked ready when they have merged, and its merge ends the story.
 - A member whose PR has merged is only read from then on. A conflict or red CI in another starts one repair for all

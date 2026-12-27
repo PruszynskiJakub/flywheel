@@ -41,6 +41,17 @@ function siteOf(ws: Workspace, name: RepoName): Site {
 	return site;
 }
 
+/** For work that goes on beside other work. */
+export interface Background {
+	/** Says when to give up. */
+	readonly signal: AbortSignal;
+	/** Waits until nobody else works on the same thing. */
+	readonly inTurn: <T>(what: string, work: () => Promise<T>) => Promise<T>;
+	/** Waits for something that may as well go on when all else is given up. */
+	readonly leave: <T>(work: Promise<T>) => Promise<T>;
+}
+const ALONE: Background = { signal: new AbortController().signal, inTurn: (_, work) => work(), leave: (work) => work };
+
 /** What works on files that agents have written. */
 export interface Inside {
 	readonly git: Git;
@@ -70,7 +81,7 @@ export function workspaces(git: Git, own: () => Promise<readonly string[]> = asy
 	const isAncestor = (cwd: string, old: string, young: string): Promise<boolean> => git.ask(cwd, "merge-base", "--is-ancestor", old, young);
 
 	/** Cloned next door and then moved, so a clone that is there is a whole one. The dev commits as in the home. */
-	async function haveClone({ clone, origin, name }: Site, ws: Workspace): Promise<void> {
+	async function haveClone({ clone, origin, name }: Site, ws: Workspace, git: Git): Promise<void> {
 		if (existsSync(clone)) return;
 		if (origin === null) throw new Error(`${clone} does not exist`);
 		const fresh = `${clone}.new`;
@@ -82,6 +93,17 @@ export function workspaces(git: Git, own: () => Promise<readonly string[]> = asy
 			if (await git.ask(other as string, "config", "--get", key)) await git(fresh, "config", key, await git(other as string, "config", "--get", key));
 		}
 		renameSync(fresh, clone);
+	}
+
+	/** The dev, or a push of another story, may be changing the same refs. Then git gives up at once. */
+	async function fetchAll(clone: string, tries = 3): Promise<void> {
+		try {
+			await git.remote(clone, "fetch", "origin", "--prune");
+		} catch (error) {
+			if (tries <= 1 || !/cannot lock ref|unable to (create|lock)/i.test(String(error))) throw error;
+			await Bun.sleep(500);
+			await fetchAll(clone, tries - 1);
+		}
 	}
 
 	/** Brings the story's commits to the repo's clone. Git keeps this safe to do with a repo that is not trusted. Returns where the story branch is. */
@@ -135,7 +157,7 @@ export function workspaces(git: Git, own: () => Promise<readonly string[]> = asy
 	}
 
 	/** A story's clone at `fresh`, where no agent has been yet. It shares nothing with the clone it comes from, and has no login. */
-	async function cloneFor(ws: Workspace, site: Site, fresh: string, files: boolean): Promise<void> {
+	async function cloneFor(ws: Workspace, site: Site, fresh: string, files: boolean, git: Git): Promise<void> {
 		const { clone, writable } = site;
 		rmSync(fresh, { recursive: true, force: true });
 		mkdirSync(fresh, { recursive: true });
@@ -169,7 +191,7 @@ export function workspaces(git: Git, own: () => Promise<readonly string[]> = asy
 		return inside;
 	}
 
-	async function checkOut(ws: Workspace, site: Site, takesTheirs: boolean): Promise<void> {
+	async function checkOut(ws: Workspace, site: Site, takesTheirs: boolean, brief: Git): Promise<void> {
 		const path = pathOf(ws, site.name);
 		const fresh = `${path}.new`;
 		const at = join(path, ".git");
@@ -197,7 +219,7 @@ export function workspaces(git: Git, own: () => Promise<readonly string[]> = asy
 			if (on !== ws.branch) throw new Error(`${path} is on ${on || "no branch (a rebase left open?)"}, not on ${ws.branch}; it may hold work, so it is not touched`);
 			if (!old) return void (await refresh(ws, site));
 			await placeBranch(site, ws.branch, true);
-			await cloneFor(ws, site, fresh, false);
+			await cloneFor(ws, site, fresh, false, brief);
 			rmSync(at);
 			await git(site.clone, "worktree", "prune");
 			return takeOver();
@@ -205,7 +227,7 @@ export function workspaces(git: Git, own: () => Promise<readonly string[]> = asy
 		rmSync(path, { recursive: true, force: true });
 		if (site.writable) await placeBranch(site, ws.branch, takesTheirs);
 		// Made next door and then moved, so a folder at `path` is always a complete one.
-		await cloneFor(ws, site, fresh, true);
+		await cloneFor(ws, site, fresh, true, brief);
 		renameSync(fresh, path);
 	}
 
@@ -233,13 +255,18 @@ export function workspaces(git: Git, own: () => Promise<readonly string[]> = asy
 	return {
 		/**
 		 * Fetches every repo and checks each out: writable ones on the story branch, the others at their base.
-		 * `takesTheirs`: `mergeTheirs` comes next, so a branch that others pushed to is no trouble.
+		 * `takesTheirs`: `mergeTheirs` comes next, so a branch that others pushed to is no trouble. `signal` cuts off only
+		 * what works on folders that nobody uses yet. A fetch into a clone would leave lock files there, so it is left to
+		 * end by itself. The rest is short, and is waited for.
 		 */
-		async prepare(ws: Workspace, takesTheirs = false): Promise<void> {
+		async prepare(ws: Workspace, takesTheirs = false, { signal, inTurn, leave }: Background = ALONE): Promise<void> {
+			const brief = git.until(signal);
 			for (const site of ws.sites) {
-				await haveClone(site, ws);
-				await git.remote(site.clone, "fetch", "origin", "--prune");
-				await checkOut(ws, site, takesTheirs);
+				await inTurn(site.clone, () => haveClone(site, ws, brief));
+				await leave(inTurn(site.clone, () => fetchAll(site.clone)));
+				// This only reads what others may be fetching, and writes refs of its own, so nobody waits for it.
+				signal.throwIfAborted();
+				await checkOut(ws, site, takesTheirs, brief);
 			}
 		},
 

@@ -5,6 +5,7 @@ import { exec } from "../../src/exec.ts";
 import { inbox } from "../../src/intake/intake.ts";
 import { decide, type Decision } from "../../src/kernel/decide.ts";
 import { fold, type Story } from "../../src/kernel/story.ts";
+import { preparations, type Preparations } from "../../src/run/preparations.ts";
 import { journalOf, passes } from "../../src/watch.ts";
 import { FakeGitHub } from "../forge/fake-github.ts";
 import { FakeGitLab } from "../forge/fake-gitlab.ts";
@@ -70,7 +71,8 @@ export async function watched(script: string, hub = false, host: string | null =
 	let ahead = 0;
 	const now = (): number => Date.now() + ahead;
 	const both: typeof exec = (request) => (request.argv[0] === "gh" ? github.exec(request) : request.argv[0] === "glab" ? gitlab.exec(request) : exec(request));
-	const restart = (): ReturnType<typeof passes> => passes({ home, exec: both, now, free: () => self.free, log: (line) => logs.push(line) });
+	let preparing: Preparations;
+	const restart = (): ReturnType<typeof passes> => passes({ home, exec: (request) => self.exec(request), preparing: (preparing = preparations()), now, free: () => self.free, log: (line) => logs.push(line) });
 	let pass: ReturnType<typeof restart>;
 	const journal = journalOf(home);
 
@@ -92,9 +94,15 @@ export async function watched(script: string, hub = false, host: string | null =
 		/** Free disk, in percent. */
 		free: 50,
 		journal,
+		/** Passes; what is prepared beside one is ready before the next. */
 		pass: async (times = 1) => {
-			for (let i = 0; i < times; i++) await pass();
+			for (let i = 0; i < times; i++) {
+				await pass();
+				await preparing.settled();
+			}
 		},
+		/** One pass, which leaves behind what it began. */
+		quickPass: async () => void (await pass()),
 		restart: () => void (pass = restart()),
 		later: (minutes: number) => void (ahead += minutes * 60_000),
 		now,
@@ -111,7 +119,7 @@ export async function watched(script: string, hub = false, host: string | null =
 			const giveUp = Date.now() + 40_000;
 			while (!done()) {
 				if (Date.now() > giveUp) throw new Error(`still waiting; ${logs.join("\n")}`);
-				await pass();
+				await self.pass();
 				await Bun.sleep(60);
 			}
 		},

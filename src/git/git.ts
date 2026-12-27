@@ -9,6 +9,8 @@ export interface Git {
 	ask(cwd: string, ...args: string[]): Promise<boolean>;
 	/** As the plain call, for commands that talk to origin: throws Unreachable when origin could not be asked. */
 	remote(cwd: string, ...args: string[]): Promise<string>;
+	/** The same git, whose commands end when the signal says so. */
+	until(signal: AbortSignal): Git;
 }
 
 /** A hook or a parent git sets these, and they would point git at another repository than `-C` says. */
@@ -33,7 +35,10 @@ export const isUnreachable = (result: Pick<ExecResult, "stderr" | "timedOut">): 
 /** What an agent may have put in a repo must not run with the dev's rights, and no hook is for us. */
 const HARMLESS = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"];
 
-/** Every story waits while git works, so nothing may take for ever. But what is cut off starts from nothing the next time. */
+/**
+ * Nothing may take for ever: a push holds up every story, and a run that is prepared takes the place of an agent.
+ * But what is cut off starts from nothing the next time.
+ */
 const LOCAL_TIMEOUT = 10 * 60_000;
 const REMOTE_TIMEOUT = 5 * 60_000;
 /** The whole of a repo, once for each on this machine. */
@@ -64,5 +69,6 @@ export function gitWith(exec: Exec, bin = "git"): Git {
 			if (result.code === 0) return result.stdout.trimEnd();
 			throw isUnreachable(result) ? new Unreachable(failure(args, result)) : new Error(failure(args, result));
 		},
+		until: (signal: AbortSignal): Git => gitWith((request) => exec({ ...request, signal }), bin),
 	});
 }

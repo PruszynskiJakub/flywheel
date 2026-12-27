@@ -5,7 +5,7 @@ import type { Issue } from "../forge/github.ts";
 import { isOver, latest } from "../intake/intake.ts";
 import { decide, type Decision } from "../kernel/decide.ts";
 import type { Millis, RepoName, RunEnd } from "../kernel/fact.ts";
-import { lastRun, type Run, type Story } from "../kernel/story.ts";
+import { lastRun, launchedAt, type Run, type Story } from "../kernel/story.ts";
 import { type Journal, type Load, outage } from "../kernel/tick.ts";
 import { RUN } from "../run/context.ts";
 
@@ -30,11 +30,11 @@ function doing(story: Story, next: Decision, now: Millis): string {
 	const prs = (names: readonly RepoName[]): string => (names.length === 1 ? `  ${story.prs.get(names[0] as RepoName)?.url ?? ""}` : names.map((name) => `\n        ${name}  ${story.prs.get(name)?.url ?? ""}`).join(""));
 	if ("over" in next) return `${next.over}${pr ? `  ${pr}` : ""}`;
 	if ("stop" in next) return `stopping: ${firstLine(next.stop)}`;
-	if ("do" in next) return next.do.do !== "run" ? `about to ${next.do.do}` : story.pending ? `starting a ${next.do.role}` : `waiting to start a ${next.do.role}`;
+	if ("do" in next) return next.do.do !== "run" ? `about to ${next.do.do}` : story.pending ? `preparing a ${next.do.role} for ${ago(now - (run?.startedAt ?? now))}` : `waiting to start a ${next.do.role}`;
 	const { wait } = next;
 	switch (wait.for) {
 		case "run":
-			return `${run?.role ?? "agent"} at work for ${ago(now - (run?.startedAt ?? now))} (${wait.run}, ${run ? whyText(run) : ""})`;
+			return `${run?.role ?? "agent"} at work for ${ago(now - (run ? (launchedAt(story, run) ?? run.startedAt) : now))} (${wait.run}, ${run ? whyText(run) : ""})`;
 		case "answer":
 			return `WAITS FOR YOUR ANSWER on the issue: ${run?.end?.how === "asked" ? firstLine(run.end.question) : ""}`;
 		case "dev":

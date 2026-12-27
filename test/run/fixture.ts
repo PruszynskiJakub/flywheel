@@ -59,7 +59,7 @@ export class RunSim extends Sim {
 		for (const o of seen) if (o.type === "seen" && o.state.is === "merged" && !isMerged(story, o.repo)) await this.real.mergePr(o.repo);
 		return seen;
 	}
-	override async perform(story: Story, effect: Effect): Promise<{ readonly pr?: Pr } | void> {
+	override async perform(story: Story, effect: Effect): Promise<{ readonly pr?: Pr } | void | "not yet"> {
 		if (effect.do === "run") return this.runs.start(story, effect);
 		const ws: Workspace = this.runs.workspace(story);
 		if (effect.do === "push") await w.push(ws, effect.repo, effect.sha);

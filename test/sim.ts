@@ -57,6 +57,9 @@ export class Sim implements World {
 	readonly branches = new Map<string, string>();
 	readonly launched = new Map<string, { effect: RunEffect; end: RunEnd | null }>();
 	readonly down = new Set<string>();
+	/** How many times a run is "not yet" there. In memory, so a watch that died begins again. */
+	slow = 0;
+	readonly preparing = new Map<string, number>();
 	/** Makes an effect fail: null lets it through. */
 	refuse: (effect: Effect) => string | null = () => null;
 	/** CI for a new head. */
@@ -105,6 +108,7 @@ export class Sim implements World {
 		for (const run of story.runs) {
 			const real = this.launched.get(run.id);
 			const pr = this.prs.get("home");
+			if (run.end === null && !real && pr?.state === "closed") out.push({ type: "ended", run: run.id, end: { how: "lost", why: "given up" } });
 			if (run.end === null && real && (story.stop || pr?.state === "closed")) {
 				out.push({ type: "ended", run: run.id, end: (real.end ??= { how: "lost", why: "halted" }) });
 				continue;
@@ -124,7 +128,7 @@ export class Sim implements World {
 		return out;
 	}
 
-	async perform(_story: Story, effect: Effect): Promise<{ readonly pr?: Pr } | void> {
+	async perform(_story: Story, effect: Effect): Promise<{ readonly pr?: Pr } | void | "not yet"> {
 		const why = this.refuse(effect);
 		if (why !== null) throw new Error(why);
 		if ("repo" in effect && this.down.has(effect.repo)) throw new Unreachable("VPN is off");
@@ -132,6 +136,10 @@ export class Sim implements World {
 		switch (effect.do) {
 			case "run":
 				if (this.launched.has(effect.run)) return;
+				if ((this.preparing.get(effect.run) ?? 0) < this.slow) {
+					this.preparing.set(effect.run, (this.preparing.get(effect.run) ?? 0) + 1);
+					return "not yet";
+				}
 				this.launched.set(effect.run, { effect, end: null });
 				return change(effect.key);
 			case "say":
