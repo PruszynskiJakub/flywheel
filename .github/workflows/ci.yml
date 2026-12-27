@@ -33,7 +33,7 @@ jobs:
           sudo apt-get install -y -qq bubblewrap
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: bun scripts/sandbox-works.ts
-      - run: bun scripts/tmp-watch.ts
+      - run: bun scripts/tmp-watch.ts; bun test test/run/sandbox.test.ts
       - run: bun run check
 
   macos:

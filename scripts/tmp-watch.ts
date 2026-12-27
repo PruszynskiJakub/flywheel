@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
+import { symlinkSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { exec } from "../src/exec.ts";
@@ -8,6 +8,7 @@ const repo = join(root, "story/home");
 const tmp = join(root, "run/scratch/tmp");
 for (const dir of [join(repo, ".git"), tmp]) mkdirSync(dir, { recursive: true });
 const box = boxOf({ repos: [{ path: repo, files: true, commits: true, locked: [] }], home: join(root, "story/.home"), tmp, read: [join(root, "story"), join(root, "run")], write: [join(root, "run/scratch")] });
+symlinkSync("/nowhere/at/all", join(repo, "dangling"));
 for (const recursive of [true, false]) {
 	writeFileSync(join(repo, "watch.mjs"), `import { watch, writeFileSync } from "node:fs";
 const dir = process.env.TMPDIR;

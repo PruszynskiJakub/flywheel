@@ -145,6 +145,7 @@ setInterval(() => writeFileSync(dir + "/w", String(Math.random())), 100);
 setTimeout(() => process.exit(1), 8000);
 `);
 		const said = await run(`${process.execPath} watch.ts`);
+		if (said !== "seen") console.log("DIAG", JSON.stringify(await execIn(exec, box())({ argv: ["/bin/sh", "-c", `${process.execPath} watch.ts; echo code $?; ls -laR /tmp 2>&1 | head -80`], cwd: repo })));
 		rmSync(join(repo, "watch.ts"));
 		expect(said).toBe("seen");
 	}, 20_000);
