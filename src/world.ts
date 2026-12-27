@@ -222,7 +222,10 @@ export function world({ assignment, runs, w, forge, pullsAt, locks, own = async 
 			const a = assignment(story.id);
 			switch (effect.do) {
 				case "run":
-					return runs.start(story, effect, ...(await Promise.all([remarks(story, effect), failures(story, effect), issueNow(story)])));
+					return runs.begin(story, effect, async () => {
+						const [said, failed, issue] = await Promise.all([remarks(story, effect), failures(story, effect), issueNow(story)]);
+						return { remarks: said, failures: failed, issue };
+					});
 				case "say":
 					if (a.issue) await forge.say(a.issue.repo, a.issue.number, markOf(story, effect.key), withoutSecrets(await noteText(story, effect, a.issue), await own()));
 					return;

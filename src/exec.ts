@@ -8,6 +8,8 @@ export interface ExecRequest {
 	readonly stdin?: string;
 	/** Default one minute. */
 	readonly timeoutMs?: number;
+	/** Ends it early. It is asked to go first, as git then takes its lock files away. */
+	readonly signal?: AbortSignal;
 }
 
 export interface ExecResult {
@@ -20,7 +22,11 @@ export interface ExecResult {
 
 export type Exec = (request: ExecRequest) => Promise<ExecResult>;
 
-export const exec: Exec = async ({ argv, cwd, env = process.env, stdin, timeoutMs = 60_000 }) => {
+/** How long a command that is cut off has to clean up. */
+const GRACE = 5_000;
+
+export const exec: Exec = async ({ argv, cwd, env = process.env, stdin, timeoutMs = 60_000, signal }) => {
+	if (signal?.aborted) return { code: 130, stdout: "", stderr: "cut off", timedOut: false };
 	const start = () =>
 		Bun.spawn([...argv], {
 			...(cwd === undefined ? {} : { cwd }),
@@ -39,15 +45,26 @@ export const exec: Exec = async ({ argv, cwd, env = process.env, stdin, timeoutM
 		return { code: 127, stdout: "", stderr: error instanceof Error ? error.message : String(error), timedOut: false };
 	}
 	let timedOut = false;
-	const timer = setTimeout(() => {
-		timedOut = true;
+	const send = (name: "SIGTERM" | "SIGKILL"): void => {
 		try {
-			process.kill(-child.pid, "SIGKILL");
+			process.kill(-child.pid, name);
 		} catch {
 			// It ended just now.
 		}
+	};
+	const timer = setTimeout(() => {
+		timedOut = true;
+		send("SIGKILL");
 	}, timeoutMs);
+	let hard: ReturnType<typeof setTimeout> | undefined;
+	const cutOff = (): void => {
+		send("SIGTERM");
+		hard = setTimeout(() => send("SIGKILL"), GRACE);
+	};
+	signal?.addEventListener("abort", cutOff, { once: true });
 	const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
 	clearTimeout(timer);
+	clearTimeout(hard);
+	signal?.removeEventListener("abort", cutOff);
 	return { code, stdout, stderr, timedOut };
 };

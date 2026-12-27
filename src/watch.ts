@@ -15,6 +15,7 @@ import { issueLocks } from "./intake/lock.ts";
 import type { Millis, StoryId } from "./kernel/fact.ts";
 import { fold } from "./kernel/story.ts";
 import { type Journal, outage, readAll, tick, type World, type Load } from "./kernel/tick.ts";
+import { preparations, type Preparations } from "./run/preparations.ts";
 import { type Assignment, folderOf, runs, runsOf } from "./run/runs.ts";
 import { boxOf, withinBox } from "./run/sandbox.ts";
 import { LONG_AWAY, type News, notify, outOfReach, waitsForDev } from "./notify.ts";
@@ -91,12 +92,14 @@ export interface WatchDeps {
 	readonly free?: (dir: string) => number;
 	/** How busy the machine is. Without it, agents are never held back for that. */
 	readonly load?: () => Promise<Load>;
+	/** The runs that are being prepared. */
+	readonly preparing?: Preparations;
 }
 
 const DAY = 24 * 60 * 60_000;
 
 /** One pass. The configs are read each time, so a change needs no restart. */
-export function passes({ home, exec, now, log, self, free = freePercent, load }: WatchDeps): () => Promise<{ readonly pollSeconds: number }> {
+export function passes({ home, exec, now, log, self, free = freePercent, load, preparing = preparations() }: WatchDeps): () => Promise<{ readonly pollSeconds: number }> {
 	mkdirSync(home, { recursive: true });
 	const journal = journalOf(home);
 	const told = new Set<string>();
@@ -172,14 +175,15 @@ export function passes({ home, exec, now, log, self, free = freePercent, load }:
 			const w = workspaces(git, own, withinBox(exec, machine.sandbox === "none" ? null : boxOf({ repos: [], home: "", tmp: "", mayRead: machine.mayRead, mayWrite: machine.mayWrite }), machine.bins.git));
 			const forge = github(githubApi(exec, machine.bins.gh));
 			const locks = issueLocks(git, machineId(home));
-			const configs = await intake({ machine, git, forge, locks, journal, inbox: inbox(home), now, log: tell, told, lastGood, away, full: diskText(free(home), machine.minFreePercent) });
+			const configs = await intake({ machine, git, forge, locks, journal, inbox: inbox(home), now, log: tell, told, lastGood, away, unlessBusy: preparing.unlessBusy, full: diskText(free(home), machine.minFreePercent) });
 			for (const { members } of configs.values()) for (const { gitlab } of members) if (gitlab !== null) hosts.add(gitlab);
 			const assignment = (id: StoryId): Assignment => assignmentOf(home, id, journal, machine, configs);
-			const real = world({ assignment, w, forge, pullsAt: pullsWith(exec, machine.bins), locks, own, log: tell, runs: runs({ home, assignment, w, now, ...(self ? { self } : {}) }) });
+			const real = world({ assignment, w, forge, pullsAt: pullsWith(exec, machine.bins), locks, own, log: tell, runs: runs({ home, assignment, w, now, preparing, ...(self ? { self } : {}) }) });
 			const heard: World = {
 				observe: real.observe,
 				perform(story, effect) {
-					log(`${story.id} ${effect.key}`);
+					// Asked for again on every pass while it is prepared.
+					if (effect.do !== "run" || !preparing.has(story.id)) log(`${story.id} ${effect.key}`);
 					return real.perform(story, effect);
 				},
 			};
@@ -239,7 +243,7 @@ function takeWatch(home: string): boolean {
 	return false;
 }
 
-export async function watch(deps: Omit<WatchDeps, "log" | "now">, once: boolean, stop: AbortSignal): Promise<void> {
+export async function watch(deps: Omit<WatchDeps, "log" | "now" | "preparing">, once: boolean, stop: AbortSignal): Promise<void> {
 	const { home } = deps;
 	if (!takeWatch(home)) throw new Error(`another watch is running (pid ${watching(home)})`);
 	const log = (line: string): void => {
@@ -247,17 +251,36 @@ export async function watch(deps: Omit<WatchDeps, "log" | "now">, once: boolean,
 		console.log(text);
 		appendFileSync(join(home, "watch.log"), `${text}\n`);
 	};
+	/** Ends the wait for the next pass. */
+	let wake = (): void => {};
+	/** A run was launched, or failed to be, since the last pass began. It is recorded at once: its clock starts there. */
+	let news = false;
+	const preparing = preparations(() => {
+		news = true;
+		wake();
+	});
+	// At once: a pass may still have a while to go.
+	const close = (): void => {
+		void preparing.close();
+		wake();
+	};
+	stop.addEventListener("abort", close, { once: true });
 	try {
-		const pass = passes({ ...deps, now: Date.now, log });
+		const pass = passes({ ...deps, now: Date.now, log, preparing });
 		do {
+			news = false;
 			const { pollSeconds } = await pass();
+			if (once) await preparing.settled();
 			if (once || stop.aborted) break;
+			if (news) continue;
 			await new Promise<void>((done) => {
 				const timer = setTimeout(done, pollSeconds * 1000);
-				stop.addEventListener("abort", () => (clearTimeout(timer), done()), { once: true });
+				wake = () => (clearTimeout(timer), done());
 			});
 		} while (!stop.aborted);
 	} finally {
+		stop.removeEventListener("abort", close);
+		await preparing.close();
 		rmSync(lockFile(home), { force: true });
 	}
 }

@@ -1,6 +1,6 @@
 import { backoff, decide } from "./decide.ts";
 import type { Effect, Fact, Millis, Observation, Pr, Recorded, StoryId } from "./fact.ts";
-import { diedEarly, fold, isNews, lastRun, type Story } from "./story.ts";
+import { diedEarly, fold, isNews, lastRun, launchedAt, type Story } from "./story.ts";
 
 /** The only state Flywheel keeps. One writer: the watch. */
 export interface Journal {
@@ -28,8 +28,11 @@ export function readAll(journal: Journal): { readonly stories: readonly Story[];
 export interface World {
 	/** What can be seen now. A forge that cannot be reached is a `seen` fact saying so, not an error. */
 	observe(story: Story): Promise<readonly Observation[]>;
-	/** Must be safe to repeat. Throws Unreachable when the other side could not be asked. */
-	perform(story: Story, effect: Effect): Promise<{ readonly pr?: Pr } | void>;
+	/**
+	 * Must be safe to repeat. Throws Unreachable when the other side could not be asked. "not yet": it is under way, and
+	 * is asked for again on the next pass.
+	 */
+	perform(story: Story, effect: Effect): Promise<{ readonly pr?: Pr } | void | "not yet">;
 }
 
 /** The other side could not be asked (network, VPN, expired login). Never counts as a refusal. */
@@ -83,7 +86,7 @@ export const BUSY_PERCENT = 80;
  */
 export async function held(stories: readonly Story[], since: Millis, now: Millis, load: () => Promise<Load>, busyPercent = BUSY_PERCENT): Promise<{ readonly why: string; readonly load: Load | null } | null> {
 	if (busyPercent >= 100) return null;
-	const runs = stories.flatMap((story) => story.runs);
+	const runs = stories.flatMap((story) => story.runs.map((run) => ({ end: run.end, startedAt: launchedAt(story, run) ?? run.startedAt })));
 	if (runs.some(({ end, startedAt }) => end === null && now - startedAt < SETTLES)) return { why: "another agent has only just started", load: null };
 	if (now - Math.max(since, ...runs.map(({ end, startedAt }) => end?.at ?? startedAt)) >= LONGEST_HOLD) return null;
 	const is = await load();
@@ -103,10 +106,12 @@ export function outage(stories: readonly Story[], now: Millis): Outage | null {
 	const runs = stories.flatMap((story) => story.runs.map((run) => ({ run, story })));
 	/** The last time an agent showed that agents can work. */
 	let proof = 0;
-	for (const { run } of runs) {
+	for (const { run, story } of runs) {
 		const { end } = run;
-		if (end?.how === "lost" && end.early) continue;
-		const at = end && (end.how !== "lost" || end.silent) ? end.at : run.startedAt + ALIVE;
+		const launched = launchedAt(story, run);
+		// One that is still being prepared shows nothing.
+		if ((end?.how === "lost" && end.early) || (!end && launched === null)) continue;
+		const at = end && (end.how !== "lost" || end.silent) ? end.at : (launched ?? run.startedAt) + ALIVE;
 		if (at <= (end?.at ?? now)) proof = Math.max(proof, at);
 	}
 	// A story that is not going on would keep the trouble alive with nobody to show that it is over.
@@ -116,7 +121,7 @@ export function outage(stories: readonly Story[], now: Millis): Outage | null {
 	if (!first || !last) return null;
 	// Six that die together are one sign, not six.
 	const times = Math.max(...[...new Set(deaths.map(({ story }) => story))].map((id) => deaths.filter(({ story }) => story === id).length));
-	return { since: first.at, until: last.at + backoff(times), why: last.why, times, probing: runs.some(({ run }) => run.end === null && run.startedAt >= last.at) };
+	return { since: first.at, until: last.at + backoff(times), why: last.why, times, probing: runs.some(({ run, story }) => run.end === null && (launchedAt(story, run) ?? now) >= last.at) };
 }
 
 const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
@@ -140,13 +145,14 @@ async function advance(deps: Deps, id: StoryId, mayRun: boolean): Promise<boolea
 			if (effect.do === "run" && !mayRun) return true;
 			record({ type: "intended", effect });
 		}
-		let result: { readonly pr?: Pr } | void;
+		let result: { readonly pr?: Pr } | void | "not yet";
 		try {
 			result = await deps.world.perform(fold(deps.journal.read(id)), effect);
 		} catch (error) {
 			record({ type: "failed", key: effect.key, kind: error instanceof Unreachable ? "unreachable" : "refused", error: message(error) });
 			continue;
 		}
+		if (result === "not yet") return false;
 		record({ type: "done", key: effect.key, ...(result?.pr ? { pr: result.pr } : {}) });
 	}
 	throw new Error(`no rest after ${MAX_STEPS} steps`);

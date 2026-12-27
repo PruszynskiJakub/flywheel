@@ -15,3 +15,13 @@ test("a timeout ends the children too, so it does not wait on their output", asy
 	expect(result.timedOut).toBe(true);
 	expect(Date.now() - before).toBeLessThan(3_000);
 });
+
+test("a signal ends it and its children, and lets it clean up first", async () => {
+	const stop = new AbortController();
+	const before = Date.now();
+	const going = exec({ argv: ["sh", "-c", "trap 'echo clean; exit 1' TERM; sleep 20 & wait"], signal: stop.signal });
+	setTimeout(() => stop.abort(), 200);
+	expect(await going).toEqual({ code: 1, stdout: "clean\n", stderr: "", timedOut: false });
+	expect(Date.now() - before).toBeLessThan(3_000);
+	expect((await exec({ argv: ["echo", "hi"], signal: stop.signal })).stdout).toBe("");
+});

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { decide } from "../src/kernel/decide.ts";
 import type { Recorded } from "../src/kernel/fact.ts";
-import { fold } from "../src/kernel/story.ts";
+import { fold, launchedAt } from "../src/kernel/story.ts";
 import { outOfReach } from "../src/notify.ts";
 import { type Load, outage, readAll, tick } from "../src/kernel/tick.ts";
 import { type Agent, finished, goodAgent, HUB, LIMITS, MINUTE, ONE_REPO, reviewed, Sim } from "./sim.ts";
@@ -671,4 +671,97 @@ test("a fact of a newer Flywheel is an error in its own story and hides no other
 	const { stories, broken } = readAll(sim.journal);
 	expect(stories.map(({ id }) => id)).toEqual([sim.id]);
 	expect(broken).toEqual([{ id: newer, why: `${newer}: this version of Flywheel does not know the fact "paused"` }]);
+});
+
+describe("a run that takes a while to prepare", () => {
+	const slowSims = (count: number, slow: number, agent: Agent = goodAgent) =>
+		Array.from({ length: count }, (_, i) => Object.assign(new Sim(ONE_REPO, agent, `acme/home#${i + 1}`), { slow }));
+	/** One watch over all of them. */
+	const together = (sims: readonly Sim[], cap = 6) => {
+		const of = (id: string): Sim => sims.find((sim) => sim.id === id) as Sim;
+		return async (times = 1): Promise<void> => {
+			for (let i = 0; i < times; i++) {
+				for (const sim of sims) sim.now += MINUTE;
+				await tick({
+					journal: { stories: () => sims.map((sim) => sim.id), read: (id) => of(id).journal.read(id), append: (id, fact) => of(id).journal.append(id, fact) },
+					world: { observe: (story) => of(story.id).observe(story), perform: (story, effect) => of(story.id).perform(story, effect) },
+					now: () => sims[0]?.now ?? 0,
+					cap,
+					log: () => {},
+				});
+			}
+		};
+	};
+
+	test("nothing is recorded until it is there, and others go on meanwhile", async () => {
+		const [slow, quick] = [...slowSims(1, 1_000), new Sim(ONE_REPO, goodAgent, "acme/home#2")] as [Sim, Sim];
+		const pass = together([slow, quick]);
+		await pass(1);
+		const facts = slow.journal.read(slow.id).length;
+		await pass(20);
+		expect(next(quick)).toEqual({ over: "merged" });
+		expect(slow.journal.read(slow.id)).toHaveLength(facts);
+		expect(slow.story.pending).toMatchObject({ tries: 0, effect: { key: "run:1-builder" } });
+		slow.slow = 0;
+		await pass(20);
+		expect(next(slow)).toEqual({ over: "merged" });
+	});
+
+	test("the watch dies at any write: nothing is done twice", async () => {
+		const calm = Object.assign(new Sim(HUB), { slow: 2 });
+		await calm.pass(40);
+		expect(next(calm)).toEqual({ over: "merged" });
+		for (let at = 2; at <= calm.journal.appends; at++) {
+			for (const when of ["before", "after"] as const) {
+				const sim = Object.assign(new Sim(HUB), { slow: 2 });
+				sim.journal.crash = { at, when };
+				await sim.pass(45);
+				expect(next(sim), `crash ${when} write ${at}`).toEqual({ over: "merged" });
+				expect(new Set(sim.changes).size, `crash ${when} write ${at}`).toBe(sim.changes.length);
+			}
+		}
+	});
+
+	test("it has a place of its own", async () => {
+		const sims = slowSims(3, 1_000);
+		await together(sims, 2)(10);
+		expect(sims.map((sim) => sim.story.runs.length)).toEqual([1, 1, 0]);
+	});
+
+	test("it says nothing about whether agents can work, and its age counts from the launch", async () => {
+		const sims = slowSims(4, 4, () => ({ how: "lost", why: "Please run /login", early: true }));
+		await together(sims)(60);
+		expect(sims.reduce((n, sim) => n + sim.story.runs.length, 0)).toBeLessThan(16);
+
+		const [sim] = slowSims(1, 5) as [Sim];
+		sim.busy = true;
+		await sim.pass(4);
+		const [run] = sim.story.runs;
+		expect(run && launchedAt(sim.story, run)).toBeNull();
+		await sim.pass(4);
+		expect(run && (launchedAt(sim.story, run) ?? 0) - run.startedAt).toBe(5 * MINUTE);
+	});
+
+	test("the PR is closed meanwhile: the story ends, and the run never starts", async () => {
+		const sim = new Sim(ONE_REPO, goodAgent);
+		sim.ci = () => "red";
+		for (let i = 0; i < 20 && sim.prs.size === 0; i++) await sim.pass(1);
+		sim.slow = 1_000;
+		await sim.pass(3);
+		const { pending } = sim.story;
+		expect(pending?.effect).toMatchObject({ do: "run", cause: { why: "repair" } });
+		Object.assign(sim.prs.get("home") as object, { state: "closed" });
+		await sim.pass(3);
+		expect(next(sim)).toEqual({ over: "closed" });
+		expect([...sim.launched.keys()]).not.toContain(pending?.effect.do === "run" ? pending.effect.run : "");
+	});
+
+	test("an older journal, where the start failed after the end was known, can still be read", () => {
+		const sim = new Sim(ONE_REPO);
+		sim.record({ type: "intended", effect: { key: "run:1-builder", do: "run", run: "1-builder", role: "builder", cause: { why: "first" }, retry: false, resumes: null } });
+		sim.record({ type: "ended", run: "1-builder", end: { how: "lost", why: "gone" } });
+		sim.record({ type: "failed", key: "run:1-builder", kind: "refused", error: "no config" });
+		expect(sim.story.pending).toBeNull();
+		expect(sim.story.runs[0]?.end).toMatchObject({ why: "gone" });
+	});
 });

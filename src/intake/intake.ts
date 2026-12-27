@@ -79,6 +79,8 @@ export interface IntakeDeps {
 	readonly away: Map<Slug, { readonly since: Millis; readonly why: string }>;
 	/** Why no new story may start, such as a full disk. */
 	readonly full: string | null;
+	/** Does something with a clone, unless a run is being prepared in it. Returns whether it was done. */
+	readonly unlessBusy: (clone: string, work: () => Promise<unknown>) => Promise<boolean>;
 }
 
 type Spec = { readonly spec: Work["spec"]; readonly repos: readonly RepoPlan[] };
@@ -195,8 +197,10 @@ export async function intake(deps: IntakeDeps): Promise<ReadonlyMap<Slug, RepoCo
 	}
 
 	async function serve(home: Home): Promise<void> {
+		let fetched = true;
 		try {
-			await git.remote(home.path, "fetch", "--quiet", "origin", "--prune");
+			// A run is being prepared in it. Two fetches at once get in each other's way.
+			fetched = await deps.unlessBusy(home.path, () => git.remote(home.path, "fetch", "--quiet", "origin", "--prune"));
 		} catch (error) {
 			// The last fetch still says how the repo is set up, so work under way goes on.
 			log(`${home.slug}: ${message(error)}`);
@@ -213,6 +217,8 @@ export async function intake(deps: IntakeDeps): Promise<ReadonlyMap<Slug, RepoCo
 		const config = loaded.ok;
 		deps.lastGood.set(home.slug, config);
 		configs.set(home.slug, config);
+		// A spec that was just pushed would seem to be missing. The next pass takes the issue.
+		if (!fetched) return;
 
 		const asked = deps.inbox.asked("go").flatMap(({ repo, issue }) => (repo === home.slug ? [issue] : []));
 		let labelled: number[] = [];
