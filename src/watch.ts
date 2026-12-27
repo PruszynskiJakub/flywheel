@@ -12,6 +12,7 @@ import { workspaces } from "./git/workspace.ts";
 import { HOME, type Home, loadMachine, type MachineConfig, type RepoConfig, rolesOf } from "./intake/config.ts";
 import { inbox, intake, type IntakeDeps, isOver, repoOfStory } from "./intake/intake.ts";
 import { issueLocks } from "./intake/lock.ts";
+import { onlyToMerge } from "./kernel/decide.ts";
 import type { Millis, StoryId } from "./kernel/fact.ts";
 import { fold } from "./kernel/story.ts";
 import { type Journal, outage, readAll, tick, type World, type Load } from "./kernel/tick.ts";
@@ -98,12 +99,16 @@ export interface WatchDeps {
 }
 
 const DAY = 24 * 60 * 60_000;
+/** How often a story is looked at that only waits for a merge. It may wait for days, and each look takes from what GitHub allows in an hour. */
+const REST = 5 * 60_000;
 
 /** One pass. The configs are read each time, so a change needs no restart. */
 export function passes({ home, exec, now, log, self, free = freePercent, load, preparing = preparations() }: WatchDeps): () => Promise<{ readonly pollSeconds: number }> {
 	mkdirSync(home, { recursive: true });
 	const journal = journalOf(home);
 	const told = new Set<string>();
+	/** When each story was last looked at. After a restart all are looked at once more. */
+	const looked = new Map<StoryId, Millis>();
 	/** The configs as they were when they could last be read: a typo must not stop the work, or free agents of their time limits. */
 	let lastMachine: MachineConfig | null = null;
 	const lastGood = new Map<string, RepoConfig>();
@@ -181,7 +186,13 @@ export function passes({ home, exec, now, log, self, free = freePercent, load, p
 			const assignment = (id: StoryId): Assignment => assignmentOf(home, id, journal, machine, configs);
 			const real = world({ assignment, w, forge, pullsAt: pullsWith(exec, machine.bins), locks, own, log: tell, runs: runs({ home, assignment, w, now, preparing, ...(self ? { self } : {}) }) });
 			const heard: World = {
-				observe: real.observe,
+				async observe(story) {
+					const at = now();
+					if (onlyToMerge(story, at) && at - (looked.get(story.id) ?? 0) < REST) return [];
+					const seen = await real.observe(story);
+					looked.set(story.id, at);
+					return seen;
+				},
 				perform(story, effect) {
 					// Asked for again on every pass while it is prepared.
 					if (effect.do !== "run" || !preparing.has(story.id)) log(`${story.id} ${effect.key}`);

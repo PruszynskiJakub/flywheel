@@ -29,7 +29,15 @@ World ───────────────────────▶ J
 ```
 
 `tick` runs this once for every story, moving each on until it waits. Starting a run also needs room under
-the machine's cap: work under way goes first, then the oldest. Nothing is kept in memory between ticks.
+the machine's cap: work under way goes first, then the oldest. `tick` keeps nothing in memory between ticks.
+
+Four stories are looked at side by side, so the others move on while one forge does not answer. New agents, and the next
+tick, still wait until all have been looked at. Moving stories on, and all work on this machine's clones and agents, is
+done one at a time.
+
+A story whose PRs are green and only wait for a merge is looked at every five minutes instead of on every pass, as each
+look at a story with one PR takes four of the 5000 requests that GitHub allows in an hour. So a merge, a new conflict, a
+closed issue or a change asked for is noticed up to five minutes later. When the watch starts, it looks at all of them at once.
 
 ## Layout
 

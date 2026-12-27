@@ -119,9 +119,11 @@ test.concurrent("a member on a GitLab: its MR goes there, and the VPN may be off
 	// What the dev writes on the MR goes to a builder; what others write there does not.
 	gitlab.notes.push("Looks good", "Flywheel: use the short name\n");
 	gitlab.may = false;
+	it.rested();
 	await it.pass(2);
 	expect(it.waitsFor("merge")()).toBe(true);
 	gitlab.may = true;
+	it.rested();
 	await it.until(() => it.story().runs.length === 4);
 	expect(it.story().wishes).toEqual([{ id: "D1", text: "(on the app PR) use the short name", after: 2 }]);
 	await it.until(it.waitsFor("merge"));
