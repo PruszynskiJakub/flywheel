@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { decide } from "../src/kernel/decide.ts";
+import { decide, onlyToMerge } from "../src/kernel/decide.ts";
 import type { Recorded } from "../src/kernel/fact.ts";
 import { fold, launchedAt } from "../src/kernel/story.ts";
 import { outOfReach } from "../src/notify.ts";
-import { type Load, outage, readAll, tick } from "../src/kernel/tick.ts";
+import { type Load, oneByOne, outage, readAll, tick } from "../src/kernel/tick.ts";
 import { type Agent, finished, goodAgent, HUB, LIMITS, MINUTE, ONE_REPO, reviewed, Sim } from "./sim.ts";
 
 const next = (sim: Sim) => decide(sim.story, sim.now);
@@ -594,6 +594,92 @@ test("the cap holds over all stories, and work under way goes first", async () =
 	}
 	expect(most).toBe(1);
 	expect(sims.map((s) => decide(s.story, now))).toEqual([{ over: "merged" }, { over: "merged" }, { over: "merged" }]);
+});
+
+describe("stories are looked at side by side", () => {
+	const several = (count: number) => {
+		const sims = Array.from({ length: count }, (_, i) => new Sim(ONE_REPO, goodAgent, `acme/home#${i + 1}`));
+		const of = (id: string): Sim => sims.find((sim) => sim.id === id) as Sim;
+		const journal = {
+			stories: () => sims.map((sim) => sim.id),
+			read: (id: string) => of(id).journal.read(id),
+			append: (id: string, fact: Recorded) => of(id).journal.append(id, fact),
+		};
+		return { sims, of, journal };
+	};
+
+	test("one whose forge does not answer holds up only itself", async () => {
+		const { sims: [slow, quick], of, journal } = several(2) as { sims: [Sim, Sim] } & ReturnType<typeof several>;
+		for (const sim of [slow, quick]) await sim.pass();
+		const again = Promise.withResolvers<void>();
+		const next = tick({
+			journal,
+			world: {
+				observe: async (story) => (story.id === slow.id && (await again.promise), of(story.id).observe(story)),
+				perform: (story, effect) => of(story.id).perform(story, effect),
+			},
+			now: () => slow.now,
+			cap: 6,
+			log: () => {},
+		});
+		await Bun.sleep(5);
+		expect(quick.changes).toContain("say:handoff:1-builder");
+		expect(slow.changes).not.toContain("say:handoff:1-builder");
+		again.resolve();
+		await next;
+		expect(slow.changes).toContain("say:handoff:1-builder");
+	});
+
+	test("a few at a time, and only one is moved on at a time", async () => {
+		const { sims, of, journal } = several(10);
+		const most = { looks: 0, moves: 0 };
+		const under = { looks: 0, moves: 0 };
+		const during = async <T>(what: keyof typeof under, work: () => Promise<T>): Promise<T> => {
+			most[what] = Math.max(most[what], ++under[what]);
+			await Bun.sleep(1);
+			return work().finally(() => under[what]--);
+		};
+		for (let i = 0; i < 8; i++) {
+			for (const sim of sims) sim.now += MINUTE;
+			await tick({
+				journal,
+				world: { observe: (story) => during("looks", () => of(story.id).observe(story)), perform: (story, effect) => during("moves", () => of(story.id).perform(story, effect)) },
+				now: () => (sims[0] as Sim).now,
+				cap: 20,
+				log: () => {},
+			});
+		}
+		expect(sims.map((sim) => next(sim))).toEqual(sims.map(() => ({ over: "merged" })));
+		expect(most).toEqual({ looks: 4, moves: 1 });
+	});
+
+	test("what is done one by one goes on after a failure", async () => {
+		const line = oneByOne();
+		const said: string[] = [];
+		const results = await Promise.allSettled([line(async () => (await Bun.sleep(5), said.push("a"))), line(async () => Promise.reject(new Error("no"))), line(async () => said.push("c"))]);
+		expect(results.map(({ status }) => status)).toEqual(["fulfilled", "rejected", "fulfilled"]);
+		expect(said).toEqual(["a", "c"]);
+	});
+});
+
+test("only to merge: green, in no conflict, and nothing else to do", async () => {
+	const sim = new Sim(ONE_REPO);
+	sim.personMerges = false;
+	await sim.pass();
+	expect(onlyToMerge(sim.story, sim.now)).toBe(false);
+	await sim.pass(6);
+	expect(onlyToMerge(sim.story, sim.now)).toBe(true);
+	const { open } = sim.prs.get("home") as { open: { ci: string; merge: string } };
+	const when = async (change: Partial<typeof open>): Promise<boolean> => {
+		Object.assign(open, { ci: "green", merge: "clean" }, change);
+		await sim.pass();
+		return onlyToMerge(sim.story, sim.now);
+	};
+	expect(await when({ ci: "pending" })).toBe(false);
+	expect(await when({ merge: "unknown" })).toBe(false);
+	expect(await when({})).toBe(true);
+	sim.record({ type: "stopped", reason: "enough" });
+	expect(onlyToMerge(sim.story, sim.now)).toBe(false);
 });
 
 describe("a busy machine", () => {

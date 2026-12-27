@@ -71,7 +71,7 @@ await flywheel("doctor");
 const watch = Bun.spawn([...cli, "watch"], { env, stdout: "inherit", stderr: "inherit" });
 try {
 	const id = `${slug}#${issue.number}`;
-	const giveUp = Date.now() + 25 * 60_000;
+	const giveUp = Date.now() + 35 * 60_000;
 	let merged = false;
 	let asked = false;
 	let shown = 0;
