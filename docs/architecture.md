@@ -77,7 +77,7 @@ Each step ends with something that can be shown to work.
    issue, a red CI run and a conflict repaired, and the merge.
 5. **Intake and CLI.** Done: `flywheel watch` took a labelled issue on a real repo to a merged PR, with real
    agents and a review finding fixed on the way. `run`, `status`, `logs`, `doctor`. Not there yet: `repo add` with its
-   setup PR, and `status --stats`.
+   setup PR.
 6. **Hub.** Done: a story changed the API and the app of the seedling repos, and three PRs merged, with real agents.
    The kernel's rules did not change. One fact grew: going on after a stop takes over what the configs now say about
    each repo's CI.
@@ -136,6 +136,15 @@ or when a story is recorded as `fail`.
 An agent that dies before it used a tool costs no retry, and holds back all others on the machine until one gets
 through ([record 11](adr/0011-agents-that-cannot-work-are-unreachable.md)). One that stops in good order but does not say how it
 went is asked once, in the same session, at no cost. After that it counts as lost.
+
+## How the work goes
+
+`flywheel status --stats` counts, per project, from the journals: how many stories came to a PR with no question and no
+stop, how often agents asked or a story stopped, review rounds, and the time from taking an issue to its first PR that
+is ready. Two of the vision's measures are missing: whether a person rewrote the code before the merge, which no fact
+says, and whether friction comes back after a fix.
+
+`flywheel friction` lists what agents noted. After `retentionDays` a story's runs are deleted, all but these notes.
 
 ## Secrets
 
