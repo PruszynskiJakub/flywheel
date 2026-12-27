@@ -10,14 +10,14 @@ import { diskText, freePercent } from "./disk.ts";
 import { type Git, gitWith } from "./git/git.ts";
 import { workspaces } from "./git/workspace.ts";
 import { HOME, type Home, loadMachine, type MachineConfig, type RepoConfig, rolesOf } from "./intake/config.ts";
-import { inbox, intake, isOver, repoOfStory } from "./intake/intake.ts";
+import { inbox, intake, type IntakeDeps, isOver, repoOfStory } from "./intake/intake.ts";
 import { issueLocks } from "./intake/lock.ts";
 import type { Millis, StoryId } from "./kernel/fact.ts";
 import { fold } from "./kernel/story.ts";
 import { type Journal, outage, readAll, tick, type World, type Load } from "./kernel/tick.ts";
 import { type Assignment, folderOf, runs, runsOf } from "./run/runs.ts";
 import { boxOf, withinBox } from "./run/sandbox.ts";
-import { type News, notify, waitsForDev } from "./notify.ts";
+import { LONG_AWAY, type News, notify, outOfReach, waitsForDev } from "./notify.ts";
 import { ownSecrets } from "./secrets.ts";
 import { fileJournal } from "./store/file-journal.ts";
 import { world } from "./world.ts";
@@ -106,6 +106,9 @@ export function passes({ home, exec, now, log, self, free = freePercent, load }:
 	/** Outages the dev has been told of, and how often telling them something has failed. */
 	const outages = new Set<Millis>();
 	const failures = new Map<string, number>();
+	/** Homes whose issues cannot be asked for. A story that waits for the same reason keeps that in its journal. */
+	const away: IntakeDeps["away"] = new Map();
+	const toldAway = new Set<string>();
 	/** A trouble that lasts is told once, not on every pass. */
 	let before = new Set<string>();
 
@@ -132,6 +135,21 @@ export function passes({ home, exec, now, log, self, free = freePercent, load }:
 		// Once may be chance.
 		const trouble = outage(stories, now());
 		if (trouble && trouble.times > 1 && !outages.has(trouble.since)) await send(`agents ${trouble.since}`, "Flywheel cannot run agents", { about: "agents", what: "agents", text: trouble.why, url: "" }, () => outages.add(trouble.since));
+
+		const unreachable = [
+			...stories.flatMap((story) => {
+				const out = outOfReach(story, now());
+				const about = `unreachable:${out?.since}`;
+				return out && !story.told.has(about) ? [{ ...out, record: () => journal.append(story.id, { type: "told", about, at: now() }) }] : [];
+			}),
+			...[...away].flatMap(([slug, out]) => {
+				const about = `${slug} ${out.since}`;
+				return toldAway.has(about) ? [] : [{ ...out, record: () => void toldAway.add(about) }];
+			}),
+		].sort((a, b) => a.since - b.since);
+		const [first] = unreachable;
+		// One login or network keeps them all waiting as a rule, so one message is for all, also for those that began later.
+		if (first && now() - first.since >= LONG_AWAY) await send(`unreachable ${first.since}`, "Flywheel cannot reach what it needs", { about: "unreachable", what: "unreachable", text: first.why, url: "" }, () => unreachable.forEach(({ record }) => record()));
 	}
 
 	return async () => {
@@ -154,7 +172,7 @@ export function passes({ home, exec, now, log, self, free = freePercent, load }:
 			const w = workspaces(git, own, withinBox(exec, machine.sandbox === "none" ? null : boxOf({ repos: [], home: "", tmp: "", mayRead: machine.mayRead, mayWrite: machine.mayWrite }), machine.bins.git));
 			const forge = github(githubApi(exec, machine.bins.gh));
 			const locks = issueLocks(git, machineId(home));
-			const configs = await intake({ machine, git, forge, locks, journal, inbox: inbox(home), now, log: tell, told, lastGood, full: diskText(free(home), machine.minFreePercent) });
+			const configs = await intake({ machine, git, forge, locks, journal, inbox: inbox(home), now, log: tell, told, lastGood, away, full: diskText(free(home), machine.minFreePercent) });
 			for (const { members } of configs.values()) for (const { gitlab } of members) if (gitlab !== null) hosts.add(gitlab);
 			const assignment = (id: StoryId): Assignment => assignmentOf(home, id, journal, machine, configs);
 			const real = world({ assignment, w, forge, pullsAt: pullsWith(exec, machine.bins), locks, own, log: tell, runs: runs({ home, assignment, w, now, ...(self ? { self } : {}) }) });

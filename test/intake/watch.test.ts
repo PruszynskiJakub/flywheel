@@ -279,6 +279,37 @@ test.concurrent("the dev asks for changes on the PR, and is told when something 
 	]);
 }, 60_000);
 
+test.concurrent("the dev is told once when GitHub is out of reach for half an hour, with a story under way or none", async () => {
+	const it = await start();
+	const told = join(it.home, "told");
+	const lines = (): string[] => (existsSync(told) ? readFileSync(told, "utf8").trim().split("\n") : []);
+	appendFileSync(join(it.home, "config.yaml"), `notify: 'echo "$FLYWHEEL_WHAT|$FLYWHEEL_TEXT" >> ${told}'\n`);
+	const expired = "gh: Bad credentials (HTTP 401)";
+	it.github.down = expired;
+	await it.pass();
+	it.later(20);
+	await it.pass();
+	expect(lines()).toEqual([]);
+	it.later(11);
+	await it.pass(3);
+	expect(lines()).toEqual([expect.stringMatching(/^unreachable\|GitHub, .*HTTP 401/)]);
+
+	// Back, and gone again under a story that waits for its merge.
+	it.github.down = null;
+	it.label();
+	await it.spec(SPEC);
+	await it.until(it.waitsFor("merge"));
+	await it.pass();
+	it.github.down = expired;
+	await it.pass();
+	it.later(31);
+	await it.pass(3);
+	it.later(60);
+	await it.pass(2);
+	expect(lines().map((line) => line.split("|")[0])).toEqual(["unreachable", "ready", "unreachable"]);
+	expect([...it.story().told].filter((about) => about.startsWith("unreachable:"))).toHaveLength(1);
+}, 60_000);
+
 test.concurrent("a token of this machine gets into no comment and no push", async () => {
 	const it = await start(`case $run in *builder) echo "${OWN_TOKEN}" > leak.txt; ${BUILD};; *) ${APPROVE};; esac`);
 	// The agent's own check asks the real gh, which has another token: this is the check at the push.

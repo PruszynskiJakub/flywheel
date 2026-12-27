@@ -9,7 +9,7 @@ import type { Git } from "../git/git.ts";
 import { decide } from "../kernel/decide.ts";
 import type { Fact, Millis, RepoPlan, StoryId, Work } from "../kernel/fact.ts";
 import { fold, type Story } from "../kernel/story.ts";
-import { type Journal, outage, readAll, taking } from "../kernel/tick.ts";
+import { type Journal, outage, readAll, taking, Unreachable } from "../kernel/tick.ts";
 import { readJson, writeJson } from "../run/context.ts";
 import { HOME, type Home, loadRepo, type MachineConfig, type RepoConfig } from "./config.ts";
 import type { issueLocks } from "./lock.ts";
@@ -75,6 +75,8 @@ export interface IntakeDeps {
 	readonly told: Set<string>;
 	/** The configs as they were when they could last be read. */
 	readonly lastGood: Map<Slug, RepoConfig>;
+	/** Homes whose issues cannot be asked for, and since when. */
+	readonly away: Map<Slug, { readonly since: Millis; readonly why: string }>;
 	/** Why no new story may start, such as a full disk. */
 	readonly full: string | null;
 }
@@ -216,7 +218,10 @@ export async function intake(deps: IntakeDeps): Promise<ReadonlyMap<Slug, RepoCo
 		let labelled: number[] = [];
 		try {
 			labelled = (await forge.labelled(home.slug, config.label)).map((issue) => issue.number).sort((a, b) => a - b);
+			deps.away.delete(home.slug);
 		} catch (error) {
+			if (error instanceof Unreachable) deps.away.set(home.slug, { since: deps.away.get(home.slug)?.since ?? now(), why: message(error) });
+			else deps.away.delete(home.slug);
 			log(message(error));
 		}
 		for (const issue of new Set([...asked, ...labelled])) {
