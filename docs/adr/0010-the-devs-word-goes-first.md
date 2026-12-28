@@ -4,7 +4,7 @@ Status: accepted · 2026-12-25
 
 ## What we saw
 
-The comparison with Limen (`docs/process/limen-to-foundation/`) showed that the dev could not step in. Reviews on
+A comparison with an earlier runner showed that the dev could not step in. Reviews on
 a finished PR were not read. A live agent could not be stopped, not even by closing the issue. And a spec that was
 changed after approval was taken, but the old work shipped.
 
@@ -27,6 +27,6 @@ works: that a reviewer requests changes is not told with the comments.
 
 ## Turned down
 
-**Any comment starts a run**, as in Limen. A question to a colleague would start a builder.
+**Any comment starts a run.** A question to a colleague would start a builder.
 
 **Passing comments to the live agent.** It needs a live test of what a hook may say. A wish waits for the run to end.
