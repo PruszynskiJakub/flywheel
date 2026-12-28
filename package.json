@@ -3,6 +3,7 @@
 	"version": "0.3.0",
 	"private": true,
 	"description": "Turns a GitHub issue with a spec into a reviewed pull request, with Claude Code",
+	"license": "MIT",
 	"repository": "github:PruszynskiJakub/flywheel",
 	"engines": {
 		"bun": ">=1.3.13"
@@ -10,7 +11,8 @@
 	"files": [
 		"src",
 		"prompts",
-		"CHANGELOG.md"
+		"CHANGELOG.md",
+		"THIRD_PARTY_NOTICES.md"
 	],
 	"type": "module",
 	"bin": {

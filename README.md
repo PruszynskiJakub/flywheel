@@ -102,3 +102,7 @@ delete it.
 
 Feedback is welcome as [an issue](https://github.com/PruszynskiJakub/flywheel/issues/new/choose). This repo is public,
 so leave out client names and private code.
+
+## Licence
+
+[MIT](LICENSE). It contains rules from another project: see [the notices](THIRD_PARTY_NOTICES.md).
