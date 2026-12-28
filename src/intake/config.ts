@@ -99,7 +99,7 @@ export function parseMachine(text: string): Checked<MachineConfig> {
 
 export function loadMachine(home: string): Checked<MachineConfig> {
 	const path = machineFile(home);
-	if (!existsSync(path)) return { problems: [`there is no ${path}. It names the executors and the repos of this machine, for example:\n\n${MACHINE_EXAMPLE}`] };
+	if (!existsSync(path)) return { problems: [`there is no ${path}. Run \`flywheel init\` in your clone of a repo to make it, or write it yourself:\n\n${MACHINE_EXAMPLE}`] };
 	const parsed = parseMachine(readFileSync(path, "utf8"));
 	const at = (problems: readonly string[]): Checked<MachineConfig> => ({ problems: problems.map((problem) => `${path}: ${problem}`) });
 	if ("problems" in parsed) return at(parsed.problems);

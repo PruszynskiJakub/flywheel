@@ -1,0 +1,41 @@
+name: Release
+
+# A tag such as v0.3.0 becomes a release, once all tests pass on Linux and macOS.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.3.13
+      - name: The tag names the version in package.json
+        run: test "$GITHUB_REF_NAME" = "v$(bun -p 'require("./package.json").version')"
+      - run: bun pm pack
+      - name: The package installs and runs
+        run: |
+          bun add -g "flywheel@$PWD/flywheel-${GITHUB_REF_NAME#v}.tgz"
+          test "$("$(bun pm bin -g)/flywheel" --version)" = "${GITHUB_REF_NAME#v}"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          awk -v v="## ${GITHUB_REF_NAME#v}" '$0 == v {on=1; next} /^## /{on=0} on' CHANGELOG.md > notes.md
+          test -s notes.md
+          gh release create "$GITHUB_REF_NAME" "flywheel-${GITHUB_REF_NAME#v}.tgz" --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md
