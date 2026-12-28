@@ -24,7 +24,7 @@ stops the story when Flywheel's own push is refused.
 
 ## Turned down
 
-**Only a review of the pushed commit**, as in Limen. It is cheaper, but conflicts, failing checks and a PR text that is
+**Only a review of the pushed commit.** It is cheaper, but conflicts, failing checks and a PR text that is
 no longer true all need a builder.
 
 **Taking commits in without a word.** A colleague's push by mistake would become part of the work.

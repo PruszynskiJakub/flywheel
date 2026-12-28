@@ -5,11 +5,13 @@ import { agentCommand } from "./agent/commands.ts";
 import { serve } from "./agent/mcp.ts";
 import { shell } from "./agent/shell.ts";
 import { hook } from "./agent/guard.ts";
+import pkg from "../package.json" with { type: "json" };
 import { diskText, freePercent } from "./disk.ts";
 import { exec } from "./exec.ts";
 import { githubApi } from "./forge/api.ts";
 import { github } from "./forge/github.ts";
 import { gitWith } from "./git/git.ts";
+import { init } from "./init.ts";
 import { machineLoad } from "./load.ts";
 import { loadMachine, loadRepo } from "./intake/config.ts";
 import { inbox, isOver, latest, repoOfStory } from "./intake/intake.ts";
@@ -26,6 +28,7 @@ import { flywheelHome, journalOf, locksSeenBy, watch, watching } from "./watch.t
 
 const USAGE = `Usage: flywheel <command>
 
+  init [--check <command>]...    set up this machine, and the repo you are in
   watch [--once]                 take in labelled issues and move every story on; one per machine
   run [<owner/name>] <issue>     start on an issue, or go on with a story that stopped
   stop [<owner/name>] <issue>    end its agent now; \`run\` goes on with it
@@ -35,6 +38,7 @@ const USAGE = `Usage: flywheel <command>
   unlock [<owner/name>] <issue>  free an issue that a machine holds which is gone for good
   service                        print a launchd file that keeps the watch running (macOS)
   doctor                         check this machine and its repos
+  --version                      which Flywheel this is
 
 The repo may be left out in its own folder, or when there is only one.`;
 
@@ -69,6 +73,16 @@ const serveTools = (): Promise<void> => serve(readContext(process.env)?.role ?? 
 
 const [area, ...args] = process.argv.slice(2);
 switch (area) {
+	case "init": {
+		const checks: string[] = [];
+		for (let i = 0; i < args.length; i += 2) {
+			const command = args[i + 1];
+			if (args[i] !== "--check" || !command) fail(USAGE);
+			else checks.push(command);
+		}
+		console.log(await init({ home, cwd: process.cwd(), git: gitWith(exec), api: githubApi(exec), checks }).catch((error: Error) => fail(error.message)));
+		break;
+	}
 	case "watch": {
 		const stop = new AbortController();
 		for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => stop.abort());
@@ -184,6 +198,10 @@ switch (area) {
 		if (out) console.log(out);
 		break;
 	}
+	case "version":
+	case "--version":
+		console.log(pkg.version);
+		break;
 	case "help":
 	case "--help":
 	case undefined:

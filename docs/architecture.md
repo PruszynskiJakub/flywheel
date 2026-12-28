@@ -58,6 +58,7 @@ closed issue or a change asked for is noticed up to five minutes later. When the
 | `src/agent/` | The agent's tools, the finish gate, the review ledger, the guard | built |
 | `prompts/` | What agents are told | built |
 | `src/run/skills.ts` | The dev's skills, copied into each run as a Claude Code plugin | built |
+| `src/init.ts` | `flywheel init`: the first configs and the label | built |
 | `src/intake/` | Configs, the spec check, the issue lock, opening a story | built |
 | `src/watch.ts` | The long-running process: intake, then a tick | built |
 | `src/view/` | Status, logs, doctor; later the dashboard and tracing: readers of the journal | built in part |
@@ -268,8 +269,8 @@ its PRs ready itself, a home on GitLab, and shared resources that one run at a t
 `bun run check` runs the type check and the test files, a few at a time. A test file must not depend on
 another one, and a test that needs repositories takes its own copy (`test/git/repos.ts`).
 
-GitHub runs the same on Linux for every PR and for `main` (`.github/workflows/ci.yml`). On macOS it runs only when
-started by hand, with `gh workflow run CI --ref <branch>`. It fails where the sandbox does not work, as the tests of it
+GitHub runs the same on Linux for every PR and for `main` (`.github/workflows/ci.yml`). On macOS it runs for a
+release, and when started by hand, with `gh workflow run CI --ref <branch>`. It fails where the sandbox does not work, as the tests of it
 would be left out there.
 
 `bun test/run/live.ts [model]` takes one small story through real agents. It costs about two agent runs, so it is
@@ -282,3 +283,11 @@ model use. It starts `main` over in that repo, so it accepts only a name that en
 
 `bun test/intake/live.ts <owner/name>` is the whole thing for real: the watch, GitHub and Claude Code, with a
 change asked for on the PR. It costs about four agent runs, and has the same rule for the repo's name.
+
+## A release
+
+1. Set `version` in `package.json`, add a section for it to `CHANGELOG.md`, and change the version in the README's install command.
+2. When that is on `main`: `git tag v0.3.0 && git push origin v0.3.0`.
+
+`.github/workflows/release.yml` runs all tests on Linux and macOS, installs the package, and publishes it as a GitHub release.
+Nothing goes to npm: `private` in `package.json` prevents it.

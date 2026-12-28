@@ -133,7 +133,7 @@ Only code pushes, comments, opens PRs and merges slices.
 - CI green: code fills in the final evidence and marks the PR ready. CI red: the PR stays a draft and the builder retries.
 - PR body: `Closes #n`, then `pr.md` as written, then the evidence checklist collapsed (one short line per story).
 - Screenshots are committed under the spec folder (`evidence/`), once per image, so the links work on GitHub.
-- A ready PR is watched until it is merged or closed (as in limen). The forge's merge state decides.
+- A ready PR is watched until it is merged or closed. The forge's merge state decides.
 - Conflict, behind its base, or red CI: code merges the base into the branch, then a fresh builder resolves what is left. Review, push and CI run again on the same PR. Each repair uses one retry.
 - Merged: the issue is done and its spec branch is deleted. Closed: the issue is done.
 - A draft PR that already conflicts gets no CI from GitHub. It gets the same repair at once, before it is marked ready.
@@ -151,7 +151,6 @@ Only code pushes, comments, opens PRs and merges slices.
 
 ## Evidence
 
-Taken from norn and limen:
 - Each user story gets one verdict: pass, fail, person or unverified.
 - QA runs the real interface. Screenshots are required for web. Every fail has a repro.
 - Fast local checks pass and the git status is clean before `finish`.
@@ -267,7 +266,6 @@ Rules:
 
 ## Setup and standards
 
-Follows limen's approach:
 - Global machine config lists the homes the dev serves. In one repo, the home is the repo.
 - `repo add` opens a setup PR in the home with the committed project config, members included. Members get nothing committed.
 - `doctor` checks the machine, the home, and each member: its clone, its forge login (`gh` or `glab`), and whether its forge can be reached (VPN).
