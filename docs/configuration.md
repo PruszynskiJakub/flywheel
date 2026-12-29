@@ -16,12 +16,12 @@ cap: 2
 
 | Key | Default | What it does |
 |---|---|---|
-| `executors` | | Names for a model and how hard it thinks (`off`, `low`, `medium`, `high`, `xhigh`, `max`). `harness` must be `claude`: `pi` is read but cannot be used yet |
+| `executors` | | Names for a model and how hard it thinks (`off`, `low`, `medium`, `high`, `xhigh`, `max`). `harness` is `claude` (Claude Code) or `pi`: see below |
 | `repos` | | The repos to serve: `owner/name`, and the full path of your clone |
 | `cap` | 6 | How many agents work at once. Lower it if your subscription runs out |
 | `notify` | | A command that runs when something waits for you. See below |
 | `skills` | none | Folders of Claude Code skills that agents may use |
-| `personal` | `false` | Whether agents get your own Claude Code settings, skills and memory |
+| `personal` | `false` | Whether agents in Claude Code get your own settings, skills and memory. It changes nothing for `pi` |
 | `mayRead` | none | Files and variables that agents may see after all, such as `["~/.npmrc", $OPENAI_API_KEY]` |
 | `mayWrite` | none | Folders outside the story that agents may write, such as `["~/.gradle"]` |
 | `sandbox` | `commands` | `none` turns the sandbox off. See [safety](safety.md) |
@@ -29,13 +29,27 @@ cap: 2
 | `minFreePercent` | 5 | Below this much free disk no new story starts |
 | `retentionDays` | 30 | How long the runs of a story are kept |
 | `pollSeconds` | 30 | How often the watch looks |
-| `bins` | from `PATH` | Other paths for `claude`, `gh`, `glab` and `git` |
+| `bins` | from `PATH` | Other paths for `claude`, `pi`, `gh`, `glab` and `git` |
 
 To be told on a Mac:
 
 ```yaml
 notify: osascript -e 'display notification (system attribute "FLYWHEEL_TEXT") with title (system attribute "FLYWHEEL_TITLE")'
 ```
+
+### A reviewer from another family
+
+With [pi](https://pi.dev) installed and signed in, agents can use models of other providers, such as those of a Codex
+subscription. Name the model as `pi --list-models` does, provider first:
+
+```yaml
+executors:
+  opus: { harness: claude, model: claude-opus-5-6, thinking: high }
+  codex: { harness: pi, model: openai-codex/gpt-6.1-sol, thinking: high }
+```
+
+Then `roles: { builder: [opus], reviewer: [codex] }` in the repo's config has Codex review what Claude built. The code goes to
+that provider too.
 
 `FLYWHEEL_HOME` puts all of Flywheel's files in another folder than `~/.flywheel`.
 

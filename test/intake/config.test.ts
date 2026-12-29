@@ -16,7 +16,7 @@ const wrong = (checked: Checked<unknown>): string => ("problems" in checked ? ch
 describe("the machine config", () => {
 	test("one written for the MVP still works", () => {
 		const config = good(parseMachine("cap: 4\nrunner: herdr\nbriefingMaxBytes: 1\nexecutors:\n  opus: { harness: claude, model: opus, thinking: high }\n  p: { harness: pi, model: x }\nrepos:\n  - slug: a/b\n    path: /x\nherdr: { bin: herdr, session: null }\nbins: { claude: claude, pi: pi, gh: gh, git: git }\n"));
-		expect(config).toMatchObject({ cap: 4, pollSeconds: 30, repos: [{ slug: "a/b", path: "/x" }], executors: { opus: { model: "opus", effort: "high" }, p: null } });
+		expect(config).toMatchObject({ cap: 4, pollSeconds: 30, repos: [{ slug: "a/b", path: "/x" }], executors: { opus: { harness: "claude", model: "opus", effort: "high", bin: "claude" }, p: { harness: "pi", model: "x", effort: "medium", bin: "pi" } } });
 	});
 	test("agents run without the dev's own settings, unless the machine says otherwise", () => {
 		const of = (text: string) => good(parseMachine(`${text}executors: { a: { model: m } }`)).executors.a?.personal;
@@ -95,12 +95,12 @@ describe("a repo's config", () => {
 	test("the reviewer is another executor when there is one", () => {
 		const executor = (model: string) => ({ harness: "claude", model, effort: "low" }) as const;
 		const models = (builder: string[], reviewer: string[]) => {
-			const roles = good(rolesOf({ roles: { builder, reviewer } }, { executors: { a: executor("A"), b: executor("B"), pi: null } }));
+			const roles = good(rolesOf({ roles: { builder, reviewer } }, { executors: { a: executor("A"), b: executor("B") } }));
 			return `${roles.builder.model}${roles.reviewer.model}`;
 		};
 		expect(models(["a"], ["a", "b"])).toBe("AB");
-		expect(models(["pi", "nope", "b"], ["b"])).toBe("BB");
-		expect(wrong(rolesOf({ roles: { builder: ["pi"], reviewer: ["b"] } }, { executors: { pi: null, b: executor("B") } }))).toContain("for the builder (pi)");
+		expect(models(["nope", "b"], ["b"])).toBe("BB");
+		expect(wrong(rolesOf({ roles: { builder: ["nope"], reviewer: ["b"] } }, { executors: { b: executor("B") } }))).toContain("for the builder (nope)");
 	});
 });
 

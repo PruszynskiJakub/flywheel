@@ -65,7 +65,7 @@ test("a config that is there keeps its repos, names the executors and gives the 
 	const said = await run(fake().api);
 	expect(readFileSync(join(home(), "config.yaml"), "utf8")).toBe(text);
 	expect(said).toContain(`- { slug: "acme/app", path: ${JSON.stringify(repo)} }`);
-	expect(repoConfig().roles).toEqual({ builder: ["opus"], reviewer: ["opus"] });
+	expect(repoConfig().roles).toEqual({ builder: ["opus", "p"], reviewer: ["p", "opus"] });
 
 	writeFileSync(join(repo, ".agents/flywheel.yaml"), "label: robots\nroles: { builder: [opus], reviewer: [opus] }\n");
 	const { api, made } = fake();

@@ -54,7 +54,7 @@ closed issue or a change asked for is noticed up to five minutes later. When the
 | `src/notify.ts` | Telling the dev that something waits for them | built |
 | `src/wall.ts` | The client wall: what a member repo must not learn. Asked by git's push and by the forge | built |
 | `src/world.ts` | Agents, git and the forges put together: what the kernel sees and does | built |
-| `src/run/` | Starting, watching and ending agents; the sandbox; the briefing; the Claude Code harness | built |
+| `src/run/` | Starting, watching and ending agents; the sandbox; the briefing; the harnesses, Claude Code and pi | built |
 | `src/agent/` | The agent's tools, the finish gate, the review ledger, the guard | built |
 | `prompts/` | What agents are told | built |
 | `src/run/skills.ts` | The dev's skills, copied into each run as a Claude Code plugin | built |
@@ -97,6 +97,9 @@ Meanwhile it takes one of the places for agents. A stop, or a closed issue, ends
 
 An agent gets the environment without the watch's credentials, and only the MCP servers its repos set up. The
 dev's own Claude Code settings, skills, plugins and memory are off, unless the machine config says `personal: true`.
+
+An executor with `harness: pi` runs in pi, for models of other providers. An extension holds it to the same guard, sandbox and
+tools ([record 18](adr/0018-agents-may-run-in-pi.md)).
 
 What agents do get is the skills in the folders that the machine config names, such as `skills: [~/skills/engineering]`,
 copied into `skills/` in the run's folder. Every agent has all of them and chooses for itself

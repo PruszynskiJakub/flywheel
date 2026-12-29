@@ -7,6 +7,9 @@ import { homedir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { NAMED } from "../secrets.ts";
 
+/** pi itself has to read it, so then only the guard keeps it from the agent. */
+export const PI_LOGIN = ".pi/agent/auth.json";
+
 /** In the home folder. `gh`'s own file is not here, because agents read the issue with `gh`: the guard keeps them out of it. */
 const FILES = [
 	".npmrc",
@@ -28,6 +31,7 @@ const FILES = [
 	".gem/credentials",
 	".terraform.d/credentials.tfrc.json",
 	".codex/auth.json",
+	PI_LOGIN,
 ];
 
 /** Hidden only when they hold a key: a shell can do without them, as the agent has the watch's PATH. */
