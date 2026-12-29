@@ -36,6 +36,9 @@ export function findSkills(folders: readonly string[]): { readonly skills: reado
 	return { skills, problems };
 }
 
+/** Where the copy of a skill says what to do, for a harness that knows no plugins. */
+export const skillFile = (runDir: string, path: string): string => join(runDir, RUN.skills, "skills", skillName(path), "SKILL.md");
+
 /** Copies the skills into the run's folder, as a plugin: a run keeps the skills it began with. Null when there are none. */
 export function packSkills(runDir: string, skills: readonly string[]): string | null {
 	if (skills.length === 0) return null;

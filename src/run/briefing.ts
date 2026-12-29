@@ -8,6 +8,7 @@ import { prFile } from "../agent/finish.ts";
 import { earlierRounds, type Finding, openAfter } from "../agent/review.ts";
 import type { Cause, Limits, RepoName, Role } from "../kernel/fact.ts";
 import { isMerged, onlySliced, pushedTo, type Run, type Story } from "../kernel/story.ts";
+import type { Executor } from "./claude.ts";
 import { type CheckRun, evidenceBook, homeOf, RUN, type RunContext, scratchOf, short, showHeads, SLICES, slicesOf, specFile } from "./context.ts";
 
 /** A comment that asks for nothing by its form. */
@@ -37,6 +38,7 @@ export interface BriefingInput {
 	readonly rules: readonly string[];
 	/** Whether the issue is in the run's folder. */
 	readonly issue: boolean;
+	readonly harness: Executor["harness"];
 	/** What this run can choose from: what to call each by, and what it says of itself. */
 	readonly skills: readonly { readonly name: string; readonly about: string }[];
 	/** In which people merge the PRs of the repos other than the home. */
@@ -82,12 +84,12 @@ function task({ ctx, rules, story, issue: hasIssue }: BriefingInput): string[] {
 }
 
 /** All of them, as their folder has them: which one fits is for the agent to see. Agents who were only told that there are skills did not look. */
-function skillsOf({ ctx, skills }: BriefingInput): string[] {
+function skillsOf({ ctx, skills, harness }: BriefingInput): string[] {
 	if (skills.length === 0) return [];
 	return [
 		"# Skills",
 		"",
-		"The dev has written down how they want work done. When you come to work that one of these is about, load it with the Skill tool before you start on that work, not after. Choose by the situation you are in, and choose again when it changes. Leave out the ones that are about something else.",
+		`The dev has written down how they want work done. When you come to work that one of these is about, ${harness === "pi" ? "read its file with the `read` tool" : "load it with the Skill tool"} before you start on that work, not after. Choose by the situation you are in, and choose again when it changes. Leave out the ones that are about something else.${harness === "pi" ? " Files that a skill names are in its folder. Where it wants subagents, do their work yourself, one after the other." : ""}`,
 		"",
 		...skills.map(({ name, about }) => `- ${code(name)}: ${about}`),
 		"",
@@ -213,7 +215,7 @@ function history({ ctx, story }: BriefingInput): string[] {
 	return ["# History", "", ...earlier.slice(-10).map(line), ...(sentBack >= 2 ? ["", prompt(`reconsider-${ctx.role}`)] : [])];
 }
 
-function facts({ ctx, heads, ports, story, order }: BriefingInput): string[] {
+function facts({ ctx, heads, ports, story, order, harness }: BriefingInput): string[] {
 	const minutes = Math.round((ctx.deadline - ctx.startedAt) / 60_000);
 	const out = ["# Run", "", `- The story folder is ${code(ctx.dir)}. Each folder in it is a git repo of its own; you start in ${code(`${ctx.home}/`)}.`];
 	for (const repo of ctx.repos) {
@@ -234,11 +236,11 @@ function facts({ ctx, heads, ports, story, order }: BriefingInput): string[] {
 	if (ctx.box) {
 		out.push(
 			`- Your commands run in a sandbox. They can write the ${ctx.role === "builder" ? "repos you change and the" : "ignored files of the repos, such as build output, and the"} scratch folder; most of this machine is not there for them, such as the dev's home folder and logins. ${code("$HOME")} is a folder of this story's own. When a refusal is in your way, do not look for a way around it${ctx.role === "builder" ? ": ask" : ", and say what you could not check"}.`,
-			`- Temporary files go in ${code("$TMPDIR")}, ${process.platform === "darwin" ? "not in `/tmp`" : `which your other tools know as ${code(ctx.box.tmp)}`}. Whatever a command starts with ${code("&")} may end with it: start servers as a command in the background, and stop them the same way, not with ${code("kill")}.`,
+			`- Temporary files go in ${code("$TMPDIR")}, ${process.platform === "darwin" ? "not in `/tmp`" : `which your other tools know as ${code(ctx.box.tmp)}`}. Whatever a command starts with ${code("&")} may end with it: ${harness === "pi" ? "start a server, use it and stop it in one command" : `start servers as a command in the background, and stop them the same way, not with ${code("kill")}`}.`,
 		);
 	}
 	out.push(
-		`- You have ${minutes} minutes, until ${new Date(ctx.deadline).toISOString().slice(11, 16)} UTC; then the process is stopped. So is a run in which no tool starts or finishes for ${ctx.stallMinutes} minutes: run long commands in the background and check on them.`,
+		`- You have ${minutes} minutes, until ${new Date(ctx.deadline).toISOString().slice(11, 16)} UTC; then the process is stopped. So is a run in which no tool starts or finishes for ${ctx.stallMinutes} minutes: ${harness === "pi" ? "split long commands, and give them a `timeout`" : "run long commands in the background and check on them"}.`,
 		`- Ports for anything you start: ${ports.from} to ${ports.to}.`,
 	);
 	out.push(budget(ctx.role, story, story.limits));

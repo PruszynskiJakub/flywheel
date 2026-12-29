@@ -4,15 +4,17 @@ import { agentHome, type Background, type Workspace, type workspaces } from "../
 import type { Effect, Millis, Observation, RepoName, Role, RunEnd, RunId, StoryId } from "../kernel/fact.ts";
 import { isMerged, lastRun, type Story } from "../kernel/story.ts";
 import { answerMessage, firstMessage, PROOF_FILE, proofOf, type Remark, remindMessage, systemPrompt } from "./briefing.ts";
-import { canHide, confined, hiddenFiles, isHiddenVariable, npmrcWithoutLogin, sandboxProfile } from "./credentials.ts";
-import { claude, claudeEnv, type Executor, PACKAGE, shellJoin } from "./claude.ts";
+import { canHide, confined, hiddenFiles, isHiddenVariable, npmrcWithoutLogin, PI_LOGIN, sandboxProfile } from "./credentials.ts";
+import { claude, type Executor, PACKAGE, shellJoin } from "./claude.ts";
+import { pi } from "./pi.ts";
 import { type Box, boxOf, boxTrouble, claudeTmpOf, dropTmp, furnish, tmpOf } from "./sandbox.ts";
+import { taskOutputs } from "../agent/shell.ts";
 import { protectedProblems } from "../agent/finish.ts";
 import { earlierRounds, type Finding, openAfter } from "../agent/review.ts";
 import { BUILTIN_PROTECTED, type CheckRun, ENV_RUN_DIR, type Evidence, evidenceBook, type IssueRef, ownFiles, readJson, RUN, type RunContext, type RunRepo, scratchOf, short, type UserStory, writeJson } from "./context.ts";
 import { preparations, type Preparations } from "./preparations.ts";
 import * as agent from "./process.ts";
-import { aboutSkill, packSkills } from "./skills.ts";
+import { aboutSkill, packSkills, skillFile } from "./skills.ts";
 import type { Failure } from "../forge/pulls.ts";
 import type { Wall } from "../wall.ts";
 
@@ -264,19 +266,20 @@ export function runs({ home, assignment, w, now, self = [process.execPath, join(
 					? answerMessage(before.end.question, before.answer ?? "", remarks)
 					: asked
 					? remindMessage(effect.role)
-					: firstMessage({ ctx, cause: effect.cause, story, heads, merges, theirs, remarks, logs: Object.keys(ci), passed: passed.map(({ run }) => run), rules: Object.keys(rules), issue: issue !== null, skills: a.skills.map(aboutSkill), order: a.order, ports: a.ports });
+					: firstMessage({ ctx, cause: effect.cause, story, heads, merges, theirs, remarks, logs: Object.keys(ci), passed: passed.map(({ run }) => run), rules: Object.keys(rules), issue: issue !== null, harness: executor.harness, skills: a.skills.map((path) => (executor.harness === "pi" ? { ...aboutSkill(path), name: skillFile(runDir, path) } : aboutSkill(path))), order: a.order, ports: a.ports });
 			const system = systemPrompt(effect.role);
 			mkdirSync(runDir, { recursive: true });
-			const { argv, files } = claude(ctx, executor, system, asked !== null, { mcp, settings }, packSkills(runDir, a.skills));
+			const plugin = packSkills(runDir, a.skills);
+			const { argv, files, env } = executor.harness === "pi" ? pi(ctx, executor, { mcp, settings }) : claude(ctx, executor, system, asked !== null, { mcp, settings }, plugin);
 			// A sandbox cannot start another, so this one is only for commands that have none.
-			const hidden = ctx.box === null && canHide() ? hiddenFiles(executor.mayRead) : [];
+			const hidden = ctx.box === null && canHide() ? hiddenFiles([...(executor.mayRead ?? []), ...(executor.harness === "pi" ? [`~/${PI_LOGIN}`] : [])]) : [];
 			// Without a file that npm may read, yarn stops at the one it may not.
 			const hidesNpmrc = hidden.some((path) => path.endsWith("/.npmrc"));
 
 			mkdirSync(scratch, { recursive: true });
 			if (ctx.box) {
 				furnish(ctx.box);
-				mkdirSync(claudeTmpOf(scratch), { recursive: true, mode: 0o700 });
+				for (const dir of [claudeTmpOf(scratch), taskOutputs(ctx)]) mkdirSync(dir, { recursive: true, mode: 0o700 });
 			}
 			const all: Record<string, string> = {
 				...files,
@@ -304,7 +307,7 @@ export function runs({ home, assignment, w, now, self = [process.execPath, join(
 			writeJson(join(runDir, RUN.context), ctx);
 			// The last look: from here on it is an agent, which is ended in another way.
 			background?.signal.throwIfAborted();
-			await agent.launch(runDir, { ...agentEnv(runDir, a.ports, executor.mayRead), ...claudeEnv(ctx), ...(hidesNpmrc ? { NPM_CONFIG_USERCONFIG: join(runDir, RUN.npmrc) } : {}) });
+			await agent.launch(runDir, { ...agentEnv(runDir, a.ports, executor.mayRead), ...env, ...(hidesNpmrc ? { NPM_CONFIG_USERCONFIG: join(runDir, RUN.npmrc) } : {}) });
 		},
 
 		/** What the story's runs have proven, and the review findings still open. */

@@ -77,10 +77,12 @@ export const RUN = {
 	prompt: "prompt.md",
 	system: "system.md",
 	settings: "claude-settings.json",
+	/** What the extension for pi goes by. */
+	pi: "pi.json",
 	launch: "launch.sh",
 	/** What $FLYWHEEL_BIN points at. */
 	bin: "flywheel",
-	/** What Claude Code hands every command line to. */
+	/** What the harness hands every command line to. */
 	shell: "in-the-box",
 	/** The one folder of the run that commands may write in. */
 	scratch: "scratch",

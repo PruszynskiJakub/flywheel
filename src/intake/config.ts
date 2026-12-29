@@ -30,8 +30,7 @@ export interface MachineConfig {
 	readonly minFreePercent: number;
 	/** Above this much of the processor in use, no agent is started. 100: never held back. */
 	readonly busyPercent: number;
-	/** Null: defined, but its harness cannot be used yet. */
-	readonly executors: Readonly<Record<string, Executor | null>>;
+	readonly executors: Readonly<Record<string, Executor>>;
 	/** Credentials that agents may read after all. */
 	readonly mayRead: readonly string[];
 	/** Folders outside the story that agents' commands may write. */
@@ -41,7 +40,7 @@ export interface MachineConfig {
 	/** What agents choose from. In a parsed file folders that may hold several; in a loaded one each is a skill. */
 	readonly skills: readonly string[];
 	readonly repos: readonly Home[];
-	readonly bins: { readonly claude: string; readonly gh: string; readonly glab: string; readonly git: string };
+	readonly bins: { readonly claude: string; readonly pi: string; readonly gh: string; readonly glab: string; readonly git: string };
 }
 
 export const machineFile = (home: string): string => join(home, "config.yaml");
@@ -51,8 +50,8 @@ export function parseMachine(text: string): Checked<MachineConfig> {
 	if ("problems" in yaml) return yaml;
 	const s = new Shape();
 	const raw = s.map(yaml.ok, "the config", ["cap", "pollSeconds", "retentionDays", "notify", "minFreePercent", "busyPercent", "personal", "mayRead", "mayWrite", "sandbox", "skills", "executors", "repos", "bins"], ["runner", "herdr", "briefingMaxBytes"]);
-	const bins = s.map(raw.bins, "bins", ["claude", "gh", "glab", "git"], ["pi"]);
-	const claude = s.text(bins.claude, "bins.claude", "claude");
+	const bins = s.map(raw.bins, "bins", ["claude", "pi", "gh", "glab", "git"]);
+	const harnesses = { claude: s.text(bins.claude, "bins.claude", "claude"), pi: s.text(bins.pi, "bins.pi", "pi") };
 	const personal = s.flag(raw.personal, "personal", false);
 	const mayRead = s.texts(raw.mayRead, "mayRead");
 	for (const entry of mayRead) if (!/^([~/]|\$\w+$)/.test(entry)) s.problems.push(`mayRead: ${entry} must be a path that starts with ~ or /, or a variable such as $NAME`);
@@ -60,14 +59,14 @@ export function parseMachine(text: string): Checked<MachineConfig> {
 	for (const entry of mayWrite) if (!/^[~/]./.test(entry)) s.problems.push(`mayWrite: ${entry} must be a path that starts with ~/ or /`);
 	const sandbox = s.oneOf(raw.sandbox, "sandbox", ["commands", "none"], "commands");
 	const skills = s.texts(raw.skills, "skills").map((path) => resolve("/", path.replace(/^~(?=$|\/)/, homedir())));
-	const executors: Record<string, Executor | null> = {};
+	const executors: Record<string, Executor> = {};
 	for (const [name, value] of Object.entries(s.map(raw.executors, "executors", null))) {
 		const at = `executors.${name}`;
 		const fields = s.map(value, at, ["harness", "model", "thinking"]);
 		const harness = s.oneOf(fields.harness, `${at}.harness`, ["claude", "pi"], "claude");
 		const model = s.text(fields.model, `${at}.model`);
 		const thinking = s.oneOf(fields.thinking, `${at}.thinking`, ["off", "low", "medium", "high", "xhigh", "max"], "medium");
-		executors[name] = harness === "claude" ? { harness, model, effort: thinking === "off" ? "low" : thinking, bin: claude, personal, mayRead, mayWrite, sandbox } : null;
+		executors[name] = { harness, model, effort: harness === "claude" && thinking === "off" ? "low" : thinking, bin: harnesses[harness], personal, mayRead, mayWrite, sandbox };
 	}
 	const list = Array.isArray(raw.repos) ? (raw.repos as unknown[]) : [];
 	if (raw.repos && !Array.isArray(raw.repos)) s.problems.push("repos must be a list");
@@ -93,7 +92,7 @@ export function parseMachine(text: string): Checked<MachineConfig> {
 		sandbox,
 		skills,
 		repos,
-		bins: { claude, gh: s.text(bins.gh, "bins.gh", "gh"), glab: s.text(bins.glab, "bins.glab", "glab"), git: s.text(bins.git, "bins.git", "git") },
+		bins: { ...harnesses, gh: s.text(bins.gh, "bins.gh", "gh"), glab: s.text(bins.glab, "bins.glab", "glab"), git: s.text(bins.git, "bins.git", "git") },
 	});
 }
 

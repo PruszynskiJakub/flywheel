@@ -1,9 +1,11 @@
 /**
- * One small story with a real Claude Code builder and reviewer, on repos in a temp folder. It costs
- * two agent runs, so it is started by hand: `bun test/run/live.ts [model]`. The forge is simulated.
+ * One small story with a real builder and reviewer, on repos in a temp folder. It costs two agent runs, so it is
+ * started by hand: `bun test/run/live.ts [model] [reviewer's model]`. The forge is simulated.
+ * A model with a provider, such as `openai-codex/gpt-6.1-sol`, runs in pi, any other in Claude Code.
  */
 import type { Effect } from "../../src/kernel/fact.ts";
 import type { Story } from "../../src/kernel/story.ts";
+import type { Executor } from "../../src/run/claude.ts";
 import { ONE_REPO } from "../sim.ts";
 import { RunSim, runSim, SPEC_DIR } from "./fixture.ts";
 
@@ -24,8 +26,8 @@ const SPEC = `# Shout a greeting
 - \`greet.test.ts\` runs the CLI and covers both stories.
 `;
 
-const model = process.argv[2] ?? "sonnet";
-const executor = { harness: "claude", model, effort: "medium" } as const;
+const [model = "sonnet", reviewers = model] = process.argv.slice(2);
+const executor = (name: string): Executor => ({ harness: name.includes("/") ? "pi" : "claude", model: name, effort: "medium" });
 const base = await runSim(ONE_REPO, "exit 1");
 const { real } = base;
 const files = {
@@ -51,7 +53,7 @@ const sim = new Live(ONE_REPO, real, {
 		{ number: 1, text: "As a user I can shout a greeting." },
 		{ number: 2, text: "As a user who forgets the name, I see the usage." },
 	],
-	executors: { builder: executor, reviewer: executor },
+	executors: { builder: executor(model), reviewer: executor(reviewers) },
 	runMinutes: 15,
 	stallMinutes: 5,
 });

@@ -1,6 +1,6 @@
 {
 	"name": "flywheel",
-	"version": "0.3.0",
+	"version": "0.4.0",
 	"private": true,
 	"description": "Turns a GitHub issue with a spec into a reviewed pull request, with Claude Code",
 	"license": "MIT",

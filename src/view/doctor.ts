@@ -64,7 +64,7 @@ export async function doctor(home: string, exec: Exec): Promise<Check[]> {
 		if (code !== 0) throw new Error(`\`${bin} --version\` failed: ${stderr.trim().split("\n")[0]}`);
 		return stdout.trim().split("\n")[0] ?? "";
 	};
-	const tools = [attempt("git", version(machine.bins.git)), attempt("claude", version(machine.bins.claude)), attempt("GitHub login", async () => (await api<{ login: string }>("GET", "user")).login)];
+	const tools = [attempt("git", version(machine.bins.git)), attempt("claude", version(machine.bins.claude)), ...(Object.values(machine.executors).some(({ harness }) => harness === "pi") ? [attempt("pi", version(machine.bins.pi))] : []), attempt("GitHub login", async () => (await api<{ login: string }>("GET", "user")).login)];
 
 	const checksOf = (what: string, checks: readonly string[]): Check =>
 		checks.length > 0 ? { what: `${what} checks`, is: "ok", detail: checks.join(", ") } : { what: `${what} checks`, is: "wrong", detail: "there are none, so a builder can finish with broken code" };

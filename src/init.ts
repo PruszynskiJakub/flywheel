@@ -85,7 +85,7 @@ export async function init({ home, cwd, git, api, checks }: InitDeps): Promise<s
 			left.push(`This repo asks for executors that your machine does not have. Under \`executors:\` in ${file}, define at least one for each role (builder: ${parsed.ok.roles.builder.join(" or ")}; reviewer: ${parsed.ok.roles.reviewer.join(" or ")}), for example:\n\n  ${names[0]}: { harness: claude, model: opus, thinking: high }`);
 		}
 	} else {
-		const names = Object.entries(machine.ok.executors).flatMap(([name, executor]) => (executor ? [name] : []));
+		const names = Object.keys(machine.ok.executors);
 		if (names.length === 0) throw new Error(`${file} names no executor that can be used`);
 		const commands = checks.length > 0 ? checks : guessChecks(root);
 		mkdirSync(dirname(config), { recursive: true });

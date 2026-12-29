@@ -26,3 +26,4 @@ how it is built, and why not another way.
 | [15](0015-a-large-spec-is-sliced-and-checked-first.md) | A large spec is sliced, and the slices are checked, before it is built | accepted |
 | [16](0016-commands-run-in-a-sandbox.md) | Every command of an agent runs in a sandbox | proposed |
 | [17](0017-runs-are-prepared-in-the-background.md) | Runs are prepared in the background | accepted |
+| [18](0018-agents-may-run-in-pi.md) | Agents may run in pi | proposed |
