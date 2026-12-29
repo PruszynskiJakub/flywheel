@@ -14,7 +14,7 @@ code=$?
 [ $code = 0 ] && echo "ok    $name" && exit 0
 echo "FAIL  $name"; cat "$out/$name"; exit 1'
 # These start whole agents, and macOS lets nobody start a sandbox or `ps` from within a sandbox. CI runs them all.
-agents="test/forge/story.test.ts test/intake/hub.test.ts test/intake/watch.test.ts test/run/credentials.test.ts test/run/runs.test.ts test/run/sandbox.test.ts"
+agents="test/forge/story.test.ts test/intake/hub.test.ts test/intake/watch.test.ts test/run/credentials.test.ts test/run/pi.test.ts test/run/runs.test.ts test/run/sandbox.test.ts"
 left=
 [ "$(uname)" = Darwin ] && [ -n "$FLYWHEEL_SCRATCH" ] && left=$agents
 for file in $left; do echo "left to CI, as it cannot run in an agent's sandbox: $file"; done
