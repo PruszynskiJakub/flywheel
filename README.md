@@ -18,7 +18,7 @@ not matter.
 ## Install
 
 ```sh
-bun add -g flywheel@https://github.com/PruszynskiJakub/flywheel/releases/download/v0.3.0/flywheel-0.3.0.tgz
+bun add -g flywheel@https://github.com/PruszynskiJakub/flywheel/releases/download/v0.4.0/flywheel-0.4.0.tgz
 flywheel --version
 ```
 

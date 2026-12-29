@@ -172,7 +172,7 @@ function guardWrite(call: ToolCall, ctx: RunContext): Denial {
 	return glob === null ? null : `${place.name}/${relative(place.root.worktree, abs)} is protected (${glob}); ${PROTECTED_HINT}`;
 }
 
-const RECORDS = new Set<string>([RUN.context, RUN.end, RUN.evidence, RUN.review, RUN.friction, RUN.activity, RUN.clock, RUN.started, RUN.settings, RUN.bin, RUN.launch, RUN.rules, RUN.sandbox, RUN.npmrc, RUN.checks, RUN.checkList, RUN.shell, RUN.issue, RUN.mcp, RUN.ci, RUN.log, RUN.prompt, RUN.system, RUN.skills]);
+const RECORDS = new Set<string>([RUN.context, RUN.end, RUN.evidence, RUN.review, RUN.friction, RUN.activity, RUN.clock, RUN.started, RUN.settings, RUN.pi, RUN.bin, RUN.launch, RUN.rules, RUN.sandbox, RUN.npmrc, RUN.checks, RUN.checkList, RUN.shell, RUN.issue, RUN.mcp, RUN.ci, RUN.log, RUN.prompt, RUN.system, RUN.skills]);
 
 /** The folder for temporary files of the run's commands. */
 const inTmp = (abs: string, ctx: RunContext): boolean => ctx.box != null && within(realish(ctx.box.tmp), realish(abs));
@@ -192,8 +192,8 @@ function showsLogin({ name, args }: { readonly name: string; readonly args: read
 	return name.startsWith("docker-credential-") || name.startsWith("git-credential") || (git?.sub.startsWith("credential") ?? false);
 }
 
-/** Where `gh` keeps its login when there is no keychain. Agents need `gh`, so macOS cannot keep this one from them. */
-const GH_LOGIN = /\bgh\/hosts\.yml\b/i;
+/** Logins that macOS cannot keep from them without a sandbox: `gh`'s when there is no keychain, as agents need `gh`, and pi's, as pi does. */
+const OPEN_LOGIN = /\bgh\/hosts\.yml\b|\.pi\/agent\/auth\.json\b/i;
 
 /** Words of a shell command, quotes stripped; good enough for a best-effort guard. */
 function words(segment: string): string[] {
@@ -355,7 +355,7 @@ function guardBash(input: ToolCall, ctx: RunContext): Denial {
 	if (/(^|\s)--no-verify(\s|=|$)/.test(command)) {
 		return "--no-verify is not allowed: the repo's hooks must run. Fix what they report instead.";
 	}
-	if (GH_LOGIN.test(command)) return LOGIN;
+	if (OPEN_LOGIN.test(command)) return LOGIN;
 	const start = typeof input.cwd === "string" && isAbsolute(input.cwd) ? input.cwd : homeOf(ctx).path;
 	// Variables the guard knows: the run's own, and what the command line assigns before it uses them.
 	const vars = new Map<string, string>([
@@ -491,7 +491,7 @@ const PATHS = ["file_path", "notebook_path", "path", "filePath"];
 /** Claude Code's own tools run outside the sandbox, so they are held to what commands may read. */
 function guardRead(call: ToolCall, ctx: RunContext): Denial {
 	const named = PATHS.map((key) => call.tool_input[key]).filter((path) => typeof path === "string" && path !== "") as string[];
-	if (named.some((path) => GH_LOGIN.test(path))) return LOGIN;
+	if (named.some((path) => OPEN_LOGIN.test(path))) return LOGIN;
 	if (!ctx.box) return null;
 	const { box } = ctx;
 	const start = call.cwd ?? homeOf(ctx).path;

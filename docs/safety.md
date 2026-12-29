@@ -6,8 +6,8 @@ Flywheel starts agents that work without asking you first. Know this before you 
 
 - **It acts as you on GitHub.** It pushes branches, opens PRs, and writes comments through your `gh` login. After a merge it
   closes the issue and deletes the story's branches. It never merges.
-- **It uses your Claude subscription.** A small story takes at least two agent runs, a larger one many more. There is
-  no limit on cost, only on time and attempts. `cap` limits how many work at once.
+- **It uses your subscriptions**, Claude's and that of any model you use through pi. A small story takes at least two agent
+  runs, a larger one many more. There is no limit on cost, only on time and attempts. `cap` limits how many work at once.
 - **It leaves traces in the repo.** Specs, handoffs, reviews and proof, screenshots too, are committed under
   `.agents/specs/`.
 
@@ -33,11 +33,11 @@ For more distance, run Flywheel in a virtual machine or under a separate user. T
 ## Your data
 
 Flywheel has no server and sends no usage data. Logs and stories stay in `~/.flywheel`. Agents work through Claude Code, so
-Anthropic gets what they read, as when you use it yourself. Check that a client allows this before you use it on their code.
+Anthropic gets what they read, as when you use it yourself. With `harness: pi` the model's provider gets it, such as OpenAI. Check that a client allows this before you use it on their code.
 
 ## Not supported yet
 
-- Windows, issues outside GitHub, and other agents than Claude Code
+- Windows, issues outside GitHub, and other agents than Claude Code and pi
 - Flutter projects in the sandbox, and Docker unless you open it up
 - Tools that set up git hooks during install, such as husky and lefthook: they are refused
 - Private package registries work only with `mayRead: ["~/.npmrc"]`

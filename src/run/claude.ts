@@ -5,9 +5,10 @@ import { claudeTmpOf, SHELL } from "./sandbox.ts";
 
 /** Defined per machine: only the dev knows what theirs can run. */
 export interface Executor {
-	readonly harness: "claude";
+	readonly harness: "claude" | "pi";
 	readonly model: string;
-	readonly effort: "low" | "medium" | "high" | "xhigh" | "max";
+	/** `off` is for pi only. */
+	readonly effort: "off" | "low" | "medium" | "high" | "xhigh" | "max";
 	/** Whether agents load the dev's own settings, skills, plugins and memory. Default false: the same run on every machine. */
 	readonly personal?: boolean;
 	/** Credentials that agents may read after all: paths, and `$NAME` for a variable. */
@@ -16,7 +17,7 @@ export interface Executor {
 	readonly mayWrite?: readonly string[];
 	/** Whether each command runs in a sandbox. Default `commands`, and then no agent starts where there is none. */
 	readonly sandbox?: "commands" | "none";
-	/** The program. Default `claude`. */
+	/** The program. Default: the name of the harness. */
 	readonly bin?: string;
 }
 
@@ -25,6 +26,7 @@ export interface Launch {
 	readonly argv: readonly string[];
 	/** Written into the run's folder first. */
 	readonly files: Readonly<Record<string, string>>;
+	readonly env: Readonly<Record<string, string>>;
 }
 
 /** Flywheel's own folder. */
@@ -86,6 +88,7 @@ export function claude(ctx: RunContext, executor: Executor, system: string, resu
 				"\t",
 			)}\n`,
 		},
+		env: claudeEnv(ctx),
 	};
 }
 
