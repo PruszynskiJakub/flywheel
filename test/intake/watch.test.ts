@@ -395,6 +395,23 @@ test.concurrent("nothing new starts on a full disk, and a request is kept until 
 	await it.until(it.waitsFor("merge"));
 }, 60_000);
 
+test.concurrent("the fake agent does nothing in a run that is not its own, such as the one that these tests are run in", async () => {
+	const it = await start(BUILD);
+	const outer = mkdtempSync(join(tmpdir(), "flywheel-outer-3-builder"));
+	roots.push(outer);
+	const repo = it.real.at("mate", "home");
+	const before = await git(repo, "rev-parse", "HEAD");
+	// As for a builder of Flywheel itself, who runs this file: its run is in the environment, and its repo is where it stands.
+	const inside: typeof it.exec = (request) => it.exec({ ...request, cwd: request.cwd ?? repo, env: { ...(request.env ?? process.env), FLYWHEEL_RUN_DIR: outer } });
+	const said = doctorText(await doctor(it.home, inside));
+	const started = await inside({ argv: [join(it.real.root, "fake-claude"), "--print"] });
+	expect(await git(repo, "rev-parse", "HEAD")).toBe(before);
+	expect(await git(repo, "status", "--porcelain")).toBe("");
+	expect(readdirSync(outer)).toEqual([]);
+	expect(said).toContain("ok    claude: fake");
+	expect(started).toMatchObject({ code: 1, stderr: "this is not a run of the fake agent's own\n" });
+}, 60_000);
+
 test.concurrent("a public home is served only when its config says so", async () => {
 	const it = await start();
 	it.github.isPublic = true;

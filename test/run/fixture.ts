@@ -17,8 +17,13 @@ export const PR_MD = "## Summary\n\n```text\nlogin\n```\n\n## Evidence\n\nran it
 /** Tests use the real sandbox where there is one. */
 export const SANDBOX = boxTrouble() === null ? "commands" : "none";
 
-/** Lines every fake agent starts with. `run` is the run's id. */
+/**
+ * Lines every fake agent starts with. `run` is the run's id. `doctor` asks for the version, in whatever folder and
+ * environment the tests have. When Flywheel works on itself, those are a real run's, and its commits must stay clean.
+ */
 const PRELUDE = `#!/bin/sh
+[ "$1" = --version ] && echo fake && exit
+case $FLYWHEEL_RUN_DIR in "$(dirname "$0")"/*) ;; *) echo "this is not a run of the fake agent's own" >&2; exit 1;; esac
 ctx="$FLYWHEEL_RUN_DIR/run.json"
 run=$(basename "$FLYWHEEL_RUN_DIR")
 spec=${SPEC_DIR}
