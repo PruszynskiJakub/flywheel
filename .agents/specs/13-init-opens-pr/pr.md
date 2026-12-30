@@ -21,7 +21,7 @@ src/init.ts  →  src/init/rules.ts      pure: suggestions, setup file, PR text,
                 src/init/init.ts       flags, preview, the changes
 ```
 
-The kernel, the journal and the watch have no changes.
+The kernel, the journal and the watch have no changes. `loadRepo` in `src/intake/config.ts`, through which the watch, `status` and `doctor` read a repo's setup, now takes the default branch at its word: without a setup file there, it no longer goes on to `main` or `master`.
 
 ## Evidence
 
@@ -58,7 +58,8 @@ These are transcripts of the real command, with real git and a stand-in for `gh`
 | [`config.yaml` with comments behind a link, and one of an odd shape](evidence/5409d86d9095.txt) | 13, 14 |
 | [A failure at each change, and the runs after it](evidence/05a7b857e578.txt) | 15, 16 |
 | [A colleague has set it up](evidence/034ee65dd5ea.txt), and [an old file in the checkout](evidence/96b649950a8f.txt) | 17, 18 |
-| [`status` and `doctor`](evidence/675293026be9.txt) | 20 |
+| [`status` and `doctor`](evidence/675293026be9.txt), also with GitHub out of reach and with the PR closed | 20 |
+| [An old `main` that has a setup, beside the default branch `trunk`](evidence/29e13ba103a2.txt): nothing starts before the merge. [Before that fix](evidence/c0b2189a0fca.txt) the repo was served by the old file | 19, 20 |
 | [Without a terminal](evidence/143526869b2a.txt) | 7, 21, 22 |
 
 `bun run check` passes. The new tests are in `test/init/`; they start the real command and need no network.
@@ -74,6 +75,8 @@ These are transcripts of the real command, with real git and a stand-in for `gh`
 - **The push** in `src/init/init.ts`. It can replace a branch `flywheel-setup` that is on GitHub without a PR, and only when that branch changes nothing but the setup file. A lease on the commit that was looked at protects a later push.
 - **The edit of `config.yaml`**, `addRepo` in `src/init/rules.ts`. The result is parsed, and has to equal the old config plus this one repo, or the file is left alone.
 
+- **Which branch counts**, `loadRepo` in `src/intake/config.ts`. Only a clone whose `origin/HEAD` is missing or leads nowhere still looks at `main` and then `master`. `test/init/waiting.test.ts` holds both. It checks what a pass of the watch reads and starts no watch, as the spec asks; `watch --once` itself is in the transcript above.
+
 Where the spec left room, I chose:
 
 - An empty repo, and a clone that does not fetch the default branch, are reasons to stop as well.
@@ -85,4 +88,4 @@ Where the spec left room, I chose:
 ## Merge Danger
 
 **Door:** two-way. Reverting brings the old command back. Setup files, PRs and entries that the new one made stay valid.
-**Blast Radius:** small: `flywheel init`, and what `status` and `doctor` say about a repo without a setup file. **A script that runs `flywheel init` without a terminal now needs `--yes`**, and a label that GitHub refuses now ends the command. The changelog says both, under 0.5.0; the version in `package.json` is as it was.
+**Blast Radius:** small: `flywheel init`, and what `status` and `doctor` say about a repo without a setup file. **A repo that is served today by a setup on `main` or `master`, while its clone's `origin/HEAD` is another branch without one, is no longer served** until the setup is on the default branch. **A script that runs `flywheel init` without a terminal now needs `--yes`**, and a label that GitHub refuses now ends the command. The changelog says all three, under 0.5.0; the version in `package.json` is as it was.

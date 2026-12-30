@@ -237,11 +237,14 @@ export interface NotSetUp {
 	readonly absent: true;
 }
 
+/** What the clone knows as the default branch. */
+const DEFAULT = "origin/HEAD";
+
 /**
  * The config as committed, never the dev's own copy. Read from the last fetch, so it is there without a network.
  * `refs`: where to look for it, for whoever knows the default branch.
  */
-export async function loadRepo(git: Git, { slug, path }: Home, refs: readonly string[] = ["origin/HEAD", "origin/main", "origin/master"]): Promise<Checked<RepoConfig> | NotSetUp> {
+export async function loadRepo(git: Git, { slug, path }: Home, refs: readonly string[] = [DEFAULT, "origin/main", "origin/master"]): Promise<Checked<RepoConfig> | NotSetUp> {
 	/** Null when the branch or the file is not there. */
 	const read = async (ref: string): Promise<string | null> => {
 		try {
@@ -257,7 +260,11 @@ export async function loadRepo(git: Git, { slug, path }: Home, refs: readonly st
 	};
 	for (const ref of refs) {
 		const text = await read(ref);
-		if (text === null) continue;
+		if (text === null) {
+			// The default branch has the say. The others are guesses, for a clone that does not know which one it is.
+			if (ref === DEFAULT && (await git.ask(path, "rev-parse", "--verify", "--quiet", `${ref}^{commit}`))) break;
+			continue;
+		}
 		const first = parse(text, ref);
 		if ("problems" in first) return first;
 		const base = `origin/${first.ok.base}`;

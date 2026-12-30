@@ -9,6 +9,8 @@
   terminal `flywheel init` now needs `--yes`**, and changes nothing without it.
 - A label that GitHub refuses now ends `flywheel init`. Before, the rest went on without it.
 - `flywheel status` and `flywheel doctor` say that a repo waits for its setup PR, and no longer call it broken.
+- The setup counts only on the default branch. A `main` or `master` that is no longer the default one is not looked at,
+  unless the clone does not know its default branch.
 
 ## 0.4.0
 

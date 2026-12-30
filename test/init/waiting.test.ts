@@ -1,12 +1,14 @@
 /** `flywheel status` and `flywheel doctor` before and after the setup PR is merged. The real command, and what is left on disk, in git and on GitHub. */
 import { describe, expect, test } from "bun:test";
 import { chmodSync } from "node:fs";
-import { EXECUTORS, PACKAGE, SETUP, machine } from "./fixture.ts";
+import { loadRepo } from "../../src/intake/config.ts";
+import { EXECUTORS, GOOD, PACKAGE, SETUP, machine } from "./fixture.ts";
 
 describe("a repo that waits for its setup PR", () => {
 	/** Nothing of this machine that could be wrong for reasons of its own. */
-	async function waiting() {
-		const it = await machine({ files: PACKAGE });
+	async function waiting(base = "main", others: Record<string, Record<string, string>> = {}) {
+		const it = await machine({ base, files: PACKAGE });
+		for (const [branch, files] of Object.entries(others)) await it.push(branch, files);
 		it.write("bin/claude", "#!/bin/sh\necho 2.0.0\n");
 		chmodSync(it.at("bin/claude"), 0o755);
 		it.write("home/config.yaml", `${EXECUTORS}sandbox: none\nminFreePercent: 0\nbins: { claude: ${it.at("bin/claude")} }\n`);
@@ -28,6 +30,31 @@ describe("a repo that waits for its setup PR", () => {
 		const after = [await it.flywheel(["status"]), await it.flywheel(["doctor"])];
 		for (const { text } of after) expect(text).not.toMatch(/BROKEN|WRONG|setup PR/i);
 		expect(after[1]?.text).toContain("ok    acme/app config: base main");
+	});
+	test("is not served by the setup of a branch that is no longer the default one", async () => {
+		const it = await waiting("trunk", { main: { [SETUP]: GOOD } });
+		// What a pass of the watch reads: without a setup it starts nothing.
+		const read = async () => {
+			await it.git(it.clone, "fetch", "--quiet");
+			return loadRepo(it.git, { slug: "acme/app", path: it.clone });
+		};
+		expect(await it.git(it.clone, "show", `origin/main:${SETUP}`)).toBe(GOOD.trimEnd());
+		expect(await read()).toMatchObject({ absent: true });
+		expect((await it.flywheel(["status"])).text).toContain(`acme/app WAITS FOR ITS SETUP PR: ${URL_}`);
+		expect((await it.flywheel(["doctor"])).text).toContain(`note  acme/app config: waits for its setup PR: ${URL_}`);
+
+		await it.git(it.origin, "update-ref", "refs/heads/trunk", "refs/heads/flywheel-setup");
+		expect(await read()).toMatchObject({ ok: { base: "trunk" } });
+	});
+	test("a clone that does not know the default branch still finds the setup on `main` or `master`", async () => {
+		for (const base of ["main", "master"]) {
+			const it = await machine({ base, files: { [SETUP]: `${GOOD}base: ${base}\n` } });
+			await it.git(it.clone, "symbolic-ref", "--delete", "refs/remotes/origin/HEAD");
+			expect(await loadRepo(it.git, { slug: "acme/app", path: it.clone })).toMatchObject({ ok: { base } });
+			// As after the default branch was renamed, and the old one deleted.
+			await it.git(it.clone, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/gone");
+			expect(await loadRepo(it.git, { slug: "acme/app", path: it.clone })).toMatchObject({ ok: { base } });
+		}
 	});
 	test("is told as before without the PR, or when GitHub cannot be asked", async () => {
 		const it = await waiting();
