@@ -10,29 +10,23 @@
 
 ## Progress
 
-`flywheel init` now does the whole setup. It looks, asks only what it cannot find out, shows a preview, and after one yes makes the label, opens the PR "Set up Flywheel" from `flywheel-setup`, and adds the repo to config.yaml. `status` and `doctor` name the setup PR a repo waits for. All eight slices are built; I built them myself in one go, without subagents, as most of them change the same module.
+Fixed R1 and R2 of review round 2.
 
-Where: src/init/ (rules.ts pure, look.ts, questions.ts, init.ts) replaces src/init.ts. Small additions: `openPull` and `open` in forge/github.ts, `withIndex` in git/git.ts, and `absent` plus optional refs in `loadRepo` (intake/config.ts). Kernel, journal and watch have no changes. test/init.test.ts became test/init/*.test.ts with a stand-in for `gh`. The tests about a refused label, a file written into the checkout and the printed list were rewritten, because the spec changes that behaviour. The guides, README, architecture, usage text and changelog (0.5.0) are updated.
+R1: `loadRepo` (src/intake/config.ts) went on to origin/main and origin/master when the default branch had no setup file, so an old `main` with a setup was served before the setup PR was merged. Now an origin/HEAD that leads to a commit has the say: without the file there the repo is `absent`. Only a clone whose origin/HEAD is missing or dangling still tries main and master. How a named `base` is handled is as before.
 
-Proven: all 22 stories, with transcripts of the real command, real git and the stand-in for `gh`. That includes `watch --once` before and after the merge.
+Proven: reproduced R1 with the real command on the old code (evidence/c0b2189a0fca.txt), then ran the same on the new code (evidence/29e13ba103a2.txt). With default `trunk` beside a legacy `main` setup, status and doctor name the PR, `watch --once` leaves the labelled issue alone, and the first pass after the merge takes it. The same for a plain `main` repo. Stories 19 and 20 are recorded again; the other verdicts stand from the round before and were not proven again by hand, their tests pass. `bun run check` passes.
 
-Not proven:
-- Nothing ran against the real GitHub. The spec leaves that try to the maintainer, before the merge.
-- The look in a real terminal: answers went through a pipe, and Ctrl-C was sent as a signal.
-- The seven test files that cannot run in an agent's sandbox are left to CI. I ran intake/watch and intake/hub here on this branch and on main: the same tests fail on both, so they say little about this change.
+Tests: two regressions in test/init/waiting.test.ts; the one for R1 was seen to fail before the fix. The finding asked for a process test with the watch as well. The spec says that new tests start no watch, so the test runs status and doctor as processes and calls `loadRepo` the way a pass of the watch does; `watch --once` itself is in the transcript.
 
-Readings I chose, also in pr.md:
-- An empty repo, and a clone that does not fetch the default branch, stop the command early.
-- A setup file in an open setup PR that is wrong, or lacks `public: true` in a public repo, stops the command.
-- A setup file in the checkout whose base could never work after the merge counts as wrong.
-- When the setup names no executor of this machine, the exit code is 1 also while the PR is open.
-- A setup that would hold a token is refused before any push.
+R2: app.txt is removed. Cause: the fake builder in test/intake/watch.test.ts and hub.test.ts takes the outer FLYWHEEL_RUN_DIR and commits `work` into the story's branch when those files are run inside a Flywheel run. That bug is on main and outside this spec, so it is not fixed here (friction noted). Do not run those two files by hand in this repo during a run. They did it again in this run; I folded those two local commits away.
 
-Risk: look hardest at the push that may replace a leftover `flywheel-setup` branch (guarded by a lease) and at `addRepo`, which edits config.yaml. Scripts that run `flywheel init` without a terminal now need `--yes`.
+Not proven: nothing ran against the real GitHub or in a real terminal. The seven test files that start agents or a sandbox are left to CI; watch and hub gave the same results here with the old and the new code, with most of their tests unable to run in this sandbox.
+
+Risk: a repo served today by a setup on main or master, while its clone's origin/HEAD is another branch without one, is no longer served until the setup is on the default branch. pr.md and the changelog say so.
 
 ## Next action
 
-Review the change. Before merging, the maintainer runs `flywheel init` from this branch once in a real terminal on a small real repo and looks at the PR it opens.
+Review the fix of R1 in src/intake/config.ts and test/init/waiting.test.ts. Before merging, the maintainer runs `flywheel init` from this branch once in a real terminal on a small real repo and looks at the PR it opens.
 
 ## Traceability
 
@@ -56,11 +50,11 @@ Review the change. Before merging, the maintainer runs `flywheel init` from this
 | 16. As a dev, I want to run the command again and have it do only what is missing, … | pass | After each failure another run did only the rest, and one PR was there in the end. The fourth run added only the entry to config.yaml. The fifth, without `--yes`, said that everything is in place, ch… | .agents/specs/13-init-opens-pr/evidence/05a7b857e578.txt |
 | 17. As a dev, I want a repo that a colleague has already set up to be added on my m… | pass | With the setup on the default branch it asked only "Go ahead?", made the label that the file names (`robots`) and added the repo to config.yaml; no branch and no PR. On a machine whose executors have… | .agents/specs/13-init-opens-pr/evidence/034ee65dd5ea.txt |
 | 18. As a dev who has a setup file from an earlier `flywheel init` that was never pu… | pass | An untracked .agents/flywheel.yaml in the checkout was used: no question about the setup, and the PR carries it with its comments. The preview said "as it is in your checkout" with the path. The file… | .agents/specs/13-init-opens-pr/evidence/96b649950a8f.txt |
-| 19. As a dev, I want Flywheel to start in the repo once I merge the setup PR, and n… | pass | `flywheel watch --once` left a labelled issue alone before the merge, and looked at it on the first pass after it. Before: no comment on issue 5 and no story. Then the setup branch was merged on orig… | .agents/specs/13-init-opens-pr/evidence/c8da5e720f03.txt |
-| 20. As a dev, I want `flywheel status` and `flywheel doctor` to say that a repo is … | pass | With the setup PR open, `status` says "acme/app WAITS FOR ITS SETUP PR: <link>" and `doctor` shows a `note` with the link, exit 0. With the PR closed both say what they said before, plus that `flywhe… | .agents/specs/13-init-opens-pr/evidence/675293026be9.txt |
+| 19. As a dev, I want Flywheel to start in the repo once I merge the setup PR, and n… | pass | `flywheel watch --once` left a labelled issue alone until the setup PR was merged, also with an old `main` that still has a setup file. Default branch `trunk` without a setup, a branch `main` with on… | .agents/specs/13-init-opens-pr/evidence/29e13ba103a2.txt, .agents/specs/13-init-opens-pr/evidence/c0b2189a0fca.txt |
+| 20. As a dev, I want `flywheel status` and `flywheel doctor` to say that a repo is … | pass | With the setup PR open, `status` says "acme/app WAITS FOR ITS SETUP PR: <link>" and `doctor` shows a `note` with the link, exit 0, also with an old `main` that still has a setup file. Ran both with t… | .agents/specs/13-init-opens-pr/evidence/29e13ba103a2.txt, .agents/specs/13-init-opens-pr/evidence/675293026be9.txt |
 | 21. As an agent or a script, I want to give every answer as a flag, so that I can r… | pass | Without a terminal, `flywheel init --public --check 'npm ci' --check 'npm test' --builder sonnet --reviewer opus,sonnet --ci --yes` did it all, exit 0. The setup file in the PR has each of these answ… | .agents/specs/13-init-opens-pr/evidence/143526869b2a.txt |
 | 22. As an agent or a script, I want to be told which flag is missing when a choice … | pass | Without a terminal, in a public repo without package.json, it named `--public` and `--check`/`--no-checks`, exit 1; with those given it printed the preview and named `--yes`, exit 1. Disk, git and Gi… | .agents/specs/13-init-opens-pr/evidence/143526869b2a.txt |
 
 ---
 
-Written by Flywheel from run `3-builder`.
+Written by Flywheel from run `5-builder`.
