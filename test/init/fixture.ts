@@ -1,4 +1,5 @@
 /** `flywheel` as a process, on a machine and a GitHub that live in a temporary folder. Starts no agents and no watch. */
+import { expect } from "bun:test";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -106,3 +107,16 @@ export async function machine({ base = "main", files = { "app.txt": "one\n" } as
 	};
 }
 export type Fake = Awaited<ReturnType<typeof machine>>;
+
+export const PACKAGE = { "package.json": JSON.stringify({ scripts: { check: "exit 1", test: "exit 1" } }), "bun.lock": "" };
+export const entryOf = (it: Fake): string => `- { slug: acme/app, path: ${it.clone} }`;
+/** It stops, says this, and leaves everything as it was. */
+export async function stops(it: Fake, args: readonly string[], ...parts: readonly string[]): Promise<string> {
+	const before = await it.all();
+	const { code, text } = await it.init(...args);
+	for (const part of parts) expect(text).toContain(part);
+	expect(code).toBe(1);
+	expect(await it.all()).toBe(before);
+	return text;
+}
+export const openPulls = (it: Fake) => it.state().pulls.filter(({ state }) => state === "open");
