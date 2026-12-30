@@ -1,0 +1,70 @@
+# Story 20: status and doctor, with the setup PR open, with GitHub out of reach, and with the PR closed
+# The real src/cli.ts as a process, real git, and a stand-in for gh (test/init/gh.ts). /demo stands for the temporary folder.
+
+/demo/clone$ flywheel status
+No stories. Label an issue, or run `flywheel run <issue>`.
+
+acme/app WAITS FOR ITS SETUP PR: https://github.com/acme/app/pull/1
+Nothing starts there until you merge it.
+
+No watch is running: start it with `flywheel watch`.
+[exit 0]
+
+/demo/clone$ flywheel doctor
+ok    machine config: /demo/home/config.yaml
+note  watch: not running: start it with `flywheel watch`
+note  notify: not set, so nobody tells you when a story waits for you
+note  sandbox: turned off (`sandbox: none`): agents' commands can do all that you can, but not read your usual logins
+note  skills: none: `skills` in the machine config names folders of them
+ok    disk: 22% free
+ok    git: git version 2.54.0 (Apple Git-157)
+ok    claude: 2.1.358 (Claude Code)
+ok    GitHub login: dev
+ok    acme/app origin: /demo/github/acme/app.git
+note  acme/app config: waits for its setup PR: https://github.com/acme/app/pull/1. Nothing starts there until you merge it
+[exit 0]
+
+### GitHub out of reach
+
+/demo/clone$ flywheel status
+No stories. Label an issue, or run `flywheel run <issue>`.
+
+THE CONFIG OF acme/app IS BROKEN, so nothing new starts there:
+acme/app has no .agents/flywheel.yaml on its default branch. Run `flywheel init` in your clone to set it up, or write it yourself. The least it needs:
+
+roles: { builder: [strong], reviewer: [fast] }
+checks: ["bun test"]
+
+No watch is running: start it with `flywheel watch`.
+[exit 0]
+
+### The PR was closed without a merge
+
+/demo/clone$ flywheel status
+No stories. Label an issue, or run `flywheel run <issue>`.
+
+THE CONFIG OF acme/app IS BROKEN, so nothing new starts there:
+acme/app has no .agents/flywheel.yaml on its default branch. Run `flywheel init` in your clone to set it up, or write it yourself. The least it needs:
+
+roles: { builder: [strong], reviewer: [fast] }
+checks: ["bun test"]
+
+No watch is running: start it with `flywheel watch`.
+[exit 0]
+
+/demo/clone$ flywheel doctor
+ok    machine config: /demo/home/config.yaml
+note  watch: not running: start it with `flywheel watch`
+note  notify: not set, so nobody tells you when a story waits for you
+note  sandbox: turned off (`sandbox: none`): agents' commands can do all that you can, but not read your usual logins
+note  skills: none: `skills` in the machine config names folders of them
+ok    disk: 22% free
+ok    git: git version 2.54.0 (Apple Git-157)
+ok    claude: 2.1.358 (Claude Code)
+ok    GitHub login: dev
+ok    acme/app origin: /demo/github/acme/app.git
+WRONG acme/app config: acme/app has no .agents/flywheel.yaml on its default branch. Run `flywheel init` in your clone to set it up, or write it yourself. The least it needs:
+
+roles: { builder: [strong], reviewer: [fast] }
+checks: ["bun test"]
+[exit 1]

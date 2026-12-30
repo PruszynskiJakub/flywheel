@@ -1,4 +1,4 @@
-/** Issues and pull requests on GitHub. Every write looks first, so each is safe to repeat. */
+/** Issues and pull requests on GitHub. Every write but `open` looks first, so each is safe to repeat. */
 import type { Pr, RepoState, Sha } from "../kernel/fact.ts";
 import type { Api } from "./api.ts";
 import { type Asked, checked, type Failure, fit, isMarked, logOr, plainLog, type Proposal, type Pulls, type Slug, type Target, unmarked } from "./pulls.ts";
@@ -44,6 +44,11 @@ interface RawPull {
 	readonly mergeable?: boolean | null;
 	readonly mergeable_state?: string;
 	readonly head: { readonly sha: Sha };
+}
+/** One end of a PR. Without a repo when the fork it came from is gone. */
+interface RawEnd {
+	readonly ref: string;
+	readonly repo: { readonly full_name: string; readonly default_branch: string } | null;
 }
 export interface RawCheck {
 	readonly name: string;
@@ -228,6 +233,20 @@ export function github(api: Api) {
 			const text = bodyOf(body);
 			if (open && open.body !== text) await api("PATCH", `repos/${repo}/pulls/${open.number}`, { body: text });
 			const pull = open ?? (await api<RawPull>("POST", `repos/${repo}/pulls`, { head: branch, base, title, body: text, draft: true }));
+			return { number: pull.number, url: pull.html_url };
+		},
+
+		/** The open PR from this branch of the repo itself to its default branch. One from a fork never counts, whatever its branch is called. */
+		async openPull(repo: Slug, branch: string): Promise<Pr | null> {
+			const pulls = await api<readonly (Pick<RawPull, "number" | "html_url"> & { readonly head: RawEnd; readonly base: RawEnd })[]>("GET", `repos/${repo}/pulls?state=open&per_page=100&head=${encodeURIComponent(`${repo.split("/")[0]}:${branch}`)}`);
+			const own = pulls.find(({ head, base }) => head.ref === branch && head.repo !== null && head.repo.full_name === base.repo?.full_name && base.ref === base.repo.default_branch);
+			return own ? { number: own.number, url: own.html_url } : null;
+		},
+
+		/** Opens a PR that waits for nothing but its merge. Unlike the others it does not look first: `openPull` does. */
+		async open({ slug, ...target }: Target, { branch, base, title, body }: Proposal): Promise<Pr> {
+			checked({ slug, ...target }, `${title}\n${body}`);
+			const pull = await api<RawPull>("POST", `repos/${slug}/pulls`, { head: branch, base, title, body: bodyOf(body), draft: false });
 			return { number: pull.number, url: pull.html_url };
 		},
 

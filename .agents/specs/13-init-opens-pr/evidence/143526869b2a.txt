@@ -1,0 +1,116 @@
+# Stories 21, 22, 7: without a terminal, every answer as a flag
+# The real src/cli.ts as a process, real git, and a stand-in for gh (test/init/gh.ts). /demo stands for the temporary folder.
+
+/demo/clone$ flywheel init
+acme/app, in /demo/clone
+acme/app is public: strangers can write to the agents there, for example in comments on an issue. If Flywheel may work there anyway, add `--public`.
+No checks could be suggested, and without them a builder can finish with broken code. Add `--check "<command>"`, once for each command, or `--no-checks`.
+[exit 1]
+### two flags are missing: disk, git and GitHub are exactly as before
+
+/demo/clone$ flywheel init --public --no-checks
+acme/app, in /demo/clone
+
+This is what will be done:
+
+1. Make the label `flywheel` on GitHub.
+2. Open the PR "Set up Flywheel" from the branch `flywheel-setup` to `main`. It adds one file, .agents/flywheel.yaml:
+
+    # How Flywheel works in this repo. It is read from the default branch.
+    roles:
+      builder: [opus, sonnet]
+      reviewer: [sonnet, opus]
+    checks: []
+    ci: false
+    public: true
+
+3. Add the repo to /demo/home/config.yaml:
+
+      executors:
+        opus: { model: opus }
+        sonnet: { model: sonnet }
+    + repos:
+    +   - { slug: acme/app, path: /demo/clone }
+
+
+Nothing was changed. To do all this, run the same command with `--yes`.
+[exit 1]
+### --yes is missing: disk, git and GitHub are exactly as before
+
+/demo/clone$ flywheel init --public --check 'npm ci' --check 'npm test' --no-checks --yes
+`--check` and `--no-checks` contradict each other: give one of them.
+[exit 1]
+### flags that contradict each other: disk, git and GitHub are exactly as before
+
+/demo/clone$ flywheel init --public --check 'npm ci' --check 'npm test' --builder sonnet --reviewer opus,sonnet --ci --yes
+acme/app, in /demo/clone
+
+This is what will be done:
+
+1. Make the label `flywheel` on GitHub.
+2. Open the PR "Set up Flywheel" from the branch `flywheel-setup` to `main`. It adds one file, .agents/flywheel.yaml:
+
+    # How Flywheel works in this repo. It is read from the default branch.
+    roles:
+      builder: [sonnet]
+      reviewer: [opus, sonnet]
+    checks: ["npm ci", "npm test"]
+    public: true
+
+3. Add the repo to /demo/home/config.yaml:
+
+      executors:
+        opus: { model: opus }
+        sonnet: { model: sonnet }
+    + repos:
+    +   - { slug: acme/app, path: /demo/clone }
+
+
+Done: the label `flywheel`
+Done: the branch `flywheel-setup` on GitHub
+Done: the setup PR, https://github.com/acme/app/pull/1
+Done: the repo in /demo/home/config.yaml
+
+The last step: merge https://github.com/acme/app/pull/1
+Flywheel starts to work in acme/app once that is merged, and not before.
+No watch is running: start it with `flywheel watch`.
+[exit 0]
+
+### What GitHub holds: labels ["flywheel"]; PRs [{"number":1,"title":"Set up Flywheel","state":"open","draft":false,"head":"flywheel-setup","base":"main"}]; writes so far ["POST labels","POST pulls"]
+
+/demo/github/acme/app.git$ git show flywheel-setup:.agents/flywheel.yaml
+# How Flywheel works in this repo. It is read from the default branch.
+roles:
+  builder: [sonnet]
+  reviewer: [opus, sonnet]
+checks: ["npm ci", "npm test"]
+public: true
+
+/demo/clone$ flywheel --help
+Usage: flywheel <command>
+
+  init [<path>] [<flags>]        set up a repo and this machine; see below
+  watch [--once]                 take in labelled issues and move every story on; one per machine
+  run [<owner/name>] <issue>     start on an issue, or go on with a story that stopped
+  stop [<owner/name>] <issue>    end its agent now; `run` goes on with it
+  status [--stats]               what every story is doing, or how the work has gone so far
+  friction [<owner/name>]        what agents say cost them time
+  logs [<owner/name>] <issue>    a story's runs, and the last of what its agent did
+  unlock [<owner/name>] <issue>  free an issue that a machine holds which is gone for good
+  service                        print a launchd file that keeps the watch running (macOS)
+  doctor                         check this machine and its repos
+  --version                      which Flywheel this is
+
+The repo may be left out in its own folder, or when there is only one.
+
+flywheel init works in the clone you are in, or in the one at <path>. It asks what it cannot find out, shows what it is
+about to do, and opens a PR with the repo's setup. Each flag answers a question. Without a terminal nothing is asked.
+
+  --check "<command>"            a command that must pass before a builder may finish; may be given several times
+  --no-checks                    the repo has no checks
+  --builder <names>              executors that build, the preferred first, with commas in between
+  --reviewer <names>             executors that review
+  --ci, --no-ci                  whether PRs wait for CI
+  --public                       work in this repo although it is public
+  --yes                          do not ask before the changes are made
+[exit 0]

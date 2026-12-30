@@ -58,7 +58,7 @@ closed issue or a change asked for is noticed up to five minutes later. When the
 | `src/agent/` | The agent's tools, the finish gate, the review ledger, the guard | built |
 | `prompts/` | What agents are told | built |
 | `src/run/skills.ts` | The dev's skills, copied into each run as a Claude Code plugin | built |
-| `src/init.ts` | `flywheel init`: the first configs and the label | built |
+| `src/init/` | `flywheel init`: the setup PR, the label and the repo's entry in the machine config. What it suggests and writes (`rules.ts`), what is there already (`look.ts`), what it asks (`questions.ts`) | built |
 | `src/intake/` | Configs, the spec check, the issue lock, opening a story | built |
 | `src/watch.ts` | The long-running process: intake, then a tick | built |
 | `src/view/` | Status, logs, doctor; later the dashboard and tracing: readers of the journal | built in part |
@@ -77,8 +77,8 @@ Each step ends with something that can be shown to work.
 4. **Forge.** Done: scripted agents took a story through a real GitHub repo, with a question answered on the
    issue, a red CI run and a conflict repaired, and the merge.
 5. **Intake and CLI.** Done: `flywheel watch` took a labelled issue on a real repo to a merged PR, with real
-   agents and a review finding fixed on the way. `run`, `status`, `logs`, `doctor`. Not there yet: `repo add` with its
-   setup PR.
+   agents and a review finding fixed on the way. `run`, `status`, `logs`, `doctor`. `flywheel init`
+   opens a repo's setup PR: run against a stand-in for GitHub, and not tried on a real one yet.
 6. **Hub.** Done: a story changed the API and the app of the seedling repos, and three PRs merged, with real agents.
    The kernel's rules did not change. One fact grew: going on after a stop takes over what the configs now say about
    each repo's CI.

@@ -1,7 +1,12 @@
 # Configuration
 
-There are two files, and `flywheel init` writes both. After a change, run `flywheel doctor`. A running watch reads them
-again on every pass.
+There are two files. `flywheel init` writes the first versions, and after that they are yours. After a change, run
+`flywheel doctor`. A running watch reads them again on every pass.
+
+| File | Who writes it |
+|---|---|
+| `~/.flywheel/config.yaml` | `init` makes it with your first repo, and adds one line for each further one. The rest of the file stays as it is. When it cannot add the line safely, for example because `repos` is written as `[...]` in one line, it prints the line for you to add |
+| `.agents/flywheel.yaml` | `init` opens a PR with it. It never changes one that is there: do that by hand, like any other change to the repo |
 
 ## Your machine: `~/.flywheel/config.yaml`
 
@@ -55,7 +60,21 @@ that provider too.
 
 ## A repo: `.agents/flywheel.yaml`
 
-It counts only as it is on the base branch on GitHub. Your own copy is not read.
+It counts only as it is on the base branch on GitHub. Your own copy is not read, with one exception: when the repo has no
+setup yet, `init` puts the file from your checkout into the PR as it is.
+
+`init` writes a short file. It leaves out what is a default, so that a better default in a later version reaches the repo:
+
+```yaml
+# How Flywheel works in this repo. It is read from the default branch.
+roles:
+  builder: [strong, fast]
+  reviewer: [fast, strong]
+checks: ["bun install --frozen-lockfile", "bun run check"]
+```
+
+Besides these it writes only `base` when the default branch is not `main`, `ci: false` when PRs do not wait for CI, and
+`public: true` in a public repo. The same with more of the defaults written out:
 
 ```yaml
 label: flywheel
@@ -84,7 +103,7 @@ ci: true
 
 ## Several repos
 
-One repo can hold the issues and specs for others. It lists them:
+One repo can hold the issues and specs for others. `init` does not ask about them: add them to the file by hand.
 
 ```yaml
 members:

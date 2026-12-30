@@ -1,0 +1,69 @@
+# Story 17: a colleague has set the repo up
+# The real src/cli.ts as a process, real git, and a stand-in for gh (test/init/gh.ts). /demo stands for the temporary folder.
+
+/demo/clone$ flywheel init
+acme/app, in /demo/clone
+
+In place already:
+  - the setup, on `main`
+
+This is what will be done:
+
+1. Make the label `robots` on GitHub.
+2. Write /demo/home/config.yaml, the config of this machine:
+
+    # What this machine can run, and the repos it serves.
+    executors:
+      strong: { harness: claude, model: opus, thinking: high }
+      fast: { harness: claude, model: sonnet, thinking: medium }
+    repos:
+      - { slug: acme/app, path: /demo/clone }
+
+
+Go ahead? [Y/n] 
+
+Done: the label `robots`
+Done: the repo in /demo/home/config.yaml
+
+acme/app is set up on this machine. `flywheel doctor` checks it.
+No watch is running: start it with `flywheel watch`.
+[exit 0]
+
+### What GitHub holds: labels ["robots"]; PRs []; writes so far ["POST labels"]
+
+$ cat /demo/home/config.yaml
+# What this machine can run, and the repos it serves.
+executors:
+  strong: { harness: claude, model: opus, thinking: high }
+  fast: { harness: claude, model: sonnet, thinking: medium }
+repos:
+  - { slug: acme/app, path: /demo/clone }
+
+/demo/github/acme/app.git$ git for-each-ref --format=%(refname)
+refs/heads/main
+
+### On a machine whose executors have other names
+
+/demo/clone$ flywheel init --yes
+acme/app, in /demo/clone
+
+In place already:
+  - the label `robots`
+  - the setup, on `main`
+
+This is what will be done:
+
+1. Add the repo to /demo/home/config.yaml:
+
+      executors: { mine: { model: opus } }
+    + repos:
+    +   - { slug: acme/app, path: /demo/clone }
+
+
+Done: the repo in /demo/home/config.yaml
+
+This repo asks for executors that your machine does not have. Under `executors:` in /demo/home/config.yaml, define at least one for each role (builder: opus or strong; reviewer: sonnet or fast), for example:
+
+  opus: { harness: claude, model: opus, thinking: high }
+No watch is running: start it with `flywheel watch`.
+[exit 1]

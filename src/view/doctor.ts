@@ -3,7 +3,9 @@ import { existsSync } from "node:fs";
 import { diskText, freePercent } from "../disk.ts";
 import type { Exec } from "../exec.ts";
 import { githubApi } from "../forge/api.ts";
+import { github } from "../forge/github.ts";
 import { gitWith } from "../git/git.ts";
+import { awaitedPull } from "../init/look.ts";
 import { type Home, loadMachine, loadRepo, machineFile, type Member, rolesOf } from "../intake/config.ts";
 import { isOver, latest } from "../intake/intake.ts";
 import type { Millis } from "../kernel/fact.ts";
@@ -99,6 +101,8 @@ export async function doctor(home: string, exec: Exec): Promise<Check[]> {
 			return git(repo.path, "remote", "get-url", "origin");
 		});
 		const config = await loadRepo(git, repo).catch((error: unknown) => ({ problems: [message(error)] }));
+		const pull = "absent" in config ? await awaitedPull(github(api), repo.slug) : null;
+		if (pull) return [reach, { what: `${repo.slug} config`, is: "note", detail: `waits for its setup PR: ${pull.url}. Nothing starts there until you merge it` }];
 		if ("problems" in config) return [reach, ...config.problems.map((detail): Check => ({ what: `${repo.slug} config`, is: "wrong", detail }))];
 		const { label, checks, members } = config.ok;
 		const visible = await attempt(`${repo.slug} readers`, async () => {

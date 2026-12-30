@@ -231,8 +231,20 @@ export function parseRepo(text: string): Checked<RepoConfig> {
 	});
 }
 
-/** The config as committed, never the dev's own copy. Read from the last fetch, so it is there without a network. */
-export async function loadRepo(git: Git, { slug, path }: Home): Promise<Checked<RepoConfig>> {
+/** A repo that nobody has set up, or whose setup is not merged yet. A file that is there and wrong is only `problems`. */
+export interface NotSetUp {
+	readonly problems: readonly string[];
+	readonly absent: true;
+}
+
+/** What the clone knows as the default branch. */
+const DEFAULT = "origin/HEAD";
+
+/**
+ * The config as committed, never the dev's own copy. Read from the last fetch, so it is there without a network.
+ * `refs`: where to look for it, for whoever knows the default branch.
+ */
+export async function loadRepo(git: Git, { slug, path }: Home, refs: readonly string[] = [DEFAULT, "origin/main", "origin/master"]): Promise<Checked<RepoConfig> | NotSetUp> {
 	/** Null when the branch or the file is not there. */
 	const read = async (ref: string): Promise<string | null> => {
 		try {
@@ -246,9 +258,13 @@ export async function loadRepo(git: Git, { slug, path }: Home): Promise<Checked<
 		const parsed = parseRepo(text);
 		return "ok" in parsed ? parsed : { problems: parsed.problems.map((problem) => `${slug}, ${REPO_FILE} on ${ref}: ${problem}`) };
 	};
-	for (const ref of ["origin/HEAD", "origin/main", "origin/master"]) {
+	for (const ref of refs) {
 		const text = await read(ref);
-		if (text === null) continue;
+		if (text === null) {
+			// The default branch has the say. The others are guesses, for a clone that does not know which one it is.
+			if (ref === DEFAULT && (await git.ask(path, "rev-parse", "--verify", "--quiet", `${ref}^{commit}`))) break;
+			continue;
+		}
 		const first = parse(text, ref);
 		if ("problems" in first) return first;
 		const base = `origin/${first.ok.base}`;
@@ -265,7 +281,7 @@ export async function loadRepo(git: Git, { slug, path }: Home): Promise<Checked<
 		]);
 		return problems.length > 0 ? { problems } : { ok: { ...config.ok, members } };
 	}
-	return { problems: [`${slug} has no ${REPO_FILE} on its default branch. The least it needs:\n\nroles: { builder: [strong], reviewer: [fast] }\nchecks: ["bun test"]`] };
+	return { absent: true, problems: [`${slug} has no ${REPO_FILE} on its default branch. Run \`flywheel init\` in your clone to set it up, or write it yourself. The least it needs:\n\nroles: { builder: [strong], reviewer: [fast] }\nchecks: ["bun test"]`] };
 }
 
 /** The first executor of each chain that this machine has. The reviewer is another one than the builder when it can be. */

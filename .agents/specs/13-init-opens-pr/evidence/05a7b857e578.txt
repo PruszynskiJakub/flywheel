@@ -1,0 +1,178 @@
+# Stories 15 and 16: a failure at each change, and each time another run that does only the rest
+# The real src/cli.ts as a process, real git, and a stand-in for gh (test/init/gh.ts). /demo stands for the temporary folder.
+
+### GitHub refuses the label
+
+/demo/clone$ flywheel init --yes
+acme/app, in /demo/clone
+
+This is what will be done:
+
+1. Make the label `flywheel` on GitHub.
+2. Open the PR "Set up Flywheel" from the branch `flywheel-setup` to `main`. It adds one file, .agents/flywheel.yaml:
+
+    # How Flywheel works in this repo. It is read from the default branch.
+    roles:
+      builder: [opus, sonnet]
+      reviewer: [sonnet, opus]
+    checks: ["bun install --frozen-lockfile", "bun run check"]
+    ci: false
+
+3. Add the repo to /demo/home/config.yaml:
+
+      executors:
+        opus: { model: opus }
+        sonnet: { model: sonnet }
+    + repos:
+    +   - { slug: acme/app, path: /demo/clone }
+
+
+
+It stopped at the label `flywheel`: GitHub, repos/acme/app/labels: gh: Resource not accessible by personal access token (HTTP 403)
+
+Done: nothing.
+Not done: the label `flywheel`; the PR "Set up Flywheel"; the repo in /demo/home/config.yaml.
+Nothing is undone. Run `flywheel init` again: it does only what is missing.
+[exit 1]
+
+### What GitHub holds: labels []; PRs []; writes so far []
+
+### Again. Now GitHub refuses the PR
+
+/demo/clone$ flywheel init --yes
+acme/app, in /demo/clone
+
+This is what will be done:
+
+1. Make the label `flywheel` on GitHub.
+2. Open the PR "Set up Flywheel" from the branch `flywheel-setup` to `main`. It adds one file, .agents/flywheel.yaml:
+
+    # How Flywheel works in this repo. It is read from the default branch.
+    roles:
+      builder: [opus, sonnet]
+      reviewer: [sonnet, opus]
+    checks: ["bun install --frozen-lockfile", "bun run check"]
+    ci: false
+
+3. Add the repo to /demo/home/config.yaml:
+
+      executors:
+        opus: { model: opus }
+        sonnet: { model: sonnet }
+    + repos:
+    +   - { slug: acme/app, path: /demo/clone }
+
+
+Done: the label `flywheel`
+Done: the branch `flywheel-setup` on GitHub
+
+It stopped at the PR "Set up Flywheel": GitHub, repos/acme/app/pulls: gh: Resource not accessible by personal access token (HTTP 403)
+
+Done: the label `flywheel`; the branch `flywheel-setup` on GitHub.
+Not done: the PR "Set up Flywheel"; the repo in /demo/home/config.yaml.
+Nothing is undone. Run `flywheel init` again: it does only what is missing.
+[exit 1]
+
+### What GitHub holds: labels ["flywheel"]; PRs []; writes so far ["POST labels"]
+
+### Again. Now config.yaml is changed by somebody after the preview
+
+/demo/clone$ flywheel init --yes
+acme/app, in /demo/clone
+
+In place already:
+  - the label `flywheel`
+
+This is what will be done:
+
+1. Open the PR "Set up Flywheel" from the branch `flywheel-setup` to `main`, in place of what that branch has now. It adds one file, .agents/flywheel.yaml:
+
+    # How Flywheel works in this repo. It is read from the default branch.
+    roles:
+      builder: [opus, sonnet]
+      reviewer: [sonnet, opus]
+    checks: ["bun install --frozen-lockfile", "bun run check"]
+    ci: false
+
+2. Add the repo to /demo/home/config.yaml:
+
+      executors:
+        opus: { model: opus }
+        sonnet: { model: sonnet }
+    + repos:
+    +   - { slug: acme/app, path: /demo/clone }
+
+
+Done: the branch `flywheel-setup` on GitHub
+Done: the setup PR, https://github.com/acme/app/pull/1
+
+It stopped at the repo in /demo/home/config.yaml: the file has changed since the preview, so it was left alone
+
+Done: the branch `flywheel-setup` on GitHub; the setup PR, https://github.com/acme/app/pull/1.
+Not done: the repo in /demo/home/config.yaml.
+Nothing is undone. Run `flywheel init` again: it does only what is missing.
+[exit 1]
+
+### What GitHub holds: labels ["flywheel"]; PRs [{"number":1,"title":"Set up Flywheel","state":"open","draft":false,"head":"flywheel-setup","base":"main"}]; writes so far ["POST labels","POST pulls"]
+
+$ cat /demo/home/config.yaml
+executors:
+  opus: { model: opus }
+  sonnet: { model: sonnet }
+cap: 2
+
+### Again. Only the entry is missing
+
+/demo/clone$ flywheel init --yes
+acme/app, in /demo/clone
+
+In place already:
+  - the label `flywheel`
+  - the setup PR, https://github.com/acme/app/pull/1
+
+This is what will be done:
+
+1. Add the repo to /demo/home/config.yaml:
+
+        opus: { model: opus }
+        sonnet: { model: sonnet }
+      cap: 2
+    + repos:
+    +   - { slug: acme/app, path: /demo/clone }
+
+
+Done: the repo in /demo/home/config.yaml
+
+The last step: merge https://github.com/acme/app/pull/1
+Flywheel starts to work in acme/app once that is merged, and not before.
+No watch is running: start it with `flywheel watch`.
+[exit 0]
+
+### What GitHub holds: labels ["flywheel"]; PRs [{"number":1,"title":"Set up Flywheel","state":"open","draft":false,"head":"flywheel-setup","base":"main"}]; writes so far ["POST labels","POST pulls"]
+
+$ cat /demo/home/config.yaml
+executors:
+  opus: { model: opus }
+  sonnet: { model: sonnet }
+cap: 2
+repos:
+  - { slug: acme/app, path: /demo/clone }
+
+### Again. Nothing is missing, so there is nothing to say yes to
+
+/demo/clone$ flywheel init
+acme/app, in /demo/clone
+
+In place already:
+  - the label `flywheel`
+  - the setup PR, https://github.com/acme/app/pull/1
+  - the repo in /demo/home/config.yaml
+
+Everything is in place, so nothing is changed.
+
+The last step: merge https://github.com/acme/app/pull/1
+Flywheel starts to work in acme/app once that is merged, and not before.
+No watch is running: start it with `flywheel watch`.
+[exit 0]
+
+### What GitHub holds: labels ["flywheel"]; PRs [{"number":1,"title":"Set up Flywheel","state":"open","draft":false,"head":"flywheel-setup","base":"main"}]; writes so far ["POST labels","POST pulls"]

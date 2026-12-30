@@ -14,7 +14,11 @@ The watch writes its own log to `~/.flywheel/watch.log`.
 |---|---|
 | `command not found: flywheel` | Add `~/.bun/bin` to your `PATH` |
 | `WRONG GitHub login` | `gh auth login` |
-| `has no .agents/flywheel.yaml on its default branch` | Commit the file and get it onto the default branch, then `git fetch` |
+| `waits for its setup PR` | Merge the PR that `flywheel init` opened. Nothing is broken, and nothing starts in the repo until then |
+| `has no .agents/flywheel.yaml on its default branch` | No setup PR is open. If you have just merged it, `git fetch`. Otherwise run `flywheel init` in your clone |
+| `flywheel init` stopped halfway | It says what was done and what was not. Run it again: it does only the rest, and never opens a second PR |
+| `flywheel init` prints a line to add by hand | It could not edit your `config.yaml` safely. Add the line under `repos:` |
+| `has a branch flywheel-setup that changes more than` the setup | Somebody uses that name for other work. Rename or delete the branch on GitHub, then run `flywheel init` again |
 | `it is public, and strangers can write to your agents there` | Set `public: true` in the repo's config, if that is fine |
 | `bubblewrap is not installed` | `sudo apt install bubblewrap`. Newer Ubuntu versions also block it: see below |
 | Nothing happens after the label | Is `flywheel watch` running? Look for a comment on the issue, then at `flywheel status` |

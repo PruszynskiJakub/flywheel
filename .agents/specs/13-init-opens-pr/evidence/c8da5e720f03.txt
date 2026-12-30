@@ -1,0 +1,168 @@
+# Stories 3, 11, 19, 20: an empty machine, one command, one merge, and Flywheel works in the repo
+# The real src/cli.ts as a process, real git, and a stand-in for gh (test/init/gh.ts). /demo stands for the temporary folder.
+
+/demo/clone$ flywheel init
+acme/app, in /demo/clone
+
+Checks: these must pass, in a fresh clone, before a builder may finish.
+  bun install --frozen-lockfile
+  bun run check
+Enter takes them. Or type your own, one command per line, and an empty line at the end. `none` means no checks.
+> 
+
+Builder: which executors build, the preferred first? There are: strong, fast.
+[strong, fast] 
+
+Reviewer: which executors review what was built, the preferred first? There are: strong, fast.
+[fast, strong] 
+
+CI: the default branch has no workflow in .github/workflows/.
+Should PRs wait for CI all the same? [y/N] 
+
+This is what will be done:
+
+1. Make the label `flywheel` on GitHub.
+2. Open the PR "Set up Flywheel" from the branch `flywheel-setup` to `main`. It adds one file, .agents/flywheel.yaml:
+
+    # How Flywheel works in this repo. It is read from the default branch.
+    roles:
+      builder: [strong, fast]
+      reviewer: [fast, strong]
+    checks: ["bun install --frozen-lockfile", "bun run check"]
+    ci: false
+
+3. Write /demo/home/config.yaml, the config of this machine:
+
+    # What this machine can run, and the repos it serves.
+    executors:
+      strong: { harness: claude, model: opus, thinking: high }
+      fast: { harness: claude, model: sonnet, thinking: medium }
+    repos:
+      - { slug: acme/app, path: /demo/clone }
+
+
+Go ahead? [Y/n] 
+
+Done: the label `flywheel`
+Done: the branch `flywheel-setup` on GitHub
+Done: the setup PR, https://github.com/acme/app/pull/1
+Done: the repo in /demo/home/config.yaml
+
+The last step: merge https://github.com/acme/app/pull/1
+Flywheel starts to work in acme/app once that is merged, and not before.
+No watch is running: start it with `flywheel watch`.
+[exit 0]
+
+### What GitHub holds: labels ["flywheel"]; PRs [{"number":1,"title":"Set up Flywheel","state":"open","draft":false,"head":"flywheel-setup","base":"main"}]; writes so far ["POST labels","POST pulls"]
+
+$ cat /demo/home/config.yaml
+# What this machine can run, and the repos it serves.
+executors:
+  strong: { harness: claude, model: opus, thinking: high }
+  fast: { harness: claude, model: sonnet, thinking: medium }
+repos:
+  - { slug: acme/app, path: /demo/clone }
+
+/demo/github/acme/app.git$ git log --format=%h %an <%ae> %s --stat main..flywheel-setup
+feaaecd Dev <dev@example.com> Set up Flywheel
+
+ .agents/flywheel.yaml | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+### The PR's text
+
+[Flywheel](https://github.com/PruszynskiJakub/flywheel/blob/main/README.md) turns a GitHub issue with a spec into a reviewed pull request, with coding agents on a dev's machine.
+**It starts to work in this repo once this PR is merged.** Until then it does nothing here.
+
+This PR adds one file, `.agents/flywheel.yaml`. What it says:
+
+- **Builder:** `strong`, then `fast`. **Reviewer:** `fast`, then `strong`. The names are executors in the machine config of whoever runs Flywheel, the preferred first.
+- **Checks:** all of these must pass, in a fresh clone, before a builder may finish:
+  - `bun install --frozen-lockfile`
+  - `bun run check`
+- **CI:** a PR does not wait for CI.
+- **Base:** PRs go to `main`.
+
+## The first story
+
+1. Open an issue, and write a spec for it: `.agents/specs/<issue>-<slug>/spec.md`, pushed on the branch `spec/<issue>-<slug>`. [The guide to specs](https://github.com/PruszynskiJakub/flywheel/blob/main/docs/spec.md) has a template.
+2. Put the label `flywheel` on the issue.
+
+## More settings
+
+The file can say more, such as limits, rules, files that agents may not change, and `members` for a hub that holds the specs of several repos: see [the guide to configuration](https://github.com/PruszynskiJakub/flywheel/blob/main/docs/configuration.md). What agents can do on a machine is in [safety and limits](https://github.com/PruszynskiJakub/flywheel/blob/main/docs/safety.md).
+
+### For this proof only: an agent's sandbox on macOS can start no other sandbox, so config.yaml gets `sandbox: none`
+
+### An issue with the label, before the merge
+
+/demo/clone$ flywheel watch --once
+2026-12-30T10:59:56Z acme/app has no .agents/flywheel.yaml on its default branch. Run `flywheel init` in your clone to set it up, or write it yourself. The least it needs:
+
+roles: { builder: [strong], reviewer: [fast] }
+checks: ["bun test"]
+[exit 0]
+### Comments on issue 5: 0. Stories: "No stories. Label an issue, or run `flywheel run <issue>`."
+
+/demo/clone$ flywheel status
+No stories. Label an issue, or run `flywheel run <issue>`.
+
+acme/app WAITS FOR ITS SETUP PR: https://github.com/acme/app/pull/1
+Nothing starts there until you merge it.
+
+No watch is running: start it with `flywheel watch`.
+[exit 0]
+
+/demo/clone$ flywheel doctor
+ok    machine config: /demo/home/config.yaml
+note  watch: not running: start it with `flywheel watch`
+note  notify: not set, so nobody tells you when a story waits for you
+note  sandbox: turned off (`sandbox: none`): agents' commands can do all that you can, but not read your usual logins
+note  skills: none: `skills` in the machine config names folders of them
+ok    disk: 22% free
+ok    git: git version 2.54.0 (Apple Git-157)
+ok    claude: 2.1.358 (Claude Code)
+ok    GitHub login: dev
+ok    acme/app origin: /demo/github/acme/app.git
+note  acme/app config: waits for its setup PR: https://github.com/acme/app/pull/1. Nothing starts there until you merge it
+[exit 0]
+
+### Somebody merges the PR on GitHub. Nobody fetches in the clone
+
+/demo/clone$ flywheel watch --once
+2026-12-30T10:59:57Z acme/app#5 cannot start: There is no spec: push it on a branch `spec/5-<slug>`, as `.agents/specs/5-<slug>/spec.md`.
+[exit 0]
+### Comments on issue 5 now:
+<!-- flywheel:spec:c6d389664dd7 -->
+**Flywheel cannot start on this spec**
+
+- There is no spec: push it on a branch `spec/5-<slug>`, as `.agents/specs/5-<slug>/spec.md`.
+
+Push a fix to the spec branch. With the label on this issue, it then starts by itself.
+
+/demo/clone$ flywheel status
+No stories. Label an issue, or run `flywheel run <issue>`.
+
+acme/app#5  Say hello
+    labelled, not taken yet
+
+No watch is running: start it with `flywheel watch`.
+[exit 0]
+
+/demo/clone$ flywheel doctor
+ok    machine config: /demo/home/config.yaml
+note  watch: not running: start it with `flywheel watch`
+note  notify: not set, so nobody tells you when a story waits for you
+note  sandbox: turned off (`sandbox: none`): agents' commands can do all that you can, but not read your usual logins
+note  skills: none: `skills` in the machine config names folders of them
+ok    disk: 22% free
+ok    git: git version 2.54.0 (Apple Git-157)
+ok    claude: 2.1.358 (Claude Code)
+ok    GitHub login: dev
+ok    acme/app origin: /demo/github/acme/app.git
+ok    acme/app readers: private
+ok    acme/app config: base main
+ok    acme/app roles: builder opus, reviewer sonnet
+ok    acme/app checks: bun install --frozen-lockfile, bun run check
+ok    acme/app label: flywheel
+[exit 0]

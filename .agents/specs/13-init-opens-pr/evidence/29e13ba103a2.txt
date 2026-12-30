@@ -1,0 +1,246 @@
+# Stories 19 and 20, after the fix of R1: nothing starts before the merge, and status and doctor name the setup PR
+# The real src/cli.ts as a process, real git, and a stand-in for gh (test/init/gh.ts). /demo stands for the temporary folder.
+# config.yaml has `sandbox: none`, as an agent's sandbox on macOS can start no other sandbox.
+
+## Default branch `trunk`, and an old branch `main` that has a setup file
+
+/demo/clone$ flywheel init --yes
+acme/app, in /demo/clone
+
+This is what will be done:
+
+1. Make the label `flywheel` on GitHub.
+2. Open the PR "Set up Flywheel" from the branch `flywheel-setup` to `trunk`. It adds one file, .agents/flywheel.yaml:
+
+    # How Flywheel works in this repo. It is read from the default branch.
+    base: trunk
+    roles:
+      builder: [opus, sonnet]
+      reviewer: [sonnet, opus]
+    checks: ["bun install --frozen-lockfile", "bun run check"]
+    ci: false
+
+3. Add the repo to /demo/home/config.yaml:
+
+      sandbox: none
+      minFreePercent: 0
+      bins: { claude: /demo/bin/claude }
+    + repos:
+    +   - { slug: acme/app, path: /demo/clone }
+
+
+Done: the label `flywheel`
+Done: the branch `flywheel-setup` on GitHub
+Done: the setup PR, https://github.com/acme/app/pull/1
+Done: the repo in /demo/home/config.yaml
+
+The last step: merge https://github.com/acme/app/pull/1
+Flywheel starts to work in acme/app once that is merged, and not before.
+No watch is running: start it with `flywheel watch`.
+[exit 0]
+
+/demo/clone$ git symbolic-ref refs/remotes/origin/HEAD
+refs/remotes/origin/trunk
+
+/demo/clone$ git ls-tree -r --name-only origin/trunk
+bun.lock
+package.json
+
+/demo/clone$ git ls-tree -r --name-only origin/main
+.agents/flywheel.yaml
+bun.lock
+package.json
+
+### Issue 5 has the label. The setup PR is open
+
+/demo/clone$ flywheel status
+No stories. Label an issue, or run `flywheel run <issue>`.
+
+acme/app WAITS FOR ITS SETUP PR: https://github.com/acme/app/pull/1
+Nothing starts there until you merge it.
+
+No watch is running: start it with `flywheel watch`.
+[exit 0]
+
+/demo/clone$ flywheel doctor
+ok    machine config: /demo/home/config.yaml
+note  watch: not running: start it with `flywheel watch`
+note  notify: not set, so nobody tells you when a story waits for you
+note  sandbox: turned off (`sandbox: none`): agents' commands can do all that you can, but not read your usual logins
+note  skills: none: `skills` in the machine config names folders of them
+ok    disk: 22% free
+ok    git: git version 2.54.0 (Apple Git-157)
+ok    claude: 2.0.0
+ok    GitHub login: dev
+ok    acme/app origin: /demo/github/acme/app.git
+note  acme/app config: waits for its setup PR: https://github.com/acme/app/pull/1. Nothing starts there until you merge it
+[exit 0]
+
+/demo/clone$ flywheel watch --once
+2026-12-30T11:13:16Z acme/app has no .agents/flywheel.yaml on its default branch. Run `flywheel init` in your clone to set it up, or write it yourself. The least it needs:
+
+roles: { builder: [strong], reviewer: [fast] }
+checks: ["bun test"]
+[exit 0]
+
+Comments on issue 5: 0
+
+### The setup PR is merged on GitHub. Nobody fetches in the clone
+
+/demo/clone$ flywheel watch --once
+2026-12-30T11:13:16Z acme/app#5 cannot start: There is no spec: push it on a branch `spec/5-<slug>`, as `.agents/specs/5-<slug>/spec.md`.
+[exit 0]
+
+Comments on issue 5: 1
+<!-- flywheel:spec:c6d389664dd7 -->
+**Flywheel cannot start on this spec**
+
+- There is no spec: push it on a branch `spec/5-<slug>`, as `.agents/specs/5-<slug>/spec.md`.
+
+Push a fix to the spec branch. With the label on this issue, it then starts by itself.
+
+/demo/clone$ flywheel status
+No stories. Label an issue, or run `flywheel run <issue>`.
+
+acme/app#5  Say hello
+    labelled, not taken yet
+
+No watch is running: start it with `flywheel watch`.
+[exit 0]
+
+/demo/clone$ flywheel doctor
+ok    machine config: /demo/home/config.yaml
+note  watch: not running: start it with `flywheel watch`
+note  notify: not set, so nobody tells you when a story waits for you
+note  sandbox: turned off (`sandbox: none`): agents' commands can do all that you can, but not read your usual logins
+note  skills: none: `skills` in the machine config names folders of them
+ok    disk: 22% free
+ok    git: git version 2.54.0 (Apple Git-157)
+ok    claude: 2.0.0
+ok    GitHub login: dev
+ok    acme/app origin: /demo/github/acme/app.git
+ok    acme/app readers: private
+ok    acme/app config: base trunk
+ok    acme/app roles: builder opus, reviewer sonnet
+ok    acme/app checks: bun install --frozen-lockfile, bun run check
+ok    acme/app label: flywheel
+[exit 0]
+
+## Default branch `main`
+
+/demo/clone$ flywheel init --yes
+acme/app, in /demo/clone
+
+This is what will be done:
+
+1. Make the label `flywheel` on GitHub.
+2. Open the PR "Set up Flywheel" from the branch `flywheel-setup` to `main`. It adds one file, .agents/flywheel.yaml:
+
+    # How Flywheel works in this repo. It is read from the default branch.
+    roles:
+      builder: [opus, sonnet]
+      reviewer: [sonnet, opus]
+    checks: ["bun install --frozen-lockfile", "bun run check"]
+    ci: false
+
+3. Add the repo to /demo/home/config.yaml:
+
+      sandbox: none
+      minFreePercent: 0
+      bins: { claude: /demo/bin/claude }
+    + repos:
+    +   - { slug: acme/app, path: /demo/clone }
+
+
+Done: the label `flywheel`
+Done: the branch `flywheel-setup` on GitHub
+Done: the setup PR, https://github.com/acme/app/pull/1
+Done: the repo in /demo/home/config.yaml
+
+The last step: merge https://github.com/acme/app/pull/1
+Flywheel starts to work in acme/app once that is merged, and not before.
+No watch is running: start it with `flywheel watch`.
+[exit 0]
+
+/demo/clone$ git symbolic-ref refs/remotes/origin/HEAD
+refs/remotes/origin/main
+
+/demo/clone$ git ls-tree -r --name-only origin/main
+bun.lock
+package.json
+
+### Issue 5 has the label. The setup PR is open
+
+/demo/clone$ flywheel status
+No stories. Label an issue, or run `flywheel run <issue>`.
+
+acme/app WAITS FOR ITS SETUP PR: https://github.com/acme/app/pull/1
+Nothing starts there until you merge it.
+
+No watch is running: start it with `flywheel watch`.
+[exit 0]
+
+/demo/clone$ flywheel doctor
+ok    machine config: /demo/home/config.yaml
+note  watch: not running: start it with `flywheel watch`
+note  notify: not set, so nobody tells you when a story waits for you
+note  sandbox: turned off (`sandbox: none`): agents' commands can do all that you can, but not read your usual logins
+note  skills: none: `skills` in the machine config names folders of them
+ok    disk: 22% free
+ok    git: git version 2.54.0 (Apple Git-157)
+ok    claude: 2.0.0
+ok    GitHub login: dev
+ok    acme/app origin: /demo/github/acme/app.git
+note  acme/app config: waits for its setup PR: https://github.com/acme/app/pull/1. Nothing starts there until you merge it
+[exit 0]
+
+/demo/clone$ flywheel watch --once
+2026-12-30T11:13:17Z acme/app has no .agents/flywheel.yaml on its default branch. Run `flywheel init` in your clone to set it up, or write it yourself. The least it needs:
+
+roles: { builder: [strong], reviewer: [fast] }
+checks: ["bun test"]
+[exit 0]
+
+Comments on issue 5: 0
+
+### The setup PR is merged on GitHub. Nobody fetches in the clone
+
+/demo/clone$ flywheel watch --once
+2026-12-30T11:13:17Z acme/app#5 cannot start: There is no spec: push it on a branch `spec/5-<slug>`, as `.agents/specs/5-<slug>/spec.md`.
+[exit 0]
+
+Comments on issue 5: 1
+<!-- flywheel:spec:c6d389664dd7 -->
+**Flywheel cannot start on this spec**
+
+- There is no spec: push it on a branch `spec/5-<slug>`, as `.agents/specs/5-<slug>/spec.md`.
+
+Push a fix to the spec branch. With the label on this issue, it then starts by itself.
+
+/demo/clone$ flywheel status
+No stories. Label an issue, or run `flywheel run <issue>`.
+
+acme/app#5  Say hello
+    labelled, not taken yet
+
+No watch is running: start it with `flywheel watch`.
+[exit 0]
+
+/demo/clone$ flywheel doctor
+ok    machine config: /demo/home/config.yaml
+note  watch: not running: start it with `flywheel watch`
+note  notify: not set, so nobody tells you when a story waits for you
+note  sandbox: turned off (`sandbox: none`): agents' commands can do all that you can, but not read your usual logins
+note  skills: none: `skills` in the machine config names folders of them
+ok    disk: 22% free
+ok    git: git version 2.54.0 (Apple Git-157)
+ok    claude: 2.0.0
+ok    GitHub login: dev
+ok    acme/app origin: /demo/github/acme/app.git
+ok    acme/app readers: private
+ok    acme/app config: base main
+ok    acme/app roles: builder opus, reviewer sonnet
+ok    acme/app checks: bun install --frozen-lockfile, bun run check
+ok    acme/app label: flywheel
+[exit 0]
+

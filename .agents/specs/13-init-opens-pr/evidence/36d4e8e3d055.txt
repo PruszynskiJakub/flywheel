@@ -1,0 +1,335 @@
+# Story 10: leaving at each question, with the end of the input, with Ctrl-C and with a no
+# The real src/cli.ts as a process, real git, and a stand-in for gh (test/init/gh.ts). /demo stands for the temporary folder.
+
+/demo/clone$ flywheel init
+acme/app, in /demo/clone
+
+acme/app is public: strangers can write to the agents there, for example in comments on an issue.
+May Flywheel work there anyway? [y/N] <end of input>
+Nothing was changed.
+[exit 1]
+### left at question 1 with the end of the input: disk, git and GitHub are exactly as before
+
+/demo/clone$ flywheel init
+acme/app, in /demo/clone
+
+acme/app is public: strangers can write to the agents there, for example in comments on an issue.
+May Flywheel work there anyway? [y/N] y
+
+Checks: which commands must pass, in a fresh clone, before a builder may finish? Your package.json suggests none.
+Type one command per line, and an empty line at the end. `none` means no checks.
+> <end of input>
+Nothing was changed.
+[exit 1]
+### left at question 2 with the end of the input: disk, git and GitHub are exactly as before
+
+/demo/clone$ flywheel init
+acme/app, in /demo/clone
+
+acme/app is public: strangers can write to the agents there, for example in comments on an issue.
+May Flywheel work there anyway? [y/N] y
+
+Checks: which commands must pass, in a fresh clone, before a builder may finish? Your package.json suggests none.
+Type one command per line, and an empty line at the end. `none` means no checks.
+> make
+> <end of input>
+Nothing was changed.
+[exit 1]
+### left at question 3 with the end of the input: disk, git and GitHub are exactly as before
+
+/demo/clone$ flywheel init
+acme/app, in /demo/clone
+
+acme/app is public: strangers can write to the agents there, for example in comments on an issue.
+May Flywheel work there anyway? [y/N] y
+
+Checks: which commands must pass, in a fresh clone, before a builder may finish? Your package.json suggests none.
+Type one command per line, and an empty line at the end. `none` means no checks.
+> make
+> 
+
+Builder: which executors build, the preferred first? There are: opus, sonnet.
+[opus, sonnet] <end of input>
+Nothing was changed.
+[exit 1]
+### left at question 4 with the end of the input: disk, git and GitHub are exactly as before
+
+/demo/clone$ flywheel init
+acme/app, in /demo/clone
+
+acme/app is public: strangers can write to the agents there, for example in comments on an issue.
+May Flywheel work there anyway? [y/N] y
+
+Checks: which commands must pass, in a fresh clone, before a builder may finish? Your package.json suggests none.
+Type one command per line, and an empty line at the end. `none` means no checks.
+> make
+> 
+
+Builder: which executors build, the preferred first? There are: opus, sonnet.
+[opus, sonnet] 
+
+Reviewer: which executors review what was built, the preferred first? There are: opus, sonnet.
+[sonnet, opus] <end of input>
+Nothing was changed.
+[exit 1]
+### left at question 5 with the end of the input: disk, git and GitHub are exactly as before
+
+/demo/clone$ flywheel init
+acme/app, in /demo/clone
+
+acme/app is public: strangers can write to the agents there, for example in comments on an issue.
+May Flywheel work there anyway? [y/N] y
+
+Checks: which commands must pass, in a fresh clone, before a builder may finish? Your package.json suggests none.
+Type one command per line, and an empty line at the end. `none` means no checks.
+> make
+> 
+
+Builder: which executors build, the preferred first? There are: opus, sonnet.
+[opus, sonnet] 
+
+Reviewer: which executors review what was built, the preferred first? There are: opus, sonnet.
+[sonnet, opus] 
+
+CI: the default branch has no workflow in .github/workflows/.
+Should PRs wait for CI all the same? [y/N] <end of input>
+Nothing was changed.
+[exit 1]
+### left at question 6 with the end of the input: disk, git and GitHub are exactly as before
+
+/demo/clone$ flywheel init
+acme/app, in /demo/clone
+
+acme/app is public: strangers can write to the agents there, for example in comments on an issue.
+May Flywheel work there anyway? [y/N] y
+
+Checks: which commands must pass, in a fresh clone, before a builder may finish? Your package.json suggests none.
+Type one command per line, and an empty line at the end. `none` means no checks.
+> make
+> 
+
+Builder: which executors build, the preferred first? There are: opus, sonnet.
+[opus, sonnet] 
+
+Reviewer: which executors review what was built, the preferred first? There are: opus, sonnet.
+[sonnet, opus] 
+
+CI: the default branch has no workflow in .github/workflows/.
+Should PRs wait for CI all the same? [y/N] 
+
+This is what will be done:
+
+1. Make the label `flywheel` on GitHub.
+2. Open the PR "Set up Flywheel" from the branch `flywheel-setup` to `main`. It adds one file, .agents/flywheel.yaml:
+
+    # How Flywheel works in this repo. It is read from the default branch.
+    roles:
+      builder: [opus, sonnet]
+      reviewer: [sonnet, opus]
+    checks: ["make"]
+    ci: false
+    public: true
+
+3. Add the repo to /demo/home/config.yaml:
+
+      executors:
+        opus: { model: opus }
+        sonnet: { model: sonnet }
+    + repos:
+    +   - { slug: acme/app, path: /demo/clone }
+
+
+Go ahead? [Y/n] <end of input>
+Nothing was changed.
+[exit 1]
+### left at question 7 with the end of the input: disk, git and GitHub are exactly as before
+
+/demo/clone$ flywheel init
+acme/app, in /demo/clone
+
+acme/app is public: strangers can write to the agents there, for example in comments on an issue.
+May Flywheel work there anyway? [y/N] ^C
+Nothing was changed.
+[exit 1]
+### left at question 1 with ^C: disk, git and GitHub are exactly as before
+
+/demo/clone$ flywheel init
+acme/app, in /demo/clone
+
+acme/app is public: strangers can write to the agents there, for example in comments on an issue.
+May Flywheel work there anyway? [y/N] y
+
+Checks: which commands must pass, in a fresh clone, before a builder may finish? Your package.json suggests none.
+Type one command per line, and an empty line at the end. `none` means no checks.
+> ^C
+Nothing was changed.
+[exit 1]
+### left at question 2 with ^C: disk, git and GitHub are exactly as before
+
+/demo/clone$ flywheel init
+acme/app, in /demo/clone
+
+acme/app is public: strangers can write to the agents there, for example in comments on an issue.
+May Flywheel work there anyway? [y/N] y
+
+Checks: which commands must pass, in a fresh clone, before a builder may finish? Your package.json suggests none.
+Type one command per line, and an empty line at the end. `none` means no checks.
+> make
+> ^C
+Nothing was changed.
+[exit 1]
+### left at question 3 with ^C: disk, git and GitHub are exactly as before
+
+/demo/clone$ flywheel init
+acme/app, in /demo/clone
+
+acme/app is public: strangers can write to the agents there, for example in comments on an issue.
+May Flywheel work there anyway? [y/N] y
+
+Checks: which commands must pass, in a fresh clone, before a builder may finish? Your package.json suggests none.
+Type one command per line, and an empty line at the end. `none` means no checks.
+> make
+> 
+
+Builder: which executors build, the preferred first? There are: opus, sonnet.
+[opus, sonnet] ^C
+Nothing was changed.
+[exit 1]
+### left at question 4 with ^C: disk, git and GitHub are exactly as before
+
+/demo/clone$ flywheel init
+acme/app, in /demo/clone
+
+acme/app is public: strangers can write to the agents there, for example in comments on an issue.
+May Flywheel work there anyway? [y/N] y
+
+Checks: which commands must pass, in a fresh clone, before a builder may finish? Your package.json suggests none.
+Type one command per line, and an empty line at the end. `none` means no checks.
+> make
+> 
+
+Builder: which executors build, the preferred first? There are: opus, sonnet.
+[opus, sonnet] 
+
+Reviewer: which executors review what was built, the preferred first? There are: opus, sonnet.
+[sonnet, opus] ^C
+Nothing was changed.
+[exit 1]
+### left at question 5 with ^C: disk, git and GitHub are exactly as before
+
+/demo/clone$ flywheel init
+acme/app, in /demo/clone
+
+acme/app is public: strangers can write to the agents there, for example in comments on an issue.
+May Flywheel work there anyway? [y/N] y
+
+Checks: which commands must pass, in a fresh clone, before a builder may finish? Your package.json suggests none.
+Type one command per line, and an empty line at the end. `none` means no checks.
+> make
+> 
+
+Builder: which executors build, the preferred first? There are: opus, sonnet.
+[opus, sonnet] 
+
+Reviewer: which executors review what was built, the preferred first? There are: opus, sonnet.
+[sonnet, opus] 
+
+CI: the default branch has no workflow in .github/workflows/.
+Should PRs wait for CI all the same? [y/N] ^C
+Nothing was changed.
+[exit 1]
+### left at question 6 with ^C: disk, git and GitHub are exactly as before
+
+/demo/clone$ flywheel init
+acme/app, in /demo/clone
+
+acme/app is public: strangers can write to the agents there, for example in comments on an issue.
+May Flywheel work there anyway? [y/N] y
+
+Checks: which commands must pass, in a fresh clone, before a builder may finish? Your package.json suggests none.
+Type one command per line, and an empty line at the end. `none` means no checks.
+> make
+> 
+
+Builder: which executors build, the preferred first? There are: opus, sonnet.
+[opus, sonnet] 
+
+Reviewer: which executors review what was built, the preferred first? There are: opus, sonnet.
+[sonnet, opus] 
+
+CI: the default branch has no workflow in .github/workflows/.
+Should PRs wait for CI all the same? [y/N] 
+
+This is what will be done:
+
+1. Make the label `flywheel` on GitHub.
+2. Open the PR "Set up Flywheel" from the branch `flywheel-setup` to `main`. It adds one file, .agents/flywheel.yaml:
+
+    # How Flywheel works in this repo. It is read from the default branch.
+    roles:
+      builder: [opus, sonnet]
+      reviewer: [sonnet, opus]
+    checks: ["make"]
+    ci: false
+    public: true
+
+3. Add the repo to /demo/home/config.yaml:
+
+      executors:
+        opus: { model: opus }
+        sonnet: { model: sonnet }
+    + repos:
+    +   - { slug: acme/app, path: /demo/clone }
+
+
+Go ahead? [Y/n] ^C
+Nothing was changed.
+[exit 1]
+### left at question 7 with ^C: disk, git and GitHub are exactly as before
+
+/demo/clone$ flywheel init
+acme/app, in /demo/clone
+
+acme/app is public: strangers can write to the agents there, for example in comments on an issue.
+May Flywheel work there anyway? [y/N] y
+
+Checks: which commands must pass, in a fresh clone, before a builder may finish? Your package.json suggests none.
+Type one command per line, and an empty line at the end. `none` means no checks.
+> make
+> 
+
+Builder: which executors build, the preferred first? There are: opus, sonnet.
+[opus, sonnet] 
+
+Reviewer: which executors review what was built, the preferred first? There are: opus, sonnet.
+[sonnet, opus] 
+
+CI: the default branch has no workflow in .github/workflows/.
+Should PRs wait for CI all the same? [y/N] 
+
+This is what will be done:
+
+1. Make the label `flywheel` on GitHub.
+2. Open the PR "Set up Flywheel" from the branch `flywheel-setup` to `main`. It adds one file, .agents/flywheel.yaml:
+
+    # How Flywheel works in this repo. It is read from the default branch.
+    roles:
+      builder: [opus, sonnet]
+      reviewer: [sonnet, opus]
+    checks: ["make"]
+    ci: false
+    public: true
+
+3. Add the repo to /demo/home/config.yaml:
+
+      executors:
+        opus: { model: opus }
+        sonnet: { model: sonnet }
+    + repos:
+    +   - { slug: acme/app, path: /demo/clone }
+
+
+Go ahead? [Y/n] n
+Nothing was changed.
+[exit 1]
+### no to the preview: disk, git and GitHub are exactly as before
