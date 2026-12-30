@@ -10,7 +10,7 @@ import type { GitHub } from "./gh.ts";
 
 export const ORIGIN = "git@github.com:acme/app.git";
 export const SETUP = ".agents/flywheel.yaml";
-const CLI = new URL("../../src/cli.ts", import.meta.url).pathname;
+export const CLI = new URL("../../src/cli.ts", import.meta.url).pathname;
 
 export const EXECUTORS = "executors:\n  opus: { model: opus }\n  sonnet: { model: sonnet }\n";
 /** A setup file that fits a machine with these executors, or a new one. */

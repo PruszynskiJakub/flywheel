@@ -132,6 +132,16 @@ describe("the address of origin", () => {
 	});
 });
 
+test("the examples in the guide to configuration can be read, and the short one is what `init` writes", () => {
+	const guide = readFileSync(new URL("../../docs/configuration.md", import.meta.url), "utf8");
+	const examples = [...guide.matchAll(/^```yaml\n([\s\S]*?)^```$/gm)].map(([, text]) => text as string);
+	const [setups, others] = [examples.filter((text) => /^roles:/m.test(text)), examples.filter((text) => /^(executors|repos):/m.test(text))];
+	expect([setups.length, others.length]).toEqual([2, 2]);
+	for (const text of setups) expect(parseRepo(text)).toHaveProperty("ok");
+	for (const text of others) expect(parseMachine(text)).toHaveProperty("ok");
+	expect(setups).toContain(setupText({ base: "main", roles: suggestRoles(["strong", "fast"]), checks: ["bun install --frozen-lockfile", "bun run check"], ci: true, public: false }));
+});
+
 test("the spec that the guide gives to copy passes the check", () => {
 	const guide = readFileSync(new URL("../../docs/spec.md", import.meta.url), "utf8");
 	const template = /^````markdown\n([\s\S]*?)^````$/m.exec(guide)?.[1] ?? "";

@@ -1,7 +1,7 @@
 /** `flywheel init` as somebody at a terminal sees it. The real command, and what is left on disk, in git and on GitHub. */
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import { EXECUTORS, GOOD, PACKAGE, SETUP, machine } from "./fixture.ts";
+import { CLI, EXECUTORS, GOOD, PACKAGE, SETUP, machine } from "./fixture.ts";
 
 describe("in a terminal", () => {
 	test("Enter at every question sets the repo up", async () => {
@@ -21,6 +21,20 @@ describe("in a terminal", () => {
 			expect([code, text.includes("Nothing was changed."), text.includes("Go ahead?")]).toEqual([1, true, n >= 6]);
 			expect(await it.all()).toBe(before);
 		}
+	});
+	test("Ctrl-C leaves as well", async () => {
+		const it = await machine({ files: PACKAGE });
+		const before = await it.all();
+		it.write("tty.ts", 'Object.defineProperty(process.stdin, "isTTY", { value: true });\n');
+		const child = Bun.spawn([process.execPath, "--preload", it.at("tty.ts"), CLI, "init"], { cwd: it.clone, env: it.env, stdin: "pipe", stdout: "pipe" });
+		let text = "";
+		for await (const part of child.stdout.pipeThrough(new TextDecoderStream())) {
+			text += part;
+			if (part.endsWith("> ")) child.kill("SIGINT");
+		}
+		expect(text).toEndWith("> \nNothing was changed.\n");
+		expect(await child.exited).toBe(1);
+		expect(await it.all()).toBe(before);
 	});
 	test("with a setup in place only the preview is asked about, and with `--yes` nothing", async () => {
 		const it = await machine({ files: { [SETUP]: GOOD } });

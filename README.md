@@ -32,14 +32,23 @@ If the shell does not find `flywheel`, add `~/.bun/bin` to your `PATH`.
 flywheel init
 ```
 
-It writes `~/.flywheel/config.yaml` for your machine and `.agents/flywheel.yaml` for the repo, makes the label
-`flywheel` on GitHub, and lists what is left for you. It commits nothing: look at `checks` in `.agents/flywheel.yaml`,
-then get that file onto your default branch.
+It asks what it cannot find out, with a suggestion that Enter accepts, and shows everything it is about to do. After one
+yes it makes the label `flywheel` on GitHub, opens a PR with the repo's setup, and adds the repo to
+`~/.flywheel/config.yaml` on your machine. Your files and branches stay as they are. Before the yes you can leave at any
+question, and nothing has changed.
 
-If a colleague has set the repo up already, `init` only prepares your machine and tells you which executors the repo asks
-for.
+**Merge that PR.** It holds one file, `.agents/flywheel.yaml`. Until it is merged, Flywheel starts nothing in the repo.
 
-**2. Check.** Nothing may say `WRONG`:
+You can run `init` again at any time: it does only what is missing. If a colleague has set the repo up already, it only
+prepares your machine. A script or an agent gives the answers as flags, and `--yes` for the last one:
+
+```sh
+flywheel init --check "npm ci" --check "npm test" --yes
+```
+
+`flywheel --help` lists the flags.
+
+**2. Check.** Once the PR is merged, nothing may say `WRONG`:
 
 ```sh
 git fetch
@@ -71,7 +80,7 @@ PR, or write a comment that starts with `Flywheel:`. If an agent has a question,
 
 | Command | What it does |
 |---|---|
-| `flywheel init` | Sets up this machine, and the repo you are in |
+| `flywheel init` | Sets up the repo you are in with a PR, and this machine |
 | `flywheel doctor` | Checks both, and changes nothing |
 | `flywheel watch` | Takes labelled issues and moves every story on |
 | `flywheel status` | What every story is doing. `--stats`: how it has gone so far |
