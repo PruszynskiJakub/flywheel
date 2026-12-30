@@ -32,3 +32,22 @@ No findings.
 ### Unverified
 
 - Real-terminal presentation: reviewed the scripted terminal transcripts instead; this sandbox cannot allocate a pseudo-terminal.
+
+## Round 3 — home d8e2ee1 — Approve
+
+### Earlier findings
+
+- R1 fixed: A resolvable origin/HEAD without a setup now returns absent instead of falling through to main/master. Independently ran real init, status, doctor and watch --once against a local origin with default trunk and a legacy main setup: before merge both readers name the PR and watch adds no comment; after merge watch notices the issue and doctor reads base trunk. Also verified missing/dangling origin/HEAD fallback and explicit configured-base delegation. Scratch reviewer.test.ts: 2 pass, 19 assertions. Read the passing check logs, added regressions and before/after proof; pr.md accurately describes the change.
+- R2 fixed: home/app.txt is deleted and is absent from the branch's net change against origin/main.
+
+### Spec
+
+No findings.
+
+### Standards
+
+No findings.
+
+### Unverified
+
+- Real-terminal presentation remains unverified; the builder used scripted terminal input rather than a pseudo-terminal.
