@@ -11,7 +11,9 @@ import { exec } from "./exec.ts";
 import { githubApi } from "./forge/api.ts";
 import { github } from "./forge/github.ts";
 import { gitWith } from "./git/git.ts";
-import { init } from "./init.ts";
+import { init, readFlags } from "./init/init.ts";
+import { awaitedPull } from "./init/look.ts";
+import { terminal } from "./init/questions.ts";
 import { machineLoad } from "./load.ts";
 import { loadMachine, loadRepo } from "./intake/config.ts";
 import { inbox, isOver, latest, repoOfStory } from "./intake/intake.ts";
@@ -28,7 +30,7 @@ import { flywheelHome, journalOf, locksSeenBy, watch, watching } from "./watch.t
 
 const USAGE = `Usage: flywheel <command>
 
-  init [--check <command>]...    set up this machine, and the repo you are in
+  init [<path>] [<flags>]        set up a repo and this machine; see below
   watch [--once]                 take in labelled issues and move every story on; one per machine
   run [<owner/name>] <issue>     start on an issue, or go on with a story that stopped
   stop [<owner/name>] <issue>    end its agent now; \`run\` goes on with it
@@ -40,7 +42,18 @@ const USAGE = `Usage: flywheel <command>
   doctor                         check this machine and its repos
   --version                      which Flywheel this is
 
-The repo may be left out in its own folder, or when there is only one.`;
+The repo may be left out in its own folder, or when there is only one.
+
+flywheel init works in the clone you are in, or in the one at <path>. It asks what it cannot find out, shows what it is
+about to do, and opens a PR with the repo's setup. Each flag answers a question. Without a terminal nothing is asked.
+
+  --check "<command>"            a command that must pass before a builder may finish; may be given several times
+  --no-checks                    the repo has no checks
+  --builder <names>              executors that build, the preferred first, with commas in between
+  --reviewer <names>             executors that review
+  --ci, --no-ci                  whether PRs wait for CI
+  --public                       work in this repo although it is public
+  --yes                          do not ask before the changes are made`;
 
 const home = flywheelHome();
 const fail = (text: string): never => {
@@ -74,13 +87,12 @@ const serveTools = (): Promise<void> => serve(readContext(process.env)?.role ?? 
 const [area, ...args] = process.argv.slice(2);
 switch (area) {
 	case "init": {
-		const checks: string[] = [];
-		for (let i = 0; i < args.length; i += 2) {
-			const command = args[i + 1];
-			if (args[i] !== "--check" || !command) fail(USAGE);
-			else checks.push(command);
+		try {
+			const { path, flags } = readFlags(args);
+			process.exit(await init({ home: resolve(home), cwd: path, exec, flags, terminal: process.stdin.isTTY ? terminal : null, say: console.log }));
+		} catch (error) {
+			fail(error instanceof Error ? error.message : String(error));
 		}
-		console.log(await init({ home, cwd: process.cwd(), git: gitWith(exec), api: githubApi(exec), checks }).catch((error: Error) => fail(error.message)));
 		break;
 	}
 	case "watch": {
@@ -138,6 +150,8 @@ switch (area) {
 			const said = loaded.ok.repos.map(async (repo): Promise<string> => {
 				// As last fetched: the same that the watch goes by.
 				const config = await loadRepo(git, repo).catch((error: Error) => ({ problems: [`${repo.slug}: ${error.message}`] }));
+				const pull = "absent" in config ? await awaitedPull(forge, repo.slug) : null;
+				if (pull) return `${repo.slug} WAITS FOR ITS SETUP PR: ${pull.url}\nNothing starts there until you merge it.`;
 				if ("problems" in config) return `THE CONFIG OF ${repo.slug} IS BROKEN, so nothing new starts there:\n${config.problems.join("\n")}`;
 				try {
 					const text = untakenText(repo.slug, await forge.labelled(repo.slug, config.ok.label), journal, Date.now());
