@@ -117,13 +117,13 @@ export function unknownNames(names: readonly string[], executors: readonly strin
 	return unknown.length > 0 ? `This machine has no executor ${unknown.map((name) => `\`${name}\``).join(" or ")}. It has: ${executors.join(", ")}.` : null;
 }
 
-async function askRole(asker: Asker, role: Role, suggested: readonly string[]): Promise<readonly string[]> {
+async function askRole(asker: Asker, role: Role, executors: readonly string[], suggested: readonly string[]): Promise<readonly string[]> {
 	const what = role === "builder" ? "Builder: which executors build, the preferred first?" : "Reviewer: which executors review what was built, the preferred first?";
-	asker.say(`\n${what} There are: ${[...suggested].sort().join(", ")}.`);
+	asker.say(`\n${what} There are: ${executors.join(", ")}.`);
 	for (;;) {
 		const names = namesIn(await line(asker, `[${suggested.join(", ")}] `));
 		if (names.length === 0) return suggested;
-		const wrong = unknownNames(names, suggested);
+		const wrong = unknownNames(names, executors);
 		if (!wrong) return names;
 		asker.say(wrong);
 	}
@@ -146,7 +146,7 @@ export async function answersFor(known: Known, flags: Flags, asker: Asker | null
 	const checks = flags.checks ?? (asker ? await askChecks(asker, suggested) : suggested);
 
 	const roles = suggestRoles(executors);
-	const choose = (role: Role): Promise<readonly string[]> | readonly string[] => flags[role] ?? (asker && executors.length > 1 ? askRole(asker, role, roles[role]) : roles[role]);
+	const choose = (role: Role): Promise<readonly string[]> | readonly string[] => flags[role] ?? (asker && executors.length > 1 ? askRole(asker, role, executors, roles[role]) : roles[role]);
 	const builder = await choose("builder");
 	const reviewer = await choose("reviewer");
 	if (executors.length === 1) say(`\nThis machine has one executor, \`${executors[0]}\`, so the same model will build and review.`);

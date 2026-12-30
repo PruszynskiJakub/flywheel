@@ -56,13 +56,14 @@ const indented = (text: string): string => text.trimEnd().split("\n").map((line)
 
 /** Puts the file in place in one step, as a watch may read it at any moment. */
 function writeMachine(file: string, before: string | null, text: string): void {
-	const changed = (): Error => new Error(`${file} has changed since the preview, so it was left alone`);
+	const changed = (): Error => new Error("the file has changed since the preview, so it was left alone");
 	if (before === null) mkdirSync(dirname(file), { recursive: true });
 	else if (!existsSync(file)) throw changed();
 	const target = before === null ? file : realpathSync(file);
 	const fresh = join(dirname(target), `.${basename(target)}.${process.pid}.new`);
 	try {
-		writeFileSync(fresh, text, { flag: "wx" });
+		// Not for others to read, even for a moment, when the file itself is not.
+		writeFileSync(fresh, text, { flag: "wx", mode: before === null ? 0o666 : 0o600 });
 		if (before === null) {
 			// Unlike a rename this fails when there is a file by now.
 			try {

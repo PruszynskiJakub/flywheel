@@ -1,0 +1,61 @@
+# Story 18: a setup file from an earlier init that was never pushed
+# The real src/cli.ts as a process, real git, and a stand-in for gh (test/init/gh.ts). /demo stands for the temporary folder.
+
+/demo/clone$ git status --short
+?? .agents/
+
+/demo/clone$ flywheel init
+acme/app, in /demo/clone
+
+This is what will be done:
+
+1. Make the label `flywheel` on GitHub.
+2. Open the PR "Set up Flywheel" from the branch `flywheel-setup` to `main`. It adds one file, .agents/flywheel.yaml, as it is in your checkout (/demo/clone/.agents/flywheel.yaml):
+
+    # How Flywheel works in this repo. It is read from the base branch on GitHub, so push it there.
+    label: flywheel
+    base: "main"
+    roles:
+      builder: ["strong","fast"]
+      reviewer: ["fast","strong"]
+    # My own remark.
+    checks:
+      - "make test"
+    ci: true
+
+3. Write /demo/home/config.yaml, the config of this machine:
+
+    # What this machine can run, and the repos it serves.
+    executors:
+      strong: { harness: claude, model: opus, thinking: high }
+      fast: { harness: claude, model: sonnet, thinking: medium }
+    repos:
+      - { slug: acme/app, path: /demo/clone }
+
+
+Go ahead? [Y/n] 
+
+Done: the label `flywheel`
+Done: the branch `flywheel-setup` on GitHub
+Done: the setup PR, https://github.com/acme/app/pull/1
+Done: the repo in /demo/home/config.yaml
+
+The last step: merge https://github.com/acme/app/pull/1
+Flywheel starts to work in acme/app once that is merged, and not before.
+No watch is running: start it with `flywheel watch`.
+[exit 0]
+
+/demo/github/acme/app.git$ git show flywheel-setup:.agents/flywheel.yaml
+# How Flywheel works in this repo. It is read from the base branch on GitHub, so push it there.
+label: flywheel
+base: "main"
+roles:
+  builder: ["strong","fast"]
+  reviewer: ["fast","strong"]
+# My own remark.
+checks:
+  - "make test"
+ci: true
+
+/demo/clone$ git status --short
+?? .agents/

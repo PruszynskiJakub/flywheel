@@ -1,0 +1,104 @@
+# Stories 13 and 14: config.yaml keeps its comments and layout, or is left alone
+# The real src/cli.ts as a process, real git, and a stand-in for gh (test/init/gh.ts). /demo stands for the temporary folder.
+
+### config.yaml is a link to a file in dotfiles, with mode 600
+
+$ cat /demo/home/config.yaml
+# My machine. Do not reformat!
+executors:
+    opus:   { model: opus }     # the good one
+    sonnet: { model: sonnet }
+
+repos:
+    # work
+    - slug: a/b
+      path: /code/b   # the big one
+    # - { slug: c/d, path: /code/d }   not now
+
+cap: 2  # the laptop gets hot
+
+/demo/clone$ flywheel init --yes
+acme/app, in /demo/clone
+
+This is what will be done:
+
+1. Make the label `flywheel` on GitHub.
+2. Open the PR "Set up Flywheel" from the branch `flywheel-setup` to `main`. It adds one file, .agents/flywheel.yaml:
+
+    # How Flywheel works in this repo. It is read from the default branch.
+    roles:
+      builder: [opus, sonnet]
+      reviewer: [sonnet, opus]
+    checks: ["bun install --frozen-lockfile", "bun run check"]
+    ci: false
+
+3. Add the repo to /demo/home/config.yaml:
+
+          # work
+          - slug: a/b
+            path: /code/b   # the big one
+    +     - { slug: acme/app, path: /demo/clone }
+          # - { slug: c/d, path: /code/d }   not now
+
+      cap: 2  # the laptop gets hot
+
+
+Done: the label `flywheel`
+Done: the branch `flywheel-setup` on GitHub
+Done: the setup PR, https://github.com/acme/app/pull/1
+Done: the repo in /demo/home/config.yaml
+
+The last step: merge https://github.com/acme/app/pull/1
+Flywheel starts to work in acme/app once that is merged, and not before.
+No watch is running: start it with `flywheel watch`.
+[exit 0]
+
+$ cat /demo/home/config.yaml
+# My machine. Do not reformat!
+executors:
+    opus:   { model: opus }     # the good one
+    sonnet: { model: sonnet }
+
+repos:
+    # work
+    - slug: a/b
+      path: /code/b   # the big one
+    - { slug: acme/app, path: /demo/clone }
+    # - { slug: c/d, path: /code/d }   not now
+
+cap: 2  # the laptop gets hot
+### Mode now 600; still a link to ../dotfiles/flywheel.yaml
+
+### An unusual shape: repos in one line. The label and the PR are there from before
+
+/demo/clone$ flywheel init --yes
+acme/app, in /demo/clone
+
+In place already:
+  - the setup PR, https://github.com/acme/app/pull/1
+
+/demo/home/config.yaml is left alone, as it has a shape that cannot be edited safely. You will get the line to add by hand.
+
+This is what will be done:
+
+1. Make the label `flywheel` on GitHub.
+
+Done: the label `flywheel`
+
+Add the repo to `repos:` in /demo/home/config.yaml:
+
+  - { slug: acme/app, path: /demo/clone }
+
+The last step: merge https://github.com/acme/app/pull/1
+Flywheel starts to work in acme/app once that is merged, and not before.
+No watch is running: start it with `flywheel watch`.
+[exit 1]
+
+$ cat /demo/home/config.yaml
+executors:
+  opus: { model: opus }
+  sonnet: { model: sonnet }
+repos: [{ slug: a/b, path: /code/b }] # in one line
+### Byte for byte the same: true
+
+### What GitHub holds: labels ["flywheel"]; PRs [{"number":1,"title":"Set up Flywheel","state":"open","draft":false,"head":"flywheel-setup","base":"main"}]; writes so far ["POST labels","POST pulls","POST labels"]

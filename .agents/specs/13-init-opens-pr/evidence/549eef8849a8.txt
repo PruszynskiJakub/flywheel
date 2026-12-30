@@ -1,0 +1,136 @@
+# Stories 4, 5, 6, 8: Enter takes the suggestions; no checks need a second yes; one executor asks nothing about roles
+# The real src/cli.ts as a process, real git, and a stand-in for gh (test/init/gh.ts). /demo stands for the temporary folder.
+
+/demo/clone$ flywheel init
+acme/app, in /demo/clone
+
+Checks: these must pass, in a fresh clone, before a builder may finish.
+  pnpm install --frozen-lockfile
+  pnpm run typecheck
+  pnpm run lint
+  pnpm run test
+Enter takes them. Or type your own, one command per line, and an empty line at the end. `none` means no checks.
+> 
+
+Builder: which executors build, the preferred first? There are: opus, sonnet.
+[opus, sonnet] 
+
+Reviewer: which executors review what was built, the preferred first? There are: opus, sonnet.
+[sonnet, opus] 
+
+CI: the default branch has no workflow in .github/workflows/.
+Should PRs wait for CI all the same? [y/N] 
+
+This is what will be done:
+
+1. Make the label `flywheel` on GitHub.
+2. Open the PR "Set up Flywheel" from the branch `flywheel-setup` to `main`. It adds one file, .agents/flywheel.yaml:
+
+    # How Flywheel works in this repo. It is read from the default branch.
+    roles:
+      builder: [opus, sonnet]
+      reviewer: [sonnet, opus]
+    checks: ["pnpm install --frozen-lockfile", "pnpm run typecheck", "pnpm run lint", "pnpm run test"]
+    ci: false
+
+3. Add the repo to /demo/home/config.yaml:
+
+      executors:
+        opus: { model: opus }
+        sonnet: { model: sonnet }
+    + repos:
+    +   - { slug: acme/app, path: /demo/clone }
+
+
+Go ahead? [Y/n] n
+Nothing was changed.
+[exit 1]
+
+### No checks, said on purpose twice
+
+/demo/clone$ flywheel init
+acme/app, in /demo/clone
+
+Checks: these must pass, in a fresh clone, before a builder may finish.
+  pnpm install --frozen-lockfile
+  pnpm run typecheck
+  pnpm run lint
+  pnpm run test
+Enter takes them. Or type your own, one command per line, and an empty line at the end. `none` means no checks.
+> none
+Without checks a builder can finish with broken code. Go on without them? [y/N] y
+
+Builder: which executors build, the preferred first? There are: opus, sonnet.
+[opus, sonnet] 
+
+Reviewer: which executors review what was built, the preferred first? There are: opus, sonnet.
+[sonnet, opus] 
+
+CI: the default branch has no workflow in .github/workflows/.
+Should PRs wait for CI all the same? [y/N] 
+
+This is what will be done:
+
+1. Make the label `flywheel` on GitHub.
+2. Open the PR "Set up Flywheel" from the branch `flywheel-setup` to `main`. It adds one file, .agents/flywheel.yaml:
+
+    # How Flywheel works in this repo. It is read from the default branch.
+    roles:
+      builder: [opus, sonnet]
+      reviewer: [sonnet, opus]
+    checks: []
+    ci: false
+
+3. Add the repo to /demo/home/config.yaml:
+
+      executors:
+        opus: { model: opus }
+        sonnet: { model: sonnet }
+    + repos:
+    +   - { slug: acme/app, path: /demo/clone }
+
+
+Go ahead? [Y/n] n
+Nothing was changed.
+[exit 1]
+
+### A machine with one executor
+
+/demo/clone$ flywheel init
+acme/app, in /demo/clone
+
+Checks: these must pass, in a fresh clone, before a builder may finish.
+  pnpm install --frozen-lockfile
+  pnpm run typecheck
+  pnpm run lint
+  pnpm run test
+Enter takes them. Or type your own, one command per line, and an empty line at the end. `none` means no checks.
+> 
+
+This machine has one executor, `opus`, so the same model will build and review.
+
+CI: the default branch has no workflow in .github/workflows/.
+Should PRs wait for CI all the same? [y/N] 
+
+This is what will be done:
+
+1. Make the label `flywheel` on GitHub.
+2. Open the PR "Set up Flywheel" from the branch `flywheel-setup` to `main`. It adds one file, .agents/flywheel.yaml:
+
+    # How Flywheel works in this repo. It is read from the default branch.
+    roles:
+      builder: [opus]
+      reviewer: [opus]
+    checks: ["pnpm install --frozen-lockfile", "pnpm run typecheck", "pnpm run lint", "pnpm run test"]
+    ci: false
+
+3. Add the repo to /demo/home/config.yaml:
+
+      executors: { opus: { model: opus } }
+    + repos:
+    +   - { slug: acme/app, path: /demo/clone }
+
+
+Go ahead? [Y/n] n
+Nothing was changed.
+[exit 1]

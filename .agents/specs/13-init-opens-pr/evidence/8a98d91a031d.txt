@@ -1,0 +1,121 @@
+# Story 2: each reason to stop, at a terminal, with no question asked and nothing changed
+# The real src/cli.ts as a process, real git, and a stand-in for gh (test/init/gh.ts). /demo stands for the temporary folder.
+
+### a machine config that is wrong
+
+/demo/clone$ flywheel init
+The machine config is wrong. Put it right, then run this again:
+/demo/home/config.yaml: cap must be a whole number, 1 or more
+[exit 1]
+### after it: disk, git and GitHub are exactly as before
+
+### one without executors
+
+/demo/clone$ flywheel init
+/demo/home/config.yaml names no executor, so nobody could build or review. Add one under `executors:`, for example:
+
+  strong: { harness: claude, model: opus, thinking: high }
+[exit 1]
+### after it: disk, git and GitHub are exactly as before
+
+### the repo is there with another path
+
+/demo/clone$ flywheel init
+/demo/home/config.yaml has acme/app with another path:
+  there: /other/app
+  here:  /demo/clone
+Run `flywheel init` there, or change the path in that file.
+[exit 1]
+### after it: disk, git and GitHub are exactly as before
+
+### gh is missing
+
+/demo/clone$ flywheel init
+`/nowhere/gh`, the GitHub CLI, cannot be started. Install it from https://cli.github.com, and sign in with `gh auth login`.
+[exit 1]
+### after it: disk, git and GitHub are exactly as before
+
+### no git repo
+
+/demo$ flywheel init
+/demo is not in a git repository with a checkout. Run `flywheel init` in your clone of the repo, or give it the path of one.
+[exit 1]
+### after it: disk, git and GitHub are exactly as before
+
+### origin on GitLab
+
+/demo/clone$ flywheel init
+The `origin` of this repo is on gitlab.com. A home has to be on GitHub, as its issues are there. A repo elsewhere can be a member of one.
+[exit 1]
+### after it: disk, git and GitHub are exactly as before
+
+### origin is a folder
+
+/demo/clone$ flywheel init
+The `origin` of this repo is no address on GitHub. A home has to be on GitHub, as its issues are there.
+[exit 1]
+### after it: disk, git and GitHub are exactly as before
+
+### an SSH alias whose repo GitHub does not know
+
+/demo/clone$ flywheel init
+GitHub knows no acme/other, or does not show it to your account. Look at `git remote -v` and `gh auth status`.
+GitHub, repos/acme/other: gh: Not Found (HTTP 404)
+[exit 1]
+### after it: disk, git and GitHub are exactly as before
+
+### no origin
+
+/demo/clone$ flywheel init
+The clone in /demo/clone has no `origin`. Push the repo to GitHub first, for example with `gh repo create --source .`.
+[exit 1]
+### after it: disk, git and GitHub are exactly as before
+
+### gh is not signed in
+
+/demo/clone$ flywheel init
+You are not signed in to GitHub. Run `gh auth login`, then this again.
+GitHub, repos/acme/app: To get started with GitHub CLI, please run:  gh auth login
+[exit 1]
+### after it: disk, git and GitHub are exactly as before
+
+### GitHub cannot be reached
+
+/demo/clone$ flywheel init
+GitHub could not be asked about acme/app. Nothing was changed: try again later.
+GitHub, repos/acme/app: error connecting to api.github.com
+[exit 1]
+### after it: disk, git and GitHub are exactly as before
+
+### the repo is archived
+
+/demo/clone$ flywheel init
+acme/app is archived, so nobody can push to it. Unarchive it in its settings on GitHub first.
+[exit 1]
+### after it: disk, git and GitHub are exactly as before
+
+### the account may not push
+
+/demo/clone$ flywheel init
+Your account may not push to acme/app. Ask its owner for the right to write, or sign in as somebody else with `gh auth login`.
+[exit 1]
+### after it: disk, git and GitHub are exactly as before
+
+### an executor that this machine does not have
+
+/demo/clone$ flywheel init --builder big
+This machine has no executor `big`. It has: strong, fast.
+[exit 1]
+### after it: disk, git and GitHub are exactly as before
+
+### origin cannot be fetched
+
+/demo/clone$ flywheel init
+`origin` could not be fetched, and Flywheel has to fetch it all the time without anybody typing a password:
+git fetch --quiet origin: /nowhere '/demo/github/acme/app.git': /nowhere: No such file or directory
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+[exit 1]
+### after it: disk, git and GitHub are exactly as before

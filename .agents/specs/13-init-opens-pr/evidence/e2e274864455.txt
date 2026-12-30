@@ -1,0 +1,95 @@
+# Story 12: in the middle of other work
+# The real src/cli.ts as a process, real git, and a stand-in for gh (test/init/gh.ts). /demo stands for the temporary folder.
+
+/demo/clone$ git status --short --branch
+## mine
+MM app.txt
+?? new.txt
+
+/demo/clone$ git diff --cached
+diff --git a/app.txt b/app.txt
+index 5626abf..19d9cc8 100644
+--- a/app.txt
++++ b/app.txt
+@@ -1 +1 @@
+-one
++staged
+
+/demo/clone$ git diff
+diff --git a/app.txt b/app.txt
+index 19d9cc8..e872134 100644
+--- a/app.txt
++++ b/app.txt
+@@ -1 +1 @@
+-staged
++not staged
+
+/demo/clone$ git for-each-ref refs/heads
+f4b9c67bb2d055969526613dbf0bde33f4167ba6 commit	refs/heads/main
+f4b9c67bb2d055969526613dbf0bde33f4167ba6 commit	refs/heads/mine
+
+/demo/clone$ flywheel init --yes
+acme/app, in /demo/clone
+
+This is what will be done:
+
+1. Make the label `flywheel` on GitHub.
+2. Open the PR "Set up Flywheel" from the branch `flywheel-setup` to `main`. It adds one file, .agents/flywheel.yaml:
+
+    # How Flywheel works in this repo. It is read from the default branch.
+    roles:
+      builder: [strong, fast]
+      reviewer: [fast, strong]
+    checks: ["bun install --frozen-lockfile", "bun run check"]
+    ci: false
+
+3. Write /demo/home/config.yaml, the config of this machine:
+
+    # What this machine can run, and the repos it serves.
+    executors:
+      strong: { harness: claude, model: opus, thinking: high }
+      fast: { harness: claude, model: sonnet, thinking: medium }
+    repos:
+      - { slug: acme/app, path: /demo/clone }
+
+
+Done: the label `flywheel`
+Done: the branch `flywheel-setup` on GitHub
+Done: the setup PR, https://github.com/acme/app/pull/1
+Done: the repo in /demo/home/config.yaml
+
+The last step: merge https://github.com/acme/app/pull/1
+Flywheel starts to work in acme/app once that is merged, and not before.
+No watch is running: start it with `flywheel watch`.
+[exit 0]
+
+/demo/clone$ git status --short --branch
+## mine
+MM app.txt
+?? new.txt
+
+/demo/clone$ git diff --cached
+diff --git a/app.txt b/app.txt
+index 5626abf..19d9cc8 100644
+--- a/app.txt
++++ b/app.txt
+@@ -1 +1 @@
+-one
++staged
+
+/demo/clone$ git diff
+diff --git a/app.txt b/app.txt
+index 19d9cc8..e872134 100644
+--- a/app.txt
++++ b/app.txt
+@@ -1 +1 @@
+-staged
++not staged
+
+/demo/clone$ git for-each-ref refs/heads
+f4b9c67bb2d055969526613dbf0bde33f4167ba6 commit	refs/heads/main
+f4b9c67bb2d055969526613dbf0bde33f4167ba6 commit	refs/heads/mine
+
+/demo/github/acme/app.git$ git diff --stat main flywheel-setup
+ .agents/flywheel.yaml | 6 ++++++
+ 1 file changed, 6 insertions(+)
